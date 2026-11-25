@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "text": "{X}, Sacrifice this enchantment: Destroy each artifact, creature, and enchantment with mana value X or less.",
+      "costs": [
+        {
+          "mana": "{X}"
+        },
+        {
+          "sacrifice": "self",
+          "count": 1
+        }
+      ],
+      "xPrompt": {
+        "title": "Choose X",
+        "instruction": "Choose X."
+      },
+      "steps": [
+        {
+          "kind": "destroy_all",
+          "filter": {
+            "anyOf": [
+              {
+                "types": [
+                  "artifact"
+                ]
+              },
+              {
+                "types": [
+                  "creature"
+                ]
+              },
+              {
+                "types": [
+                  "enchantment"
+                ]
+              }
+            ],
+            "mv": {
+              "op": "<=",
+              "value": {
+                "ref": "X"
+              }
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "cost:x",
+        "cost:sacrifice",
+        "field:destroy_all.filter"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

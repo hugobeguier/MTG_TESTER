@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "At the beginning of each upkeep, if you control no Snakes, create a 1/1 black Snake creature token with deathtouch.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "upkeep",
+        "whose": "each",
+        "interveningIf": {
+          "not": {
+            "check": "controls",
+            "filter": {
+              "subtypes": [
+                "Snake"
+              ],
+              "controller": "you"
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenName": "Snake",
+          "tokenCount": 1,
+          "tokenPower": 1,
+          "tokenToughness": 1,
+          "tokenColors": [
+            "black"
+          ],
+          "tokenTypeLine": "Creature — Snake",
+          "tokenAbilities": [
+            {
+              "id": "token-a1",
+              "kind": "keyword",
+              "text": "Deathtouch",
+              "keyword": {
+                "name": "deathtouch"
+              }
+            }
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:intervening_if",
+        "predicate:not",
+        "field:create_tokens.tokenAbilities"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

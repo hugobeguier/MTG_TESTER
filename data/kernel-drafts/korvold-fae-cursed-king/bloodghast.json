@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "static",
+      "text": "This creature can't block.",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "cant": "block"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "static",
+      "text": "This creature has haste as long as an opponent has 10 or less life.",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "grant": "haste"
+          }
+        ],
+        "while": {
+          "check": "life",
+          "who": "opponent",
+          "cmp": {
+            "op": "<=",
+            "value": 10
+          }
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "triggered",
+      "text": "Landfall — Whenever a land you control enters, you may return this card from your graveyard to the battlefield.",
+      "zone": "graveyard",
+      "trigger": {
+        "event": "etb",
+        "subject": {
+          "types": [
+            "land"
+          ],
+          "controller": "you"
+        }
+      },
+      "optional": true,
+      "steps": [
+        {
+          "kind": "reanimate",
+          "target": "self"
+        }
+      ],
+      "prompt": {
+        "title": "Bloodghast: optional",
+        "instruction": "Do you want to return Bloodghast from the graveyard to the battlefield?",
+        "source": {
+          "card": "Bloodghast",
+          "ability": "a3"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "zone:graveyard",
+        "trigger:subject"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

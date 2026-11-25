@@ -634,6 +634,23 @@ const INTERNAL: Record<string, Handler> = {
   ...INTERNAL7,
   ...INTERNAL11,
   __part: (_r, ex, step) => { ex.env.targets = ex.env.item.parts[Number(step.index)].targets; return "done"; },
+  __torment_choice: (r, ex, step, answer) => {
+    const pid = String(step.player);
+    const nonlands = r.s.battlefield.filter((id) => r.s.objects[id].controller === pid && !chars(r, id).types.includes("land"));
+    const hand = player(r, pid).hand;
+    const options: DecisionOption[] = [
+      ...(nonlands.length ? [{ id: "sacrifice", label: "Sacrifice a nonland permanent" }] : []),
+      ...(hand.length ? [{ id: "discard", label: "Discard a card" }] : []),
+      { id: "life", label: "Lose 3 life" }
+    ];
+    const spec: AskSpec = { kind: "choose_option", player: pid, prompt: fallbackPrompt(r, ex.env, "Torment of Hailfire", "Sacrifice a nonland permanent, discard a card, or lose 3 life."), options, min: 1, max: 1 };
+    const d = decide(spec, answer);
+    if ("ask" in d) return d;
+    if (d.ids[0] === "sacrifice") return { push: [{ kind: "__sacrifice" as never, player: pid, n: 1, filter: { types: ["permanent"], notTypes: ["land"] } } as Step] };
+    if (d.ids[0] === "discard") return { push: [{ kind: "__discard" as never, player: pid, n: 1 } as Step] };
+    changeLife(r, ex.env, pid, -3);
+    return "done";
+  },
   __reflexive_pick: (r, ex, step, answer) => {
     const spec = step.spec as { id: string; prompt?: Prompt };
     const cands = targetHooks.candidates!(r, spec, ex.env);

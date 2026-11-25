@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "When this creature enters, create a 0/1 green Plant creature token for each land you control.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenName": "Plant",
+          "tokenCount": {
+            "ref": "count",
+            "of": {
+              "types": [
+                "land"
+              ],
+              "controller": "you"
+            }
+          },
+          "tokenPower": 0,
+          "tokenToughness": 1,
+          "tokenColors": [
+            "green"
+          ],
+          "tokenTypeLine": "Creature — Plant"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "quantity:count"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Landfall — Whenever a land you control enters, you may put a +1/+1 counter on each Plant creature you control.",
+      "trigger": {
+        "event": "etb",
+        "subject": {
+          "types": [
+            "land"
+          ],
+          "controller": "you"
+        }
+      },
+      "optional": true,
+      "steps": [
+        {
+          "kind": "add_counters",
+          "all": true,
+          "filter": {
+            "subtypes": [
+              "Plant"
+            ],
+            "controller": "you"
+          },
+          "counterKind": "+1/+1",
+          "amount": 1
+        }
+      ],
+      "prompt": {
+        "title": "Avenger of Zendikar: optional",
+        "instruction": "Do you want to put a +1/+1 counter on it?",
+        "source": {
+          "card": "Avenger of Zendikar",
+          "ability": "a2"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject",
+        "step:add_counters",
+        "field:add_counters.all",
+        "field:add_counters.filter"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

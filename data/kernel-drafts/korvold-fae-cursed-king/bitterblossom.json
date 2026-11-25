@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "At the beginning of your upkeep, you lose 1 life and create a 1/1 black Faerie Rogue creature token with flying.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "upkeep",
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "life_change",
+          "who": "you",
+          "lifeDelta": -1
+        },
+        {
+          "kind": "create_tokens",
+          "tokenName": "Faerie Rogue",
+          "tokenCount": 1,
+          "tokenPower": 1,
+          "tokenToughness": 1,
+          "tokenColors": [
+            "black"
+          ],
+          "tokenTypeLine": "Creature — Faerie Rogue",
+          "tokenAbilities": [
+            {
+              "id": "token-a1",
+              "kind": "keyword",
+              "text": "Flying",
+              "keyword": {
+                "name": "flying"
+              }
+            }
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "field:create_tokens.tokenAbilities"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

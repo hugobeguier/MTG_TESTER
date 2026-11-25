@@ -8,11 +8,11 @@ import { abilitiesOf, tryObj, type Run } from "./core";
 import { withCharsEpoch } from "./layers";
 import type { ObjId, PlayerId } from "./types";
 
-export interface TopPerm { filter: ObjectFilter; lands: boolean; haste: boolean }
+export interface TopPerm { filter: ObjectFilter; lands: boolean; haste: boolean; payLife?: boolean }
 
 const POWER4: ObjectFilter = { types: ["creature"], power: { op: ">=", value: 4 } } as ObjectFilter;
 
-export const TOP_HANDLERS = ["look_at_top_card_any_time", "cast_from_top_of_library_permission", "play_from_top_of_library"];
+export const TOP_HANDLERS = ["look_at_top_card_any_time", "cast_from_top_of_library_permission", "play_from_top_of_library", "play_from_top_paying_life"];
 export const TOP_GRANTS = ["look_at_top_card_of_library_any_time", "cast_creature_spells_with_power_4_or_greater_from_top_of_library"];
 
 function* abilitiesOfPlayer(r: Run, pid: PlayerId): Generator<Ability> {
@@ -27,9 +27,16 @@ export function topPerms(r: Run, pid: PlayerId): TopPerm[] {
     const h = a.scripted?.handler;
     if (h === "cast_from_top_of_library_permission") { const sp = String((a.scripted?.params as { spells?: string } | undefined)?.spells ?? ""); out.push({ filter: sp ? { subtypes: [sp] } : {}, lands: false, haste: false }); }
     else if (h === "play_from_top_of_library") out.push({ filter: {}, lands: true, haste: false });
+    else if (h === "play_from_top_paying_life") out.push({ filter: {}, lands: true, haste: false, payLife: true });
     for (const g of grantsOf(a)) if (g === "cast_creature_spells_with_power_4_or_greater_from_top_of_library") out.push({ filter: POWER4, lands: false, haste: true });
   }
   return out;
+}
+
+/** A controlled permanent such as Ramunap Excavator lets this player play lands from their graveyard. */
+export function mayPlayLandsFromGraveyard(r: Run, pid: PlayerId): boolean {
+  for (const a of abilitiesOfPlayer(r, pid)) if (a.scripted?.handler === "play_lands_from_graveyard") return true;
+  return false;
 }
 
 /** "You may look at the top card of your library any time" (the card is visible to its owner, see view.ts). */

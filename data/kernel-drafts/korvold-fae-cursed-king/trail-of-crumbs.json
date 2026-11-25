@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "When this enchantment enters, create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenName": "Food",
+          "tokenCount": 1
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever you sacrifice a Food, you may pay {1}. If you do, look at the top two cards of your library. You may reveal a permanent card from among them and put it into your hand. Put the rest on the bottom of your library in any order.",
+      "trigger": {
+        "event": "sacrifice",
+        "subject": {
+          "subtypes": [
+            "Food"
+          ],
+          "controller": "you"
+        }
+      },
+      "steps": [
+        {
+          "kind": "look_top",
+          "amount": 2,
+          "optionalCost": [
+            {
+              "mana": "{1}"
+            }
+          ]
+        },
+        {
+          "kind": "choose",
+          "fromLooked": true,
+          "from": {
+            "types": [
+              "permanent"
+            ]
+          },
+          "min": 0,
+          "max": 1,
+          "saveAs": "chosen",
+          "prompt": {
+            "title": "Trail of Crumbs",
+            "instruction": "You may choose a permanent card to reveal and put into your hand."
+          }
+        },
+        {
+          "kind": "reveal",
+          "target": "chosen",
+          "who": "each_player"
+        },
+        {
+          "kind": "move_card_zone",
+          "target": "chosen",
+          "moveFrom": "library",
+          "moveTo": "hand"
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "rest_of_looked_cards",
+          "moveFrom": "library",
+          "moveTo": "library",
+          "position": "bottom",
+          "order": "chosen"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:sacrifice",
+        "trigger:subject",
+        "step:look_top",
+        "field:look_top.optionalCost",
+        "step:choose",
+        "field:choose.from",
+        "field:choose.fromLooked",
+        "field:choose.max",
+        "field:choose.min",
+        "field:choose.saveAs",
+        "step:reveal",
+        "field:reveal.who",
+        "field:move_card_zone.order",
+        "field:move_card_zone.position",
+        "field:move_card_zone.what"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "may",
+        "reason": "The optionalCost payment and the choose step's minimum of zero encode both choices without adding a redundant may prompt."
+      },
+      {
+        "lexeme": "if",
+        "reason": "Declining optionalCost leaves no looked-at cards, so the following choose and move steps are deterministic no-ops."
+      }
+    ]
+  }
+}

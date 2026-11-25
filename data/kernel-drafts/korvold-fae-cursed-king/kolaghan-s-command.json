@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Choose two —\n• Return target creature card from your graveyard to your hand.\n• Target player discards a card.\n• Destroy target artifact.\n• Kolaghan's Command deals 2 damage to any target.",
+      "modes": {
+        "choose": {
+          "min": 2,
+          "max": 2
+        },
+        "distinct": true,
+        "options": [
+          {
+            "id": "m1",
+            "text": "Return target creature card from your graveyard to your hand.",
+            "targets": [
+              {
+                "id": "t1",
+                "what": "object",
+                "filter": {
+                  "types": [
+                    "creature"
+                  ],
+                  "zone": "graveyard",
+                  "owner": "you"
+                },
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "prompt": {
+                  "title": "Choose a creature card",
+                  "instruction": "Choose a creature card"
+                }
+              }
+            ],
+            "steps": [
+              {
+                "kind": "move_card_zone",
+                "target": "t1",
+                "moveTo": "hand"
+              }
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Target player discards a card.",
+            "targets": [
+              {
+                "id": "t1",
+                "what": "player",
+                "filter": {},
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "prompt": {
+                  "title": "Choose target player",
+                  "instruction": "Choose target player"
+                }
+              }
+            ],
+            "steps": [
+              {
+                "kind": "discard",
+                "who": "target_player",
+                "amount": 1,
+                "prompt": {
+                  "title": "Kolaghan's Command: discard",
+                  "instruction": "Choose a card to discard.",
+                  "source": {
+                    "card": "Kolaghan's Command",
+                    "ability": "a1"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Destroy target artifact.",
+            "targets": [
+              {
+                "id": "t1",
+                "what": "object",
+                "filter": {
+                  "types": [
+                    "artifact"
+                  ]
+                },
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "prompt": {
+                  "title": "Choose target artifact",
+                  "instruction": "Choose target artifact"
+                }
+              }
+            ],
+            "steps": [
+              {
+                "kind": "destroy_target",
+                "target": "t1"
+              }
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "Kolaghan's Command deals 2 damage to any target.",
+            "targets": [
+              {
+                "id": "t1",
+                "what": "any",
+                "filter": {},
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "prompt": {
+                  "title": "Choose any target",
+                  "instruction": "Choose any target"
+                }
+              }
+            ],
+            "steps": [
+              {
+                "kind": "damage_target",
+                "target": "t1",
+                "amount": 2,
+                "source": "self"
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "title": "Kolaghan's Command: choose modes",
+          "instruction": "Choose two modes (each different).",
+          "source": {
+            "card": "Kolaghan's Command",
+            "ability": "a1"
+          }
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "modes",
+        "modes:multiple",
+        "field:discard.who",
+        "field:damage_target.source"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

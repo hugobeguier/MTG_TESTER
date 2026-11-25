@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever this creature attacks or blocks, create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")",
+      "trigger": {
+        "event": "attack",
+        "subject": "self",
+        "alsoOn": [
+          {
+            "event": "block",
+            "subject": "self"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenName": "Food",
+          "tokenCount": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:multi_event",
+        "trigger:block"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "Sacrifice two Foods: Draw a card.",
+      "costs": [
+        {
+          "sacrifice": {
+            "subtypes": [
+              "Food"
+            ],
+            "controller": "you"
+          },
+          "count": 2,
+          "prompt": {
+            "title": "Savvy Hunter: choose what to sacrifice",
+            "instruction": "Choose 2 Foods you control to sacrifice.",
+            "source": {
+              "card": "Savvy Hunter",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "cost:sacrifice"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

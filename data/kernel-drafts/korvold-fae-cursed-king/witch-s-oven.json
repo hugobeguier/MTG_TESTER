@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "text": "{T}, Sacrifice a creature: Create a Food token. If the sacrificed creature's toughness was 4 or greater, create two Food tokens instead. (They're artifacts with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")",
+      "costs": [
+        {
+          "tap": "self"
+        },
+        {
+          "sacrifice": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you"
+          },
+          "count": 1,
+          "prompt": {
+            "title": "Witch's Oven: choose what to sacrifice",
+            "instruction": "Choose 1 creature you control to sacrifice.",
+            "source": {
+              "card": "Witch's Oven",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "if_else",
+          "if": {
+            "check": "stat",
+            "of": "sacrificed",
+            "stat": "toughness",
+            "cmp": {
+              "op": ">=",
+              "value": 4
+            }
+          },
+          "then": [
+            {
+              "kind": "create_tokens",
+              "tokenName": "Food",
+              "tokenCount": 2
+            }
+          ],
+          "else": [
+            {
+              "kind": "create_tokens",
+              "tokenName": "Food",
+              "tokenCount": 1
+            }
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "ref:sacrificed",
+        "cost:sacrifice",
+        "step:if_else",
+        "field:if_else.else",
+        "field:if_else.if",
+        "field:if_else.then",
+        "predicate:stat"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

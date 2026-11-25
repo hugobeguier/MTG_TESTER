@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "At the beginning of your end step, create a Treasure token for each creature that died this turn. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+      "trigger": {
+        "event": "begin_step",
+        "step": "end_step",
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenName": "Treasure",
+          "tokenCount": {
+            "ref": "count_this_turn",
+            "event": "dies",
+            "filter": {
+              "types": [
+                "creature"
+              ]
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "quantity:count_this_turn"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

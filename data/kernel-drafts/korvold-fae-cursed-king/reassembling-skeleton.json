@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "text": "{1}{B}: Return this card from your graveyard to the battlefield tapped.",
+      "zone": "graveyard",
+      "costs": [
+        {
+          "mana": "{1}{B}"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "reanimate",
+          "target": "self",
+          "tapped": true
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "zone:graveyard",
+        "field:reanimate.tapped"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

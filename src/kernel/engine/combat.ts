@@ -210,6 +210,7 @@ export function blockProblem(r: Run, blocker: ObjId, attacker: ObjId, pid: Playe
   if (bo.controller !== pid) return `${label(r, blocker)} is not controlled by ${pid}`;
   if (!isCreature(r, blocker)) return `${label(r, blocker)} is not a creature`;
   if (bo.tapped) return `${label(r, blocker)} is tapped`;
+  if (hasKw(r, blocker, "decayed")) return `${label(r, blocker)} has decayed and can't block`;
   for (const x of restrictionsOf(r, blocker)) {
     if (x.kind !== "cant" || x.what !== "block") continue;
     if (x.except && matchesFilter(r, blocker, x.except, { controller: tryObj(r, x.source)?.controller ?? pid, source: x.source })) continue;

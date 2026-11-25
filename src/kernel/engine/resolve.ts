@@ -31,7 +31,7 @@ import { addUnits, effectivePool, emptyPools, flushRiders, poolSize as manaPoolS
 import { clearRegenShields, regenerates } from "./regen";
 import { ofOpponent, opponentIds, slotUsesX, targetBounds, totalMax } from "./targets7";
 import { addDurable, expiryFor, consumePermission, expireDurable, hasFlag, permissionIdOf, permissionOptions, permissionsFor, delayeds } from "./durable";
-import { isTopCard, refreshTopLookers, topPerms } from "./topcast";
+import { isTopCard, mayPlayLandsFromGraveyard, refreshTopLookers, topPerms } from "./topcast";
 import { cantCastCard, flashGrantCovers, playerCantCast, playerHas, withCharsEpoch } from "./layers";
 import { castableFaces, isAdventureSpell, playableFaces } from "./faces";
 import { leaveGame } from "./leave";
@@ -266,7 +266,7 @@ function cardName(r: Run, d: Draft): string { return label(r, d.sourceId); }
 
 function costX(r: Run, d: Draft, a: Ability | undefined): boolean {
   if (d.kind === "spell") return parseManaCost(spellManaString(r, d)).x > 0 || spellExtraCosts(r, d).some((c) => JSON.stringify(c).includes('"ref":"X"'));
-  return (a?.costs ?? []).some((c) => ("mana" in c && /\{X\}/.test(c.mana)) || ("loyalty" in c && JSON.stringify(c.loyalty).includes('"ref":"X"')) || ("counters" in c && JSON.stringify(c.counters.count ?? 0).includes('"ref":"X"')));
+  return (a?.costs ?? []).some((c) => ("mana" in c && /\{X\}/.test(c.mana)) || JSON.stringify(c).includes('"ref":"X"'));
 }
 
 /** Runs the choice stages in order. Returns the ask spec when a decision is needed, else commits the item. */
@@ -380,10 +380,15 @@ function advanceDraft(r: Run, d: Draft, answerIn?: Choice): { ask: AskSpec; stag
       if ("life" in c) max = Math.min(max, player(r, d.player).life);
       else if (needsChoice(c)) max = Math.min(max, costCandidates(r, c, { player: d.player, source: d.sourceId, x: 0 }).length);
     }
+    for (const c of d.kind === "activated" ? a?.costs ?? [] : []) {
+      if (!JSON.stringify(c).includes('"ref":"X"') || !needsChoice(c)) continue;
+      max = Math.min(max, costCandidates(r, c as ChoiceCost, { player: d.player, source: d.sourceId, x: 0 }).length);
+    }
     for (const c of d.kind === "activated" ? a?.costs ?? [] : []) if ("counters" in c && c.counters.remove && typeof c.counters.from === "object" && JSON.stringify(c.counters.count ?? 0).includes('"ref":"X"')) max = Math.min(max, counterCandidates(r, c.counters.kind, c.counters.from, { controller: d.player, source: d.sourceId, x: 0 }).reduce((n, x) => n + x.n, 0));
     for (const c of d.kind === "activated" ? a?.costs ?? [] : []) if ("loyalty" in c && JSON.stringify(c.loyalty).includes('"ref":"X"')) max = Math.min(max, obj(r, d.sourceId).counters.loyalty ?? 0); // "-X": at most the loyalty it has
     if (!Number.isFinite(max)) max = 0;
-    const spec: AskSpec = { kind: "choose_x", player: d.player, prompt: a?.xPrompt ?? promptForX(name), options: [], min: 0, max, numeric: true };
+    const min = a?.scripted?.handler === "x_cant_be_zero" ? Number((a.scripted.params as { min?: number } | undefined)?.min ?? 1) : 0;
+    const spec: AskSpec = { kind: "choose_x", player: d.player, prompt: a?.xPrompt ?? promptForX(name), options: [], min, max, numeric: true };
     const dec = decide(spec, answerLeft);
     if ("ask" in dec) return { ask: dec.ask, stage: "x" };
     answerLeft = undefined;
@@ -1217,7 +1222,8 @@ function playLand(r: Run, a: Extract<Action, { type: "playLand" }>): void {
   if (o.owner !== a.player && !landPerm) throw new Reject("not_owner", `${a.player} does not own ${label(r, o.id)}`);
   const p = player(r, a.player);
   const topLand = !landPerm && o.zone === "library" && o.owner === a.player && isTopCard(r, o.id) && topPerms(r, a.player).some((x) => x.lands); // One with the Multiverse
-  if (!landPerm && !topLand && (o.zone !== "hand" || !p.hand.includes(o.id))) throw new Reject("not_in_zone", `${label(r, o.id)} is not in ${a.player}'s hand`);
+  const graveLand = !landPerm && o.zone === "graveyard" && o.owner === a.player && mayPlayLandsFromGraveyard(r, a.player);
+  if (!landPerm && !topLand && !graveLand && (o.zone !== "hand" || !p.hand.includes(o.id))) throw new Reject("not_in_zone", `${label(r, o.id)} is not in a zone ${a.player} may play it from`);
   if (a.face !== undefined) { if (!playableFaces(defOf(r, o)!).includes(a.face)) throw new Reject("invalid_choice", `"${a.face}" cannot be played as a land from ${label(r, o.id)} (a transforming card's back face is never played or cast)`); if (!faceNames(defOf(r, o)!).includes(a.face)) throw new Reject("invalid_choice", `"${a.face}" is not a face of ${label(r, o.id)}`); o.face = a.face; }
   if (!chars(r, o.id).types.includes("land")) throw new Reject("not_castable", `${label(r, o.id)} is not a land`);
   if (!r.ignoreTiming && !inMainWithEmptyStack(r, a.player)) throw new Reject("wrong_timing", "lands can only be played during your main phase with an empty stack");
@@ -1421,6 +1427,11 @@ function resolveTop(r: Run): void {
   if (ab?.keyword?.name === "class_level") { const cs = tryObj(r, item.sourceId); if (cs) { cs.classLevel = Number(ab.keyword.param); emit(r, { type: "class_level", id: cs.id, level: cs.classLevel }); invalidateIndex(r); } } // the level-up ability resolves: the Class becomes that level
   const ex = startExec(item);
   if (ab?.scripted?.handler === "one_counter_per_color_on_distinct_dragons_win_if_five") ex.frames[0].steps.push(...(callTheSpiritDragonsSteps() as unknown as Step[])); // Call the Spirit Dragons
+  if (ab?.scripted?.handler === "torment_of_hailfire") {
+    const choices: Step[] = [];
+    for (let i = 0; i < (item.x ?? 0); i++) for (const p of opponentsOf(r, item.controller)) choices.push({ kind: "__torment_choice" as never, player: p.id } as Step);
+    ex.frames[0].steps.push(...choices);
+  }
   continueExec(r, ex);
 }
 
@@ -1813,6 +1824,11 @@ function scanTriggers(r: Run): void {
     }
     const names = triggerNames(ev);
     const holders: Array<{ id: ObjId; controller: PlayerId; lki?: boolean }> = r.s.battlefield.map((id) => ({ id, controller: r.s.objects[id].controller }));
+    // Explicit graveyard-zone triggers (for example Bloodghast's landfall) are active while the card is there.
+    for (const p of r.s.players) for (const id of p.graveyard) {
+      const o = r.s.objects[id];
+      if (o && abilitiesOf(r, o).some((a) => a.kind === "triggered" && a.zone === "graveyard")) holders.push({ id, controller: o.controller });
+    }
     for (const p of r.s.players) for (const id of p.command) if (r.s.objects[id]?.token) holders.push({ id, controller: r.s.objects[id].controller }); // emblems: their abilities work from the command zone
     if (ev.type === "cast" && r.s.objects[ev.id as string]?.zone === "stack" && !holders.some((h) => h.id === ev.id)) holders.push({ id: ev.id as string, controller: ev.player as string }); // "when you cast this spell" (abilities that work on the stack)
     if (ev.type === "cycle" && r.s.objects[ev.id as string] && !holders.some((h) => h.id === ev.id)) holders.push({ id: ev.id as string, controller: ev.player as string }); // "When you cycle this card": it is in the graveyard by now

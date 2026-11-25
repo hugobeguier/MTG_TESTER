@@ -24,6 +24,7 @@ import { isManualPayer, manaAbilities, productionOfAbility } from "./mana";
 import type { Action, Choice, DecisionKind, EngineContext, GameState, ObjId, PendingView, PlayerId } from "./types";
 import { isObjId } from "./types";
 import { sandboxLegal } from "./sandbox";
+import { mayPlayLandsFromGraveyard } from "./topcast";
 
 export interface LegalAction {
   /** stable id: "<kind>:<object>[:<ability|face|option>]" (the same action keeps the same id from one call to the next) */
@@ -151,13 +152,13 @@ export function legalActions(state: GameState, player: PlayerId, ctx: EngineCont
 
   // lands: hand, or a permission to play it from elsewhere (exile, top of library)
   const mainTiming = state.turn.active === player && MAIN.includes(state.turn.phase) && state.stack.length === 0;
-  const landCands: ObjId[] = [...me.hand];
+  const landCands: ObjId[] = [...me.hand, ...(mayPlayLandsFromGraveyard(r, player) ? me.graveyard : [])];
   for (const p of state.players) for (const id of [...p.exile, ...(p.id === player ? p.library.slice(0, 1) : [])]) landCands.push(id);
   if (mainTiming) {
     for (const id of landCands) {
       const o = state.objects[id];
       if (!o || o.owner !== player && !permissionsFor(r, o, player).length) continue;
-      if (o.zone !== "hand" && o.zone !== "exile" && o.zone !== "library") continue;
+      if (o.zone !== "hand" && o.zone !== "graveyard" && o.zone !== "exile" && o.zone !== "library") continue;
       const def = defOf(r, o);
       if (!def || !(def.types.includes("land") || Object.values(def.faces ?? {}).some((f) => f.types.includes("land")))) continue;
       const faces = playableFaces(def);

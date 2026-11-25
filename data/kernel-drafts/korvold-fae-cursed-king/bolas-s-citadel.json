@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "scripted",
+      "text": "You may look at the top card of your library any time.",
+      "optional": true,
+      "scripted": {
+        "handler": "look_at_top_card_any_time"
+      },
+      "prompt": {
+        "title": "Bolas's Citadel: optional",
+        "instruction": "Do you want to use this ability?",
+        "source": {
+          "card": "Bolas's Citadel",
+          "ability": "a1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "scripted:look_at_top_card_any_time"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "scripted",
+      "text": "You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
+      "optional": true,
+      "scripted": {
+        "handler": "play_from_top_paying_life",
+        "params": {
+          "cost": "mana_value",
+          "from": "library"
+        }
+      },
+      "prompt": {
+        "title": "Bolas's Citadel: optional",
+        "instruction": "Do you want to use this ability?",
+        "source": {
+          "card": "Bolas's Citadel",
+          "ability": "a2"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "scripted:play_from_top_paying_life"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.",
+      "costs": [
+        {
+          "tap": "self"
+        },
+        {
+          "sacrifice": {
+            "types": [
+              "permanent"
+            ],
+            "notTypes": [
+              "land"
+            ],
+            "controller": "you"
+          },
+          "count": 10,
+          "prompt": {
+            "title": "Bolas's Citadel: choose what to sacrifice",
+            "instruction": "Choose 10 nonland permanents you control to sacrifice.",
+            "source": {
+              "card": "Bolas's Citadel",
+              "ability": "a3"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "life_change",
+          "who": "each_opponent",
+          "lifeDelta": -10
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "cost:sacrifice",
+        "field:life_change.who"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "if",
+        "reason": "The scripted top-library cast handler applies the alternate life payment only when a spell is cast through that permission."
+      },
+      {
+        "lexeme": "quantity",
+        "reason": "The scripted handler parameter cost=mana_value carries the printed quantity."
+      }
+    ]
+  }
+}

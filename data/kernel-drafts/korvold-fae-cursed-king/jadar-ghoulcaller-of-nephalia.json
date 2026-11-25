@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "At the beginning of your end step, if you control no creatures with decayed, create a 2/2 black Zombie creature token with decayed. (It can't block. When it attacks, sacrifice it at end of combat.)",
+      "trigger": {
+        "event": "begin_step",
+        "step": "end_step",
+        "whose": "yours",
+        "interveningIf": {
+          "not": {
+            "check": "controls",
+            "filter": {
+              "types": [
+                "creature"
+              ],
+              "with": [
+                "decayed"
+              ],
+              "controller": "you"
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenName": "Zombie",
+          "tokenCount": 1,
+          "tokenPower": 2,
+          "tokenToughness": 2,
+          "tokenColors": [
+            "black"
+          ],
+          "tokenTypeLine": "Creature — Zombie",
+          "tokenAbilities": [
+            {
+              "id": "token-a1",
+              "kind": "keyword",
+              "text": "Decayed",
+              "keyword": {
+                "name": "decayed"
+              }
+            }
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:intervening_if",
+        "predicate:not",
+        "field:create_tokens.tokenAbilities"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

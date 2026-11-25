@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Destroy target permanent an opponent controls. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "permanent"
+            ],
+            "controller": "opponent"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Choose an opponent's permanent",
+            "instruction": "Choose an opponent's permanent"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "destroy_target",
+          "target": "t1"
+        },
+        {
+          "kind": "search_library",
+          "who": "controller_of_target",
+          "filter": {
+            "types": [
+              "land"
+            ],
+            "supertypes": [
+              "basic"
+            ]
+          },
+          "count": 1,
+          "to": "battlefield",
+          "shuffle": true,
+          "optional": true,
+          "prompt": {
+            "title": "Assassin's Trophy: optional",
+            "instruction": "Do you want to its controller searches their library for a basic land, put it onto the battlefield, then shuffle?",
+            "source": {
+              "card": "Assassin's Trophy",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:search_library",
+        "field:search_library.count",
+        "field:search_library.filter",
+        "field:search_library.shuffle",
+        "field:search_library.to",
+        "field:search_library.who"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

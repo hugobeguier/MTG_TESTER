@@ -358,7 +358,8 @@ export function validateCard(cardInput: unknown, oracleText: string, cardName: s
     for (const o of modes?.options ?? []) refCheck(o, new Set([...declared, ...(o.targets ?? []).map((t) => t.id)]), `mode ${o.id}`);
     // 'chosen' (an object picked by a choose step) may be saved by a choose step in ANY ability of the card
     // (e.g. an "as this enters" replacement), as may a remembered option (chosenType / chosenColor / chosen_is).
-    const usesChosen = (() => { let used = false; walk(a, (k, v) => { if (v === "chosen" && k !== "saveAs") used = true; }); return used; })();
+    // `order: "chosen"` means the player orders a list; it is not the ObjRef named `chosen`.
+    const usesChosen = (() => { let used = false; walk(a, (k, v) => { if (v === "chosen" && k !== "saveAs" && k !== "order") used = true; }); return used; })();
     if (usesChosen && !cardSteps.some((s) => s.kind === "choose" && s.saveAs === "chosen")) aErr("STRUCT_CHOSEN_UNDEFINED", "'chosen' is used but no choose step in the card saves it (saveAs: 'chosen')");
     const remembered = (kind: string) => cardSteps.some((s) => s.kind === "choose" && s.remember === true && s.choice === kind);
     const json = JSON.stringify({ ...a, text: undefined });

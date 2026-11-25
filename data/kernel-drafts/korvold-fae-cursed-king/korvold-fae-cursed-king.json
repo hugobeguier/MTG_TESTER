@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever Korvold enters or attacks, sacrifice another permanent.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self",
+        "alsoOn": [
+          {
+            "event": "attack",
+            "subject": "self"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "kind": "sacrifice_permanent",
+          "who": "you",
+          "filter": {
+            "types": [
+              "permanent"
+            ],
+            "controller": "you",
+            "another": true
+          },
+          "prompt": {
+            "title": "Korvold, Fae-Cursed King: sacrifice",
+            "instruction": "Choose a permanent to sacrifice.",
+            "source": {
+              "card": "Korvold, Fae-Cursed King",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:multi_event",
+        "field:sacrifice_permanent.filter"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "triggered",
+      "text": "Whenever you sacrifice a permanent, put a +1/+1 counter on Korvold and draw a card.",
+      "trigger": {
+        "event": "sacrifice",
+        "subject": {
+          "types": [
+            "permanent"
+          ],
+          "controller": "you"
+        }
+      },
+      "steps": [
+        {
+          "kind": "add_counters",
+          "on": "self",
+          "counterKind": "+1/+1",
+          "amount": 1
+        },
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:sacrifice",
+        "trigger:subject",
+        "step:add_counters",
+        "field:add_counters.on"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

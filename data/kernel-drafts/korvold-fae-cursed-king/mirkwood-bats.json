@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever you create or sacrifice a token, each opponent loses 1 life.",
+      "trigger": {
+        "event": "token_created",
+        "subject": {
+          "controller": "you"
+        },
+        "alsoOn": [
+          {
+            "event": "sacrifice",
+            "subject": {
+              "token": true,
+              "controller": "you"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "kind": "life_change",
+          "who": "each_opponent",
+          "lifeDelta": -1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:token_created",
+        "trigger:subject",
+        "trigger:multi_event",
+        "trigger:sacrifice",
+        "field:life_change.who"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

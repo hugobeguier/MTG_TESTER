@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "cast_option",
+      "text": "If you control a commander, you may cast this spell without paying its mana cost.",
+      "optional": true,
+      "conditions": [
+        {
+          "when": "on_cast",
+          "if": {
+            "check": "controls",
+            "filter": {
+              "isCommander": true,
+              "controller": "you"
+            }
+          }
+        }
+      ],
+      "prompt": {
+        "title": "Deadly Rollick: optional",
+        "instruction": "Do you want to use this ability?",
+        "source": {
+          "card": "Deadly Rollick",
+          "ability": "a1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "cast_option",
+        "filter:isCommander",
+        "condition_when:on_cast"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "spell_effect",
+      "text": "Exile target creature.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Choose target creature",
+            "instruction": "Choose target creature"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "exile_target",
+          "target": "t1"
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  },
+  "castOptions": [
+    {
+      "id": "c1",
+      "kind": "alternative",
+      "from": "hand",
+      "cost": [],
+      "replacesManaCost": true,
+      "optional": true,
+      "condition": {
+        "check": "controls",
+        "filter": {
+          "isCommander": true,
+          "controller": "you"
+        }
+      },
+      "prompt": {
+        "title": "Deadly Rollick: alternative option",
+        "instruction": "Do you want to cast it using its alternative cost?",
+        "source": {
+          "card": "Deadly Rollick",
+          "ability": "c1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "cast_option:alternative",
+        "cast_option:conditional"
+      ]
+    }
+  ]
+}

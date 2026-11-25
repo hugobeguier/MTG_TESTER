@@ -41,7 +41,7 @@ const COMBAT_TRIGGER_EVENTS = new Set(["attack", "block", "deals_damage", "deals
 export const SUPPORTED_TRIGGER_EVENTS = new Set(["etb", "dies", "cast", "begin_step", "cycle", "leaves", "becomes_target", "unspecified", ...COMBAT_TRIGGER_EVENTS, ...SIMPLE_TRIGGER_EVENTS]);
 const SUPPORTED_BEGIN_STEPS = new Set(["upkeep", "end_step", "draw", "beginning_of_combat", "declare_attackers", "declare_blockers", "end_of_combat", "precombat_main", "postcombat_main"]);
 /** Scripted markers the engine implements (resolve.ts). A scripted ability is otherwise reported as unsupported. */
-export const SCRIPTED_HANDLERS: ReadonlySet<string> = new Set(["roll_d20_result_is_X", "storm", "become_monarch", "crew", "can_be_your_commander", "next_spell_gains_keyword", "next_spell_this_turn_cant_be_countered", "improvise", "tapped_for_colorless_mana", "mana_colors_an_opponent_land_could_produce", "colors_lands_opponents_control_could_produce", "surveil_additional_cards", "win_the_game", "cast_without_paying_mana_cost", "attack_tax_per_enchantment", "cast_spells_as_though_flash", "types_lands_you_control_could_produce", "tapped_for_mana", "untap_during_each_other_players_untap_step", "mana_spent_on_creature_sharing_type_with_commander", "mana_rider_text", "free_cast_from_hand", "free_cast_once_per_turn", "myriad", "copy_spell_or_ability_when_mana_spent", ...TOP_HANDLERS, ...STEP10_HANDLERS]);
+export const SCRIPTED_HANDLERS: ReadonlySet<string> = new Set(["roll_d20_result_is_X", "storm", "become_monarch", "crew", "can_be_your_commander", "next_spell_gains_keyword", "next_spell_this_turn_cant_be_countered", "improvise", "tapped_for_colorless_mana", "mana_colors_an_opponent_land_could_produce", "colors_lands_opponents_control_could_produce", "surveil_additional_cards", "win_the_game", "cast_without_paying_mana_cost", "attack_tax_per_enchantment", "cast_spells_as_though_flash", "types_lands_you_control_could_produce", "tapped_for_mana", "untap_during_each_other_players_untap_step", "mana_spent_on_creature_sharing_type_with_commander", "mana_rider_text", "free_cast_from_hand", "free_cast_once_per_turn", "myriad", "copy_spell_or_ability_when_mana_spent", "play_lands_from_graveyard", "x_cant_be_zero", "additional_cost_discard_or_life", "torment_of_hailfire", ...TOP_HANDLERS, ...STEP10_HANDLERS]);
 const PLAIN_COST = /^(\{(\d+|[WUBRGC])\})+$/;
 
 const add = (out: string[], v: string) => { if (!out.includes(v)) out.push(v); };
@@ -295,6 +295,7 @@ function zoneSupported(a: Ability): boolean {
   if (a.kind === "activated" && (a.zone === "hand" || a.zone === "graveyard")) return true;
   if (a.kind === "static" && a.zone === "hand" && a.static?.affects === "self" && a.static.modify.every((m) => "cant" in m && m.cant === "cast")) return true; // Serra Avenger
   if (a.kind === "triggered" && a.zone === "hand" && a.trigger?.event === "cycle") return true;
+  if (a.kind === "triggered" && a.zone === "graveyard" && a.trigger?.event === "etb") return true;
   if (a.kind === "triggered" && a.zone === "stack" && a.trigger?.event === "cast" && (a.trigger.subject === "self")) return true;
   if (a.kind === "scripted" && a.zone === "hand" && a.scripted?.handler === "flash_if_targets_commander") return true;
   return false;

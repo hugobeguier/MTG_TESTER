@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Menace",
+      "keyword": {
+        "name": "menace"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever one or more creatures you control deal combat damage to a player, create a Treasure token.",
+      "trigger": {
+        "event": "deals_combat_damage_to_player",
+        "subject": {
+          "types": [
+            "creature"
+          ],
+          "controller": "you"
+        },
+        "batch": true
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenName": "Treasure",
+          "tokenCount": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:batch",
+        "trigger:subject"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "Sacrifice a Treasure: Exile the top card of your library. You may play that card this turn.",
+      "costs": [
+        {
+          "sacrifice": {
+            "subtypes": [
+              "Treasure"
+            ],
+            "controller": "you"
+          },
+          "count": 1,
+          "prompt": {
+            "title": "Professional Face-Breaker: choose what to sacrifice",
+            "instruction": "Choose 1 Treasure you control to sacrifice.",
+            "source": {
+              "card": "Professional Face-Breaker",
+              "ability": "a3"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "moveFrom": "library",
+          "moveTo": "exile",
+          "position": "top",
+          "moveCount": 1,
+          "saveAs": "ex"
+        },
+        {
+          "kind": "permission_to_play",
+          "what": "ex",
+          "optional": true,
+          "duration": "until_end_of_turn"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "cost:sacrifice",
+        "field:move_card_zone.position",
+        "field:move_card_zone.saveAs",
+        "step:permission_to_play",
+        "field:permission_to_play.what"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

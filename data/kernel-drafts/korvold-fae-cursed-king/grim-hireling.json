@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever one or more creatures you control deal combat damage to a player, create two Treasure tokens.",
+      "trigger": {
+        "event": "deals_combat_damage_to_player",
+        "subject": {
+          "types": [
+            "creature"
+          ],
+          "controller": "you"
+        },
+        "batch": true
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenName": "Treasure",
+          "tokenCount": 2
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:batch",
+        "trigger:subject"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "{B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn. Activate only as a sorcery.",
+      "timing": {
+        "speed": "sorcery"
+      },
+      "costs": [
+        {
+          "mana": "{B}"
+        },
+        {
+          "sacrifice": {
+            "subtypes": [
+              "Treasure"
+            ],
+            "controller": "you"
+          },
+          "count": {
+            "ref": "X"
+          },
+          "prompt": {
+            "title": "Grim Hireling: choose what to sacrifice",
+            "instruction": "Choose X Treasures you control to sacrifice.",
+            "source": {
+              "card": "Grim Hireling",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Choose target creature",
+            "instruction": "Choose target creature"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "pump_target",
+          "target": "t1",
+          "power": {
+            "math": "-",
+            "args": [
+              0,
+              {
+                "ref": "X"
+              }
+            ]
+          },
+          "toughness": {
+            "math": "-",
+            "args": [
+              0,
+              {
+                "ref": "X"
+              }
+            ]
+          },
+          "duration": "until_end_of_turn"
+        }
+      ],
+      "xPrompt": {
+        "title": "Grim Hireling: choose X",
+        "instruction": "Choose a value for X (the amount used in the cost).",
+        "source": {
+          "card": "Grim Hireling",
+          "ability": "a2"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "cost:sacrifice",
+        "quantity:math"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

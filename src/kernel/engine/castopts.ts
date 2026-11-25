@@ -21,10 +21,19 @@ const BASE_KINDS = new Set(["alternative", "flashback", "escape", "cast_from_zon
 
 export function castOptionsOf(r: Run, o: GameObject, permSnap?: CastOption[]): CastOption[] {
   if (o.token) return [];
-  const all = [...(defOf(r, o)!.kernel.castOptions ?? []), ...grantedMiracle(r, o), ...grantedTop(r, o), ...grantedFree(r, o), ...grantedMorph(r, o), ...(permSnap ?? permissionOptions(r, o))]; // + "you may cast it" permissions granted by permission_to_play
+  const all = [...(defOf(r, o)!.kernel.castOptions ?? []), ...scriptedCastOptions(r, o), ...grantedMiracle(r, o), ...grantedTop(r, o), ...grantedFree(r, o), ...grantedMorph(r, o), ...(permSnap ?? permissionOptions(r, o))]; // + "you may cast it" permissions granted by permission_to_play
   // continue mode: an option whose kind / cost / effect the engine cannot run is not offered (never silently free); reportCast says so
   const blocked = continueHooks.optionBlocked;
   return blocked && continuing(r) ? all.filter((c) => !blocked(r, c)) : all;
+}
+
+/** A true either/or additional cost is represented as two base ways so exactly one must be selected. */
+function scriptedCastOptions(r: Run, o: GameObject): CastOption[] {
+  if (!abilitiesOf(r, o).some((a) => a.scripted?.handler === "additional_cost_discard_or_life")) return [];
+  return [
+    { id: "additional-discard", kind: "alternative", from: "hand", cost: [{ discard: { zone: "hand" }, count: 1 } as Cost], replacesManaCost: false, optional: false },
+    { id: "additional-life", kind: "alternative", from: "hand", cost: [{ life: 3 } as Cost], replacesManaCost: false, optional: false }
+  ];
 }
 
 /**
@@ -60,8 +69,10 @@ export function grantedTop(r: Run, o: GameObject): CastOption[] {
   for (const pm of topPerms(r, o.owner)) {
     if (types.includes("land")) continue; // lands are played, not cast (resolve.playLand)
     if (!matchesFilter(r, o.id, { ...pm.filter, zone: "library" } as never, { controller: o.owner, source: o.id })) continue;
-    const id = pm.haste ? "top-library-haste" : "top-library";
-    if (!out.some((c) => c.id === id)) out.push({ id, kind: "cast_from_zone", from: "library", cost: [], replacesManaCost: false, optional: false });
+    const id = pm.payLife ? "top-library-life" : pm.haste ? "top-library-haste" : "top-library";
+    if (!out.some((c) => c.id === id)) out.push(pm.payLife
+      ? { id, kind: "alternative", from: "library", cost: [{ life: { ref: "stat", of: "self", stat: "mana_value" } } as unknown as Cost], replacesManaCost: true, optional: false }
+      : { id, kind: "cast_from_zone", from: "library", cost: [], replacesManaCost: false, optional: false });
   }
   return out;
 }
@@ -146,7 +157,8 @@ function condOk(r: Run, c: CastOption, pid: PlayerId, card: GameObject): boolean
 /** The ways this card can be cast from `origin` right now: `null` = the normal way, otherwise a replacing / zone option. */
 export function baseChoices(r: Run, card: GameObject, pid: PlayerId, origin: string, permSnap?: CastOption[]): Array<CastOption | null> {
   const out: Array<CastOption | null> = [];
-  if ((origin === "hand" || origin === "command") && card.owner === pid) out.push(null);
+  const forcedEitherOr = abilitiesOf(r, card).some((a) => a.scripted?.handler === "additional_cost_discard_or_life");
+  if ((origin === "hand" || origin === "command") && card.owner === pid && !forcedEitherOr) out.push(null);
   if (origin === "exile" && card.onAdventure && card.owner === pid) out.push(null); // the permanent half of a card on an adventure
   for (const c of castOptionsOf(r, card, permSnap)) {
     if (!BASE_KINDS.has(c.kind) || !originOk(c, origin)) continue;

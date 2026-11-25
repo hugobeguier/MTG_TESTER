@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "At the beginning of your end step, you may sacrifice another creature. When you do, Ziatora deals damage equal to that creature's power to any target and you create three Treasure tokens.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "end_step",
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "sacrifice_permanent",
+          "id": "sac",
+          "who": "you",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you",
+            "another": true
+          },
+          "optional": true,
+          "prompt": {
+            "title": "Ziatora, the Incinerator: optional",
+            "instruction": "Do you want to sacrifice an another creature you control?",
+            "source": {
+              "card": "Ziatora, the Incinerator",
+              "ability": "a2"
+            }
+          }
+        },
+        {
+          "kind": "damage_target",
+          "target": "t1",
+          "amount": {
+            "ref": "stat",
+            "of": "sacrificed",
+            "stat": "power"
+          },
+          "source": "self",
+          "reflexive": true,
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "step_done",
+              "step": "sac"
+            }
+          }
+        },
+        {
+          "kind": "create_tokens",
+          "tokenName": "Treasure",
+          "tokenCount": 3,
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "step_done",
+              "step": "sac"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "any",
+          "filter": {},
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Choose any target",
+            "instruction": "Choose any target"
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "ref:sacrificed",
+        "field:sacrifice_permanent.filter",
+        "quantity:stat",
+        "field:damage_target.reflexive",
+        "field:damage_target.source",
+        "predicate:step_done"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

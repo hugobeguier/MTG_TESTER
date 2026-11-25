@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card.",
+      "scripted": {
+        "handler": "torment_of_hailfire",
+        "params": {
+          "life": "three",
+          "repeat": "X",
+          "alternatives": [
+            "sacrifice_nonland",
+            "discard"
+          ]
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "scripted:torment_of_hailfire"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "quantity",
+        "reason": "The scripted handler repeats its multiplayer choice loop item.x times."
+      },
+      {
+        "lexeme": "unless",
+        "reason": "The scripted handler offers sacrifice, discard, or life loss to each opponent."
+      },
+      {
+        "lexeme": "each",
+        "reason": "The scripted handler iterates opponents in turn order for every X iteration."
+      }
+    ]
+  }
+}

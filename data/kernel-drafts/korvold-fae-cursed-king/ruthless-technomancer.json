@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "When this creature enters, you may sacrifice another creature you control. If you do, create a number of Treasure tokens equal to that creature's power.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "sacrifice_permanent",
+          "id": "sac",
+          "who": "you",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you",
+            "another": true
+          },
+          "optional": true,
+          "prompt": {
+            "title": "Ruthless Technomancer: optional",
+            "instruction": "Do you want to sacrifice an another creature you control?",
+            "source": {
+              "card": "Ruthless Technomancer",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "create_tokens",
+          "tokenName": "Treasure",
+          "tokenCount": {
+            "ref": "stat",
+            "of": "sacrificed",
+            "stat": "power"
+          },
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "step_done",
+              "step": "sac"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "ref:sacrificed",
+        "field:sacrifice_permanent.filter",
+        "quantity:stat",
+        "predicate:step_done"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "{2}{B}, Sacrifice X artifacts: Return target creature card with power X or less from your graveyard to the battlefield. X can't be 0.",
+      "xPrompt": {
+        "title": "Choose X",
+        "instruction": "Choose X; X must be at least 1."
+      },
+      "scripted": {
+        "handler": "x_cant_be_zero",
+        "params": {
+          "min": 1,
+          "forbidden": 0
+        }
+      },
+      "costs": [
+        {
+          "mana": "{2}{B}"
+        },
+        {
+          "sacrifice": {
+            "types": [
+              "artifact"
+            ],
+            "controller": "you"
+          },
+          "count": {
+            "ref": "X"
+          },
+          "prompt": {
+            "title": "Ruthless Technomancer: choose what to sacrifice",
+            "instruction": "Choose X artifacts you control to sacrifice.",
+            "source": {
+              "card": "Ruthless Technomancer",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "zone": "graveyard",
+            "owner": "you",
+            "power": {
+              "op": "<=",
+              "value": {
+                "ref": "X"
+              }
+            }
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Choose a creature card",
+            "instruction": "Choose a creature card"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "reanimate",
+          "target": "t1"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "scripted:x_cant_be_zero",
+        "cost:sacrifice"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

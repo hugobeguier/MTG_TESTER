@@ -1,0 +1,365 @@
+{
+  "deck": "Korvold, Fae-Cursed King",
+  "cards": [
+    {
+      "slug": "korvold-fae-cursed-king",
+      "name": "Korvold, Fae-Cursed King"
+    },
+    {
+      "slug": "sol-ring",
+      "name": "Sol Ring"
+    },
+    {
+      "slug": "arcane-signet",
+      "name": "Arcane Signet"
+    },
+    {
+      "slug": "talisman-of-resilience",
+      "name": "Talisman of Resilience"
+    },
+    {
+      "slug": "talisman-of-indulgence",
+      "name": "Talisman of Indulgence"
+    },
+    {
+      "slug": "talisman-of-impulse",
+      "name": "Talisman of Impulse"
+    },
+    {
+      "slug": "birds-of-paradise",
+      "name": "Birds of Paradise"
+    },
+    {
+      "slug": "gilded-goose",
+      "name": "Gilded Goose"
+    },
+    {
+      "slug": "three-visits",
+      "name": "Three Visits"
+    },
+    {
+      "slug": "nature-s-lore",
+      "name": "Nature's Lore"
+    },
+    {
+      "slug": "farseek",
+      "name": "Farseek"
+    },
+    {
+      "slug": "demonic-tutor",
+      "name": "Demonic Tutor"
+    },
+    {
+      "slug": "worldly-tutor",
+      "name": "Worldly Tutor"
+    },
+    {
+      "slug": "bolas-s-citadel",
+      "name": "Bolas's Citadel"
+    },
+    {
+      "slug": "skullclamp",
+      "name": "Skullclamp"
+    },
+    {
+      "slug": "deadly-dispute",
+      "name": "Deadly Dispute"
+    },
+    {
+      "slug": "village-rites",
+      "name": "Village Rites"
+    },
+    {
+      "slug": "plumb-the-forbidden",
+      "name": "Plumb the Forbidden"
+    },
+    {
+      "slug": "trail-of-crumbs",
+      "name": "Trail of Crumbs"
+    },
+    {
+      "slug": "beast-within",
+      "name": "Beast Within"
+    },
+    {
+      "slug": "assassin-s-trophy",
+      "name": "Assassin's Trophy"
+    },
+    {
+      "slug": "infernal-grasp",
+      "name": "Infernal Grasp"
+    },
+    {
+      "slug": "bitter-triumph",
+      "name": "Bitter Triumph"
+    },
+    {
+      "slug": "feed-the-swarm",
+      "name": "Feed the Swarm"
+    },
+    {
+      "slug": "chaos-warp",
+      "name": "Chaos Warp"
+    },
+    {
+      "slug": "deadly-rollick",
+      "name": "Deadly Rollick"
+    },
+    {
+      "slug": "kolaghan-s-command",
+      "name": "Kolaghan's Command"
+    },
+    {
+      "slug": "toxic-deluge",
+      "name": "Toxic Deluge"
+    },
+    {
+      "slug": "pernicious-deed",
+      "name": "Pernicious Deed"
+    },
+    {
+      "slug": "ashnod-s-altar",
+      "name": "Ashnod's Altar"
+    },
+    {
+      "slug": "phyrexian-altar",
+      "name": "Phyrexian Altar"
+    },
+    {
+      "slug": "viscera-seer",
+      "name": "Viscera Seer"
+    },
+    {
+      "slug": "goblin-bombardment",
+      "name": "Goblin Bombardment"
+    },
+    {
+      "slug": "woe-strider",
+      "name": "Woe Strider"
+    },
+    {
+      "slug": "mayhem-devil",
+      "name": "Mayhem Devil"
+    },
+    {
+      "slug": "pitiless-plunderer",
+      "name": "Pitiless Plunderer"
+    },
+    {
+      "slug": "blood-artist",
+      "name": "Blood Artist"
+    },
+    {
+      "slug": "zulaport-cutthroat",
+      "name": "Zulaport Cutthroat"
+    },
+    {
+      "slug": "grim-hireling",
+      "name": "Grim Hireling"
+    },
+    {
+      "slug": "mahadi-emporium-master",
+      "name": "Mahadi, Emporium Master"
+    },
+    {
+      "slug": "ziatora-the-incinerator",
+      "name": "Ziatora, the Incinerator"
+    },
+    {
+      "slug": "jadar-ghoulcaller-of-nephalia",
+      "name": "Jadar, Ghoulcaller of Nephalia"
+    },
+    {
+      "slug": "bitterblossom",
+      "name": "Bitterblossom"
+    },
+    {
+      "slug": "ophiomancer",
+      "name": "Ophiomancer"
+    },
+    {
+      "slug": "chatterfang-squirrel-general",
+      "name": "Chatterfang, Squirrel General"
+    },
+    {
+      "slug": "tireless-provisioner",
+      "name": "Tireless Provisioner"
+    },
+    {
+      "slug": "academy-manufactor",
+      "name": "Academy Manufactor"
+    },
+    {
+      "slug": "witch-s-oven",
+      "name": "Witch's Oven"
+    },
+    {
+      "slug": "mirkwood-bats",
+      "name": "Mirkwood Bats"
+    },
+    {
+      "slug": "moldervine-reclamation",
+      "name": "Moldervine Reclamation"
+    },
+    {
+      "slug": "dictate-of-erebos",
+      "name": "Dictate of Erebos"
+    },
+    {
+      "slug": "grave-pact",
+      "name": "Grave Pact"
+    },
+    {
+      "slug": "life-from-the-loam",
+      "name": "Life from the Loam"
+    },
+    {
+      "slug": "ramunap-excavator",
+      "name": "Ramunap Excavator"
+    },
+    {
+      "slug": "ruthless-technomancer",
+      "name": "Ruthless Technomancer"
+    },
+    {
+      "slug": "torment-of-hailfire",
+      "name": "Torment of Hailfire"
+    },
+    {
+      "slug": "mazirek-kraul-death-priest",
+      "name": "Mazirek, Kraul Death Priest"
+    },
+    {
+      "slug": "savvy-hunter",
+      "name": "Savvy Hunter"
+    },
+    {
+      "slug": "reassembling-skeleton",
+      "name": "Reassembling Skeleton"
+    },
+    {
+      "slug": "bloodghast",
+      "name": "Bloodghast"
+    },
+    {
+      "slug": "ogre-slumlord",
+      "name": "Ogre Slumlord"
+    },
+    {
+      "slug": "professional-face-breaker",
+      "name": "Professional Face-Breaker"
+    },
+    {
+      "slug": "unexpected-windfall",
+      "name": "Unexpected Windfall"
+    },
+    {
+      "slug": "avenger-of-zendikar",
+      "name": "Avenger of Zendikar"
+    },
+    {
+      "slug": "command-tower",
+      "name": "Command Tower"
+    },
+    {
+      "slug": "exotic-orchard",
+      "name": "Exotic Orchard"
+    },
+    {
+      "slug": "overgrown-tomb",
+      "name": "Overgrown Tomb"
+    },
+    {
+      "slug": "blood-crypt",
+      "name": "Blood Crypt"
+    },
+    {
+      "slug": "stomping-ground",
+      "name": "Stomping Ground"
+    },
+    {
+      "slug": "ziatora-s-proving-ground",
+      "name": "Ziatora's Proving Ground"
+    },
+    {
+      "slug": "savage-lands",
+      "name": "Savage Lands"
+    },
+    {
+      "slug": "jund-panorama",
+      "name": "Jund Panorama"
+    },
+    {
+      "slug": "woodland-cemetery",
+      "name": "Woodland Cemetery"
+    },
+    {
+      "slug": "dragonskull-summit",
+      "name": "Dragonskull Summit"
+    },
+    {
+      "slug": "rootbound-crag",
+      "name": "Rootbound Crag"
+    },
+    {
+      "slug": "cinder-glade",
+      "name": "Cinder Glade"
+    },
+    {
+      "slug": "smoldering-marsh",
+      "name": "Smoldering Marsh"
+    },
+    {
+      "slug": "llanowar-wastes",
+      "name": "Llanowar Wastes"
+    },
+    {
+      "slug": "sulfurous-springs",
+      "name": "Sulfurous Springs"
+    },
+    {
+      "slug": "karplusan-forest",
+      "name": "Karplusan Forest"
+    },
+    {
+      "slug": "evolving-wilds",
+      "name": "Evolving Wilds"
+    },
+    {
+      "slug": "terramorphic-expanse",
+      "name": "Terramorphic Expanse"
+    },
+    {
+      "slug": "fabled-passage",
+      "name": "Fabled Passage"
+    },
+    {
+      "slug": "myriad-landscape",
+      "name": "Myriad Landscape"
+    },
+    {
+      "slug": "bojuka-bog",
+      "name": "Bojuka Bog"
+    },
+    {
+      "slug": "takenuma-abandoned-mire",
+      "name": "Takenuma, Abandoned Mire"
+    },
+    {
+      "slug": "boseiju-who-endures",
+      "name": "Boseiju, Who Endures"
+    },
+    {
+      "slug": "forest",
+      "name": "Forest"
+    },
+    {
+      "slug": "swamp",
+      "name": "Swamp"
+    },
+    {
+      "slug": "mountain",
+      "name": "Mountain"
+    }
+  ]
+}

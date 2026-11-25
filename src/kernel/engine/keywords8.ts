@@ -12,6 +12,13 @@ const dies = (name: string, counter: "+1/+1" | "-1/-1", text: string): Ability =
 } as unknown as Ability);
 
 const RULES: Record<string, (param?: unknown) => Ability[]> = {
+  // Decayed (CR 702.147): it cannot block, and attacking schedules its sacrifice for the beginning of end of combat.
+  // The blocking restriction is read directly by combat.ts; this is the triggered half of the keyword.
+  decayed: () => [{
+    id: "kw:decayed", kind: "triggered", text: "Decayed (This creature can't block. When it attacks, sacrifice it at end of combat.)",
+    trigger: { event: "attack", subject: "self" },
+    steps: [{ kind: "create_delayed_trigger", trigger: { event: "begin_step", step: "end_of_combat", whose: "each" }, steps: [{ kind: "sacrifice_permanent", target: "self" }] }]
+  } as unknown as Ability],
   undying: () => [dies("undying", "+1/+1", "Undying (When this creature dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)")],
   // Devour N (CR 702.82): as it enters, sacrifice any number of other creatures; it enters with N +1/+1 counters for each
   devour: (param) => [{
