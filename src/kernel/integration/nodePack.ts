@@ -62,7 +62,8 @@ export function buildPack(slug: string, opts: BuildPackOptions = {}): CardPack {
     display[name] = rec
       ? ({ name: rec.name, typeLine: rec.typeLine, oracleText: rec.oracleText, ...(rec.manaCost ? { manaCost: rec.manaCost } : {}), manaValue: rec.manaValue, colors: rec.colors, colorIdentity: rec.colorIdentity, ...(rec.producedMana ? { producedMana: rec.producedMana } : {}), ...(rec.imageUris ? { imageUris: rec.imageUris } : {}), ...(rec.faces ? { faces: rec.faces } : {}), ...(rec.power !== undefined ? { power: rec.power } : {}), ...(rec.toughness !== undefined ? { toughness: rec.toughness } : {}), ...(rec.loyalty !== undefined ? { loyalty: rec.loyalty } : {}) } as DisplayCard)
       : synth;
-    if (!dl.noDraft.has(name)) { const sup = cardUnsupported(def); if (!sup.ok) unsupported.push({ name, needs: sup.all }); }
+    if (dl.noDraft.has(name)) unsupported.push({ name, needs: ["missing draft"] });
+    else { const sup = cardUnsupported(def); if (!sup.ok) unsupported.push({ name, needs: sup.all }); }
   }
   return { version: 1, deck: index.deck, slug, generatedAt: new Date().toISOString(), draftHash: draftHash(slug, root), cards, info, creatureTypes: [...dl.db.creatureTypes()], display, decks: deck ? [deck] : [], unsupported };
 }

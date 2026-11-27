@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Exile any number of target creatures you control. Return those cards to the battlefield under their owner's control at the beginning of the next end step.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you"
+          },
+          "count": {
+            "min": 0,
+            "max": 9999
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "t1",
+          "moveFrom": "battlefield",
+          "moveTo": "exile",
+          "saveAs": "chosen"
+        },
+        {
+          "kind": "create_delayed_trigger",
+          "at": {
+            "event": "begin_step",
+            "step": "end_step",
+            "whose": "each",
+            "next": true
+          },
+          "steps": [
+            {
+              "kind": "move_card_zone",
+              "what": "chosen",
+              "moveFrom": "exile",
+              "moveTo": "battlefield",
+              "underControlOf": "owner"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

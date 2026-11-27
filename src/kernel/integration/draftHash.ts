@@ -6,9 +6,14 @@ import path from "node:path";
 
 export const DRAFTS_ROOT = (): string => path.resolve(process.cwd(), "data/kernel-drafts");
 
+// The pack's CardInfo (printed loyalty, P/T, types ...) comes from these builder sources, not from the drafts: a change to them must also make the packs stale
+// (a pack built before the loyalty fix made Aminatou enter with 0 loyalty and never looked stale).
+const PACK_BUILDER_SOURCES = ["src/kernel/engine/testdb.ts", "src/kernel/integration/nodePack.ts", "src/kernel/integration/cardPack.ts"];
+
 export function draftHash(slug: string, root = DRAFTS_ROOT()): string {
   const dir = path.join(root, slug);
   const h = crypto.createHash("sha1");
+  for (const src of PACK_BUILDER_SOURCES) { const f = path.resolve(process.cwd(), src); if (fs.existsSync(f)) { h.update(src); h.update("\0"); h.update(fs.readFileSync(f, "utf8").replace(/\r\n/g, "\n")); h.update("\0"); } }
   for (const f of fs.readdirSync(dir).filter((n) => n.toLowerCase().endsWith(".json")).sort()) {
     h.update(f); h.update("\0");
     h.update(fs.readFileSync(path.join(dir, f), "utf8").replace(/\r\n/g, "\n")); h.update("\0");

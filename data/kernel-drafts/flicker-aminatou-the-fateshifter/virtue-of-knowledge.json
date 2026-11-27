@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "scripted",
+      "text": "If a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+      "scripted": {
+        "handler": "extra_etb_trigger"
+      },
+      "face": "Virtue of Knowledge"
+    },
+    {
+      "id": "a2",
+      "face": "Vantress Visions",
+      "text": "Copy target activated or triggered ability you control. You may choose new targets for the copy.",
+      "kind": "spell_effect",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "ability",
+          "filter": {
+            "controller": "you"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "copy",
+          "what": "t1",
+          "chooseNewTargets": true
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

@@ -52,7 +52,9 @@ export function pendingFor(p: Pending | PendingView | null | undefined, viewer: 
   const { ctx: _ctx, ...view } = p as Pending;
   void _ctx;
   if (view.player === viewer) return view;
-  return { ...view, options: [], optionCount: view.options.length, hidden: true };
+  const { subjects: _subjects, ...others } = view;
+  void _subjects;
+  return { ...others, options: [], optionCount: view.options.length, hidden: true };
 }
 
 export function viewFor(state: GameState, viewer: PlayerId): PlayerView {

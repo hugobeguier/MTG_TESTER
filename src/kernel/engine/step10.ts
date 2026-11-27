@@ -25,7 +25,7 @@ export const STEP10_HANDLERS: readonly string[] = [
   "enchanted_player_cant_activate_nonmana_nonloyalty_abilities", "additional_beginning_phase", // resolve.ts (Auras on players)
   "one_counter_per_color_on_distinct_dragons_win_if_five", // callTheSpiritDragonsSteps
   "cost_reduction_colored_mana_only", // layers.spellColoredReduction
-  "triggers_additional_time", "choose_a_background", // resolve.queueTrigger / deck-building marker (a Background is not modelled: no Background card in the pool)
+  "twice_loyalty", "extra_etb_trigger", "suppress_opponent_etb", "triggers_additional_time", "choose_a_background",
   "exert_and_haste_if_spent_on_creature_spell", // resolve.activateMana (exert) + mana.RIDER_HANDLERS (haste)
   "station", // keywords8.station synthesises the ability
 ];

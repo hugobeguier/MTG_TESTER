@@ -36,7 +36,10 @@ export interface DecisionView {
   mana?: PendingView["mana"];
   counters?: PendingView["counters"];
   placement?: PendingView["placement"];
+  /** yes / no questions about specific cards ("cast the card exiled with Mind's Dilation?"): those cards with their art and text, and whose they are, for the dialog to show */
+  subjects?: DecisionSubjectView[];
 }
+export interface DecisionSubjectView { card: VisibleCard; /** the card's owner (seat id) and name */ ownerSeatId: string; ownerName: string; /** where it is now ("exile", "hand", ...) */ zone: string }
 export interface WaitingFor { player: PlayerId; kind: DecisionKind; title: string }
 
 export interface TableState {
@@ -96,8 +99,14 @@ export function stackViews(state: GameState, viewer: PlayerId, env: ToSessionEnv
 /** The card a decision comes from: the visible object of that name on the stack / battlefield / graveyard (live text), else its printed data by name. */
 function sourceCardOf(state: GameState, viewer: PlayerId, env: ToSessionEnv, p: NonNullable<GameState["pending"]>): VisibleCard | undefined {
   // the card JSON names it (prompt.source.card), else the pending's own continuation knows which object is asking
-  const c = p.ctx as { exec?: { env?: { source?: string } }; draft?: { sourceId?: string } };
-  const asking = c.exec?.env?.source ?? c.draft?.sourceId;
+  const c = p.ctx as { exec?: { env?: { source?: string } }; draft?: { sourceId?: string }; action?: { cardId?: string; sourceId?: string; objectId?: string }; base?: GameState };
+  // Replacement choices (Devour, riot, Thriving lands, shock lands) use the replay protocol, whose
+  // continuation stores the original action rather than an exec/draft. Keep its source visible in
+  // the dialog too; otherwise the choice appeared as a generic prompt detached from the entering card.
+  // Resolving a stack item is normally replayed from passPriority, which has no object id of its own.
+  // In that case the top item in the replay base is the spell/ability whose replacement step asked.
+  const replayTop = c.base?.stack[c.base.stack.length - 1];
+  const asking = c.exec?.env?.source ?? c.draft?.sourceId ?? c.action?.cardId ?? c.action?.sourceId ?? c.action?.objectId ?? replayTop?.sourceId ?? replayTop?.objectId;
   const name = p.prompt?.source?.card ?? (asking ? state.objects[asking]?.cardName : undefined);
   if (!name) return undefined;
   const ids = [...state.stack.map((i) => i.sourceId).reverse(), ...state.battlefield, ...state.players.flatMap((p) => p.graveyard)];
@@ -124,9 +133,16 @@ export function decisionView(state: GameState, viewer: PlayerId, env: ToSessionE
     return { ...o };
   });
   const sourceCard = sourceCardOf(state, viewer, env, p);
+  // the cards a yes/no question is about: listed to the deciding player, so (like search candidates) shown even when the redacted view hides them
+  const subjects: DecisionSubjectView[] = [];
+  for (const id of p.subjects ?? []) {
+    const o = state.objects[id];
+    const card = o ? cardForListedObject(state, viewer, env, id, o.cardName) : undefined;
+    if (o && card) subjects.push({ card, ownerSeatId: o.owner, ownerName: state.players.find((x) => x.id === o.owner)?.name ?? o.owner, zone: o.zone });
+  }
   return {
     decision: {
-      id: p.id, kind: p.kind, player: p.player, title, instruction: p.prompt?.instruction ?? "", ...(p.prompt?.source ? { source: p.prompt.source } : {}), ...(sourceCard ? { sourceCard } : {}), options, min: p.min, max: p.max, cancellable: p.cancellable,
+      id: p.id, kind: p.kind, player: p.player, title, instruction: p.prompt?.instruction ?? "", ...(p.prompt?.source ? { source: p.prompt.source } : {}), ...(sourceCard ? { sourceCard } : {}), ...(subjects.length ? { subjects } : {}), options, min: p.min, max: p.max, cancellable: p.cancellable,
       ...(p.repeatable ? { repeatable: true } : {}), ...(p.numeric ? { numeric: true } : {}), ...(p.amounts ? { amounts: p.amounts } : {}), ...(p.mana ? { mana: p.mana } : {}), ...(p.counters ? { counters: p.counters } : {}), ...(p.placement ? { placement: p.placement } : {})
     }
   };

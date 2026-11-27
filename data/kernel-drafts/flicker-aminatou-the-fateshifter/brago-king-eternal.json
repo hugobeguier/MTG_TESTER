@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever Brago deals combat damage to a player, exile any number of target nonland permanents you control, then return those cards to the battlefield under their owner's control.",
+      "trigger": {
+        "event": "deals_combat_damage_to_player",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "t1",
+          "moveFrom": "battlefield",
+          "moveTo": "exile",
+          "saveAs": "blinked"
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "blinked",
+          "moveFrom": "exile",
+          "moveTo": "battlefield",
+          "underControlOf": "owner"
+        }
+      ],
+      "optional": false,
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "controller": "you",
+            "notTypes": [
+              "land"
+            ]
+          },
+          "count": {
+            "min": 0,
+            "max": 99
+          }
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

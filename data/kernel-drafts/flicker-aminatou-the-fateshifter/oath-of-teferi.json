@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "When Oath of Teferi enters, exile another target permanent you control. Return it to the battlefield under its owner's control at the beginning of the next end step.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "t1",
+          "moveFrom": "battlefield",
+          "moveTo": "exile",
+          "saveAs": "chosen"
+        },
+        {
+          "kind": "create_delayed_trigger",
+          "at": {
+            "event": "begin_step",
+            "step": "end_step",
+            "whose": "each",
+            "next": true
+          },
+          "steps": [
+            {
+              "kind": "move_card_zone",
+              "what": "chosen",
+              "moveFrom": "exile",
+              "moveTo": "battlefield"
+            }
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "controller": "you",
+            "another": true
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "scripted",
+      "text": "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once.",
+      "scripted": {
+        "handler": "twice_loyalty"
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

@@ -104,6 +104,10 @@ function cardOf(b: Build, o: GameObject, zone: Zone): VisibleCard {
   } else if (o.copyDef && v && onBf) {
     typeLine = typeLineOf(v.types, v.subtypes, v.supertypes);
     oracle = (o.copyDef.abilities ?? []).map((a) => a.text).join("\n") || oracle;
+    // A permanent copy keeps its physical object/cardName (Estrid's Invocation), while copyDef.name
+    // is the card whose copiable values it has. Use that card's printing on the table so the copy is
+    // visually recognizable; falling back preserves placeholders for synthetic definitions.
+    imageUris = b.env.display?.(o.copyDef.name)?.imageUris ?? imageUris;
   } else if (onBf && v && !faceDownHidden && !o.faceDown) {
     // layers can add / remove types (Athreos, an animated land): the live type line is the effective one
     const eff = typeLineOf(v.types, v.subtypes, v.supertypes);
@@ -130,6 +134,7 @@ function cardOf(b: Build, o: GameObject, zone: Zone): VisibleCard {
   if (o.owner !== o.controller) card.ownerSeatId = o.owner;
   if (zone === "exile") {
     // "you may cast / play this exiled card": the exile pile's cast button reads these three fields
+    if (o.onAdventure && o.owner === b.viewer) card.exiledPlayableBySeatId = o.owner;
     const d = b.state.durableEffects?.find((x) => x.permission && x.permission.objectId === o.id && x.permission.objectTs === o.timestamp);
     if (d) {
       card.exiledPlayableBySeatId = d.owner;
@@ -163,7 +168,7 @@ function cardOf(b: Build, o: GameObject, zone: Zone): VisibleCard {
   if (o.tapped) card.tapped = true;
   if (v?.summoningSick) card.summoningSick = true;
   if (o.damage > 0) card.damage = o.damage;
-  const counters = counterList(o.counters, v?.loyalty !== undefined);
+  const counters = counterList(o.counters, false); // loyalty stays in the list: the inspector tile and the table badge read the loyalty COUNTER (listing it was once skipped, so a live walker showed "LOYALTY 0")
   if (counters.length) card.counters = counters;
   if (o.chosen?.color) card.chosenColor = o.chosen.color;
   if (o.chosen?.type) card.chosenCreatureType = o.chosen.type;

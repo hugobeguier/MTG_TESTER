@@ -34,10 +34,10 @@
           "steps": [
             {
               "kind": "pump_target",
-              "target": "event_object",
+              "target": "iterated",
               "power": {
                 "ref": "stat",
-                "of": "event_object",
+                "of": "iterated",
                 "stat": "power"
               },
               "toughness": 0,

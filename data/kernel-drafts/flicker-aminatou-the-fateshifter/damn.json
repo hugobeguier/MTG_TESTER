@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Destroy target creature. A creature destroyed this way can't be regenerated.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "destroy_target",
+          "noRegenerate": true,
+          "target": "t1"
+        }
+      ]
+    }
+  ],
+  "castOptions": [
+    {
+      "id": "overload",
+      "kind": "overload",
+      "from": "hand",
+      "optional": true,
+      "replacesManaCost": true,
+      "cost": [
+        {
+          "mana": "{2}{W}{W}"
+        }
+      ],
+      "effects": {
+        "replaceSteps": [
+          {
+            "kind": "destroy_all",
+            "noRegenerate": true,
+            "filter": {
+              "types": [
+                "creature"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

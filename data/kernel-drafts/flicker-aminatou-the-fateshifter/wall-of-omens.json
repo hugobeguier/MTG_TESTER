@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Defender",
+      "keyword": {
+        "name": "defender"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "When this creature enters, draw a card.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

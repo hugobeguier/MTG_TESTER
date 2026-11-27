@@ -112,16 +112,17 @@ function addCost(into: ParsedCost, cost: ParsedCost): void {
 }
 
 /** Pays a combined attack / block tax: from the pool first, then by tapping mana sources (autoPay false: pool only). */
-function payTax(r: Run, pid: PlayerId, total: ParsedCost, a: { payWith?: ObjId[]; autoPay?: boolean }, what: string): void {
+function payTax(r: Run, pid: PlayerId, total: ParsedCost, a: { payWith?: ObjId[]; autoPay?: boolean }, what: string, why = ""): void {
   if (total.mv === 0) return;
-  if (payFromPool(r, pid, total, 0)) return;
+  const because = why ? ` (${why})` : "";
+  if (payFromPool(r, pid, total, 0)) { emit(r, { type: "tax_paid", player: pid, what, cost: costString(total), why }); return; }
   if (isManualPayer(r, pid) && a.payWith === undefined && a.autoPay !== true) {
     // paying by hand: the tax comes from the pool; the player taps sources (mana abilities work while a declaration waits) and declares again
-    throw new Reject("cannot_pay", `The ${what} tax is ${costString(total)}: your pool holds ${poolText(effectivePool(r, pid) as Record<string, number>) || "no mana"}, ${poolShortfall(r, pid, total, 0)} more needed. Tap mana sources, then declare again.`);
+    throw new Reject("cannot_pay", `The ${what} tax is ${costString(total)}${because}: your pool holds ${poolText(effectivePool(r, pid) as Record<string, number>) || "no mana"}, ${poolShortfall(r, pid, total, 0)} more needed. Tap mana sources, then declare again.`);
   }
   const allowTap = a.payWith !== undefined || a.autoPay !== false;
-  if (!(allowTap && autoTapFor(r, pid, total, 0, a.payWith) && payFromPool(r, pid, total, 0))) throw new Reject("cannot_pay", `cannot pay the ${what} tax`);
-  emit(r, { type: "tax_paid", player: pid, what });
+  if (!(allowTap && autoTapFor(r, pid, total, 0, a.payWith) && payFromPool(r, pid, total, 0))) throw new Reject("cannot_pay", `cannot pay the ${what} tax ${costString(total)}${because}`);
+  emit(r, { type: "tax_paid", player: pid, what, cost: costString(total), why });
 }
 
 function bumpBatch(r: Run): number { r.batch = tick(r); return r.batch; }
@@ -135,6 +136,7 @@ export function declareAttackers(r: Run, a: DeclareAttackers): number {
   const seen = new Set<ObjId>();
   const defs = defenderOptions(r, a.player);
   const tax: ParsedCost = { generic: 0, colored: {}, x: 0, mv: 0 };
+  const taxWhy: string[] = [];
   for (const at of a.attackers) {
     if (seen.has(at.id)) throw new Reject("illegal_attack", `${label(r, at.id)} is declared twice`);
     seen.add(at.id);
@@ -142,13 +144,18 @@ export function declareAttackers(r: Run, a: DeclareAttackers): number {
     if (!defs.includes(at.defender)) throw new Reject("illegal_attack", `${label(r, at.defender)} cannot be attacked by ${a.player}`);
     const why = attackProblem(r, at.id, a.player, at.defender) ?? goadProblem(r, at.id, a.player, at.defender, defs);
     if (why) throw new Reject("illegal_attack", why);
-    if (!r.s.config.mirrorHeadless?.noAttackTax) for (const x of restrictionsOf(r, at.id)) if (x.kind === "attackTax" && covers(r, x.protects, x.source, at.defender)) addCost(tax, parseManaCost(x.cost));
+    // Propaganda family: "attacking you" with no explicit `protects` means the source's controller only, never every defender
+    if (!r.s.config.mirrorHeadless?.noAttackTax) for (const x of restrictionsOf(r, at.id)) if (x.kind === "attackTax" && covers(r, x.protects ?? "you", x.source, at.defender)) {
+      addCost(tax, parseManaCost(x.cost));
+      const k = `${label(r, x.source)}: pay ${x.cost} per creature attacking ${label(r, at.defender)}`;
+      if (!taxWhy.includes(k)) taxWhy.push(k);
+    }
   }
   // requirements: every creature that must attack and could attack something does
   for (const id of legalAttackers(r, a.player)) {
     if (mustAttackNow(r, id) && !seen.has(id)) throw new Reject("attack_requirement", `${label(r, id)} attacks each combat if able`);
   }
-  payTax(r, a.player, tax, a, "attack");
+  payTax(r, a.player, tax, a, "attack", taxWhy.join("; "));
   const batch = bumpBatch(r);
   for (const at of a.attackers) {
     const o = obj(r, at.id);

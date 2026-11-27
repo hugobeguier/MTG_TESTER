@@ -15,27 +15,53 @@ export interface Leaf { state: GameState; script: ScriptEntry[]; settled: boolea
 const STEP_CAP = 60;
 const isObj = (id: string): boolean => id.startsWith("#");
 
+/**
+ * Some player-targeting Auras are benefits, not curses. Their target choice happens before the
+ * permanent exists on the battlefield, so the generic "prefer an opponent" policy cannot infer
+ * that relationship from evaluation alone. Read the structured source ability from the live draft
+ * instead of keying this exception to a card name.
+ */
+function playerTargetBenefitsController(p: PendingView, state: GameState, ctx: EngineContext): boolean {
+  const draft = (p as PendingView & { ctx?: { t?: string; draft?: { sourceId?: string } } }).ctx?.draft;
+  const source = draft?.sourceId ? state.objects[draft.sourceId] : undefined;
+  const def = source ? ctx.cards(source.cardName) : undefined;
+  return !!def?.kernel?.abilities.some((ability) => {
+    if (ability.scripted?.handler === "additional_beginning_phase") return true;
+    // These effects grant a delayed benefit to every target player. The ordinary position evaluator
+    // cannot always value a card put on top of a hidden library, so keep the controller among the
+    // legal targets instead of defaulting every seat to an opponent.
+    return ability.steps?.some((step) => step.who === "target_player" && step.kind === "search_library");
+  });
+}
+
 /** the options of a decision as things with an owner / value: objects by controller + value, players by life */
-function ranked(p: PendingView, state: GameState, ctx: EngineContext, who: PlayerId): Array<{ id: string; own: boolean; value: number }> {
+function ranked(p: PendingView, state: GameState, ctx: EngineContext, who: PlayerId, opp?: Record<PlayerId, number>): Array<{ id: string; own: boolean; value: number }> {
   return p.options.map((o) => {
     const id = o.id;
-    if (isObj(id)) { const ob = state.objects[id]; return { id, own: !!ob && (ob.zone === "battlefield" ? ob.controller === who : ob.owner === who), value: objectValue(state, ctx, id) }; }
+    // `opp` (threat.ts opponentWeights): what belongs to a dangerous opponent ranks higher as a target, what belongs to one who is behind ranks lower
+    if (isObj(id)) { const ob = state.objects[id]; const own = !!ob && (ob.zone === "battlefield" ? ob.controller === who : ob.owner === who); return { id, own, value: objectValue(state, ctx, id) * (!own && ob ? (opp?.[ob.zone === "battlefield" ? ob.controller : ob.owner] ?? 1) : 1) }; }
     const pl = state.players.find((x) => x.id === id);
-    return { id, own: id === who, value: pl ? 10 - pl.life / 10 : 0 };
+    return { id, own: id === who, value: pl ? (10 - pl.life / 10) * (id !== who ? (opp?.[id] ?? 1) : 1) : 0 };
   });
 }
 
 /** Fast deterministic answer (no lookahead): targets go to the other side's best, picks give up the least valuable, "may" yes, "unless" no. */
-export function policyAnswer(p: PendingView, state: GameState, ctx: EngineContext, who: PlayerId): Choice {
+export function policyAnswer(p: PendingView, state: GameState, ctx: EngineContext, who: PlayerId, opp?: Record<PlayerId, number>): Choice {
   switch (p.kind) {
     case "choose_yes_no": return { yes: true };
     case "pay_unless": return { yes: false };
     case "choose_targets": case "cast_target_player": {
-      const r = ranked(p, state, ctx, who).sort((a, b) => Number(a.own) - Number(b.own) || b.value - a.value);
+      const benefit = playerTargetBenefitsController(p, state, ctx) && p.options.some((option) => option.id === who);
+      const r = ranked(p, state, ctx, who, opp).sort((a, b) => (benefit ? Number(b.own) - Number(a.own) : Number(a.own) - Number(b.own)) || b.value - a.value);
       const n = Math.max(p.min, Math.min(1, p.max));
       return { ids: r.slice(0, n).map((x) => x.id) };
     }
     case "choose_cards": {
+      // Devour is optional and can take any number. Agents turn expendable creature tokens into
+      // counters, but do not blindly eat real cards; humans receive this same decision as a picker.
+      if (/^devour\b/i.test(p.prompt?.title ?? "")) {
+        return { ids: p.options.map((option) => option.id).filter((id) => !!state.objects[id]?.token) };
+      }
       const r = ranked(p, state, ctx, who).sort((a, b) => a.value - b.value);
       return { ids: r.slice(0, Math.max(p.min, 0)).map((x) => x.id) };
     }
@@ -73,7 +99,7 @@ function subsets(ids: string[], min: number, max: number, cap: number): string[]
 }
 
 /** Candidate answers of the acting seat for a decision, the policy answer first. Empty = not worth branching (use the policy). */
-export function candidates(p: PendingView, state: GameState, ctx: EngineContext, who: PlayerId): Choice[] {
+export function candidates(p: PendingView, state: GameState, ctx: EngineContext, who: PlayerId, weights?: Record<PlayerId, number>): Choice[] {
   if (p.numeric) {
     const lo = Math.max(p.min, 0), hi = Math.min(p.max < 0 ? 40 : p.max, 60);
     if (hi < lo) return [];
@@ -86,18 +112,26 @@ export function candidates(p: PendingView, state: GameState, ctx: EngineContext,
     if (!xs.length) xs = [lo];
     return thin(xs, 8).map((number) => ({ number }));
   }
-  const pol = policyAnswer(p, state, ctx, who);
+  const pol = policyAnswer(p, state, ctx, who, weights);
   const out: Choice[] = [pol];
   const add = (c: Choice) => { if (!out.some((x) => JSON.stringify(x) === JSON.stringify(c))) out.push(c); };
   const maxN = p.max < 0 ? p.options.length : p.max;
   switch (p.kind) {
     case "choose_yes_no": case "pay_unless": add({ yes: !pol.yes }); return out;
     case "choose_targets": case "cast_target_player": {
-      const r = ranked(p, state, ctx, who);
+      const r = ranked(p, state, ctx, who, weights);
       const k = Math.max(p.min, Math.min(1, maxN));
       const opp = r.filter((x) => !x.own && isObj(x.id)).sort((a, b) => b.value - a.value);
       const mine = r.filter((x) => x.own && isObj(x.id)).sort((a, b) => b.value - a.value);
       const pls = r.filter((x) => !isObj(x.id)).sort((a, b) => Number(a.own) - Number(b.own) || b.value - a.value);
+      if (pls.length === r.length && maxN > 1) {
+        const opponents = pls.filter((x) => !x.own).map((x) => x.id);
+        const self = pls.filter((x) => x.own).map((x) => x.id);
+        if (opponents.length >= p.min) add({ ids: opponents.slice(0, maxN) });
+        if (self.length && p.min > 0) add({ ids: [...self, ...opponents].slice(0, Math.max(p.min, 1)) });
+        for (const ids of subsets(pls.map((x) => x.id), p.min, Math.min(maxN, pls.length), 16)) add({ ids });
+        return out.slice(0, 16);
+      }
       if (k <= 1) {
         for (const x of [...opp.slice(0, 2), ...pls.slice(0, 2), ...mine.slice(0, 2), ...opp.slice(2, 3), ...mine.slice(2, 3), ...pls.slice(2)]) add({ ids: [x.id] });
         if (p.min === 0) add({ ids: [] });
@@ -116,7 +150,7 @@ export function candidates(p: PendingView, state: GameState, ctx: EngineContext,
     }
     case "choose_cards": case "choose_option": case "choose_cast_option": {
       if (p.repeatable) return [];
-      const r = ranked(p, state, ctx, who).sort((a, b) => a.value - b.value);
+      const r = ranked(p, state, ctx, who, weights).sort((a, b) => a.value - b.value);
       const lo = Math.max(p.min, 0), hi = Math.min(maxN, r.length);
       const sizes = [...new Set([lo, hi])].filter((n) => n >= 0 && n <= r.length);
       if (hi === 1 && lo <= 1 && r.length <= 8) { for (const x of r) add({ ids: [x.id] }); if (lo === 0) add({ ids: [] }); return out; }
@@ -136,7 +170,7 @@ function step(s: GameState, a: Action, ctx: EngineContext, work: Work): GameStat
  * Apply `action` on a clone and follow it through: sub-decisions (branched for `seat`, policy for others), then pass priority until the stack is empty.
  * Returns the end states (leaves) with the answers that led to each. `forced` replays a recorded script instead of branching (same kind order).
  */
-export function explore(state: GameState, action: Action, ctx: EngineContext, seat: PlayerId, work: Work, opts: { maxLeaves?: number; branch?: boolean; forced?: ScriptEntry[] } = {}): Leaf[] {
+export function explore(state: GameState, action: Action, ctx: EngineContext, seat: PlayerId, work: Work, opts: { maxLeaves?: number; branch?: boolean; forced?: ScriptEntry[]; opp?: Record<PlayerId, number> } = {}): Leaf[] {
   const leaves: Leaf[] = [];
   const branch = opts.branch !== false;
   const first = step(state, action, ctx, work);
@@ -156,7 +190,7 @@ export function explore(state: GameState, action: Action, ctx: EngineContext, se
           if (!r) { leaves.push({ state: s, script, settled: false }); return; }
           s = r; script = [...script, { kind: p.kind, choice: c }]; continue;
         }
-        const cands = owner === seat && branch && cap > 1 && !fq.length ? candidates(view, s, ctx, seat) : [];
+        const cands = owner === seat && branch && cap > 1 && !fq.length ? candidates(view, s, ctx, seat, opts.opp) : [];
         if (cands.length > 1) {
           const use = thin(cands, Math.min(cands.length, cap));
           const per = Math.max(1, Math.floor(cap / use.length));
@@ -166,7 +200,7 @@ export function explore(state: GameState, action: Action, ctx: EngineContext, se
           }
           return;
         }
-        const c = cands[0] ?? policyAnswer(view, s, ctx, owner);
+        const c = cands[0] ?? policyAnswer(view, s, ctx, owner, owner === seat ? opts.opp : undefined);
         let r = step(s, { type: "answerDecision", player: owner, decisionId: p.id, choice: c }, ctx, work);
         if (!r) r = step(s, { type: "answerDecision", player: owner, decisionId: p.id, choice: p.cancellable ? { cancel: true } : { ids: [] } }, ctx, work);
         if (!r) { leaves.push({ state: s, script, settled: false }); return; }

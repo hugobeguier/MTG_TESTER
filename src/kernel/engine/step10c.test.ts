@@ -41,6 +41,27 @@ describe("Shadow of the Second Sun", () => {
     const seq = phases.slice(iPost).filter((p, i, a) => i === 0 || p !== a[i - 1]).slice(0, 4);
     expect(seq).toEqual(["postcombat_main", "upkeep", "draw", "end_step"]); // the added untap step has no priority, so it is not a stop
   });
+
+  it("runs every extra beginning phase granted by multiple Shadows before the end step", () => {
+    const t = realTable(["p1", "p2"]);
+    for (let i = 0; i < 20; i++) { t.give("p1", "Island", "library"); t.give("p2", "Island", "library"); }
+    for (let i = 0; i < 16; i++) t.give("p1", "Island", "battlefield");
+    for (let i = 0; i < 2; i++) {
+      t.ok({ type: "castSpell", player: "p1", cardId: t.give("p1", "Shadow of the Second Sun", "hand"), targets: { t1: ["p1"] } });
+      drain(t);
+    }
+    const phases: string[] = [];
+    for (let i = 0; i < 50 && t.state.turn.number === 1; i++) {
+      if (t.state.pending || t.state.stack.length || t.state.triggerQueue.length) drain(t);
+      else t.ok({ type: "advancePhase", player: "p1" });
+      phases.push(t.state.turn.phase);
+    }
+    const iPost = phases.indexOf("postcombat_main");
+    const iEnd = phases.indexOf("end_step", iPost + 1);
+    const addedPhases = phases.slice(iPost + 1, iEnd).filter((p) => p === "upkeep" || p === "draw");
+    expect(addedPhases).toEqual(["upkeep", "draw", "upkeep", "draw"]);
+    expect(iEnd).toBeGreaterThan(iPost);
+  });
 });
 
 describe("Aminatou, the Fateshifter: -6 rotates the nonland permanents", () => {

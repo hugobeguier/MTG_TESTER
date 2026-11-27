@@ -28,7 +28,7 @@ export interface QCtx {
   defenders?: string[];
   amount?: number;
   lastLifeLost?: number;
-  item?: { cast?: CastInfo };
+  item?: { cast?: CastInfo; trigger?: import("./types").TriggerContext };
   cast?: CastInfo;
   /** the player being tested by players_count */
   thatPlayer?: PlayerId;
@@ -180,7 +180,9 @@ export function resolvePlayers(r: Run, ref: PlayerRef | undefined, q: QCtx): Pla
     case "target_player": {
       const ids = Object.values(q.targets ?? {}).flat().filter((t) => !isObjId(t));
       if (!ids.length) throw new Unsupported("player_ref:target_player_missing", "no player target chosen");
-      return [ids[0]];
+      // A target slot may contain several players (Scheming Symmetry, Priest of Forgotten Gods).
+      // Steps whose `who` is target_player apply to each selected player, in target order.
+      return [...new Set(ids)];
     }
     case "controller_of_target":
     case "owner_of_target": {
@@ -192,6 +194,7 @@ export function resolvePlayers(r: Run, ref: PlayerRef | undefined, q: QCtx): Pla
       if (!o) return []; // target gone
       return [ref === "controller_of_target" ? o.controller : o.owner];
     }
+    case "owner_of_linked_exile": { const own = resolveObjs(r, "linked_exile", q).map((id) => tryObj(r, id)?.owner).filter((x): x is string => !!x); return [...new Set(own)]; }
     case "gift_recipient": {
       const g = (q.cast ?? q.item?.cast ?? (q.source ? tryObj(r, q.source)?.cast : undefined))?.giftTo; // a permanent keeps how it was cast
       return g && alive(r).some((p) => p.id === g) ? [g] : [];
@@ -205,6 +208,7 @@ export function resolvePlayers(r: Run, ref: PlayerRef | undefined, q: QCtx): Pla
 
 export function resolveObjs(r: Run, ref: string | undefined, q: QCtx): string[] {
   if (!ref) return [];
+  if (ref === "__c" && q.item?.trigger?.delayedObjectTs) return (q.targets?.__c ?? []).filter(id => tryObj(r, id)?.timestamp === q.item!.trigger!.delayedObjectTs![id]);
   if (/^(t\d+|__c|__e)$/.test(ref)) return q.targets?.[ref] ?? [];
   switch (ref) {
     case "self": return q.source ? [q.source] : [];
@@ -215,7 +219,10 @@ export function resolveObjs(r: Run, ref: string | undefined, q: QCtx): string[] 
     case "sacrificed": return q.sacrificed ?? [];
     case "looked_cards":
     case "rest_of_looked_cards": return lookedLive(r, { ...q, chosen: q.chosen ?? {} });
-    case "linked_exile": { const all = linkedObjs(r, q.source); return q.linkedNow === undefined ? all : all.filter((id) => q.linkedNow!.includes(id)); }
+    case "linked_exile": {
+      const trigger = q.item?.trigger;
+      if (trigger?.lki && trigger.eventObj === q.source) return (trigger.lki.linkedExile ?? []).filter(entry => tryObj(r, entry.id)?.zone === "exile" && tryObj(r, entry.id)?.timestamp === entry.ts).map(entry => entry.id);
+      const all = linkedObjs(r, q.source); return q.linkedNow === undefined ? all : all.filter((id) => q.linkedNow!.includes(id)); }
     case "event_object": return q.eventObj ? [q.eventObj] : [];
     case "vote_winners": return q.chosen && "vote_winners" in q.chosen ? savedObjs(r, { ...q, chosen: q.chosen }, "vote_winners") : [];
     case "created": return q.created ?? [];
@@ -368,6 +375,10 @@ export function evalPredicate(r: Run, p: Predicate, q: QCtx): boolean {
       const n = (cast.spent ?? []).filter((c) => c === p.color).length;
       return p.cmp ? cmp(n, p.cmp, r, q) : n >= 1;
     }
+    case "cast_same_name_before": { // this resolving spell's own cast is in the record, so "another" means two or more
+      const nm = q.source ? (tryObj(r, q.source) ? chars(r, q.source).name : r.s.lki[q.source]?.name) : undefined;
+      return !!nm && (r.s.castNames?.[q.controller] ?? []).filter((n) => n === nm).length >= 2;
+    }
     case "cast_from": if (!cast) throw new Unsupported("predicate:cast_from"); return cast.from === p.zone;
     case "turn_is": return (r.s.turn.active === q.controller) === (p.whose === "yours");
     case "phase_is": return p.phase === "main" as string ? MAIN_PHASES.includes(r.s.turn.phase) : r.s.turn.phase === p.phase;
@@ -405,7 +416,8 @@ export function evalPredicate(r: Run, p: Predicate, q: QCtx): boolean {
       }
       throw new Unsupported(`predicate:stat.${p.stat}`);
     }
-    case "matches": { const ids = resolveObjs(r, p.obj, q); return ids.length > 0 && ids.every((id) => matchesFilter(r, id, p.filter, q)); }
+    case "matches": { const ids = resolveObjs(r, p.obj, q); const flt = p.filter.zone || !p.filter.types?.includes("permanent") ? p.filter : { ...p.filter, zone: "any" as const }; /* a named object is judged where it is: "if it is a permanent card" for a revealed library card (Chaos Warp) */
+      return ids.length > 0 && ids.every((id) => matchesFilter(r, id, flt, q)); }
     case "source_state": {
       const o = q.source ? tryObj(r, q.source) : undefined;
       if (p.state === "on_battlefield") return !!o && o.zone === "battlefield";

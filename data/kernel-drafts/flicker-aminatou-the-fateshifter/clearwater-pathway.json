@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "Clearwater Pathway: {T}: Add {U}.",
+      "face": "Clearwater Pathway",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{U}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "mana",
+      "text": "Murkwater Pathway: {T}: Add {B}.",
+      "face": "Murkwater Pathway",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{B}"
+          }
+        ]
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "scripted",
+      "text": "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+      "scripted": {
+        "handler": "extra_etb_trigger",
+        "params": {
+          "artifactOrCreature": true
+        }
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

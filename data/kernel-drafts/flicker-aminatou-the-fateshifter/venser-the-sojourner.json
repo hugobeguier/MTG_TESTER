@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "text": "+2: Exile target permanent you own. Return it to the battlefield under your control at the beginning of the next end step.",
+      "costs": [
+        {
+          "loyalty": 2
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "owner": "you"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "t1",
+          "moveFrom": "battlefield",
+          "moveTo": "exile",
+          "saveAs": "chosen"
+        },
+        {
+          "kind": "create_delayed_trigger",
+          "at": {
+            "event": "begin_step",
+            "step": "end_step",
+            "whose": "each",
+            "next": true
+          },
+          "steps": [
+            {
+              "kind": "move_card_zone",
+              "what": "chosen",
+              "moveFrom": "exile",
+              "moveTo": "battlefield"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "−1: Creatures can't be blocked this turn.",
+      "costs": [
+        {
+          "loyalty": -1
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "grant_effect",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "modify": [
+            {
+              "cant": "be_blocked"
+            }
+          ],
+          "duration": "until_end_of_turn"
+        }
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "−8: You get an emblem with \"Whenever you cast a spell, exile target permanent.\"",
+      "costs": [
+        {
+          "loyalty": -8
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "create_emblem",
+          "who": "you",
+          "emblem": {
+            "abilities": [
+              {
+                "id": "em1",
+                "kind": "triggered",
+                "text": "Whenever you cast a spell, exile target permanent.",
+                "trigger": {
+                  "event": "cast",
+                  "whose": "yours"
+                },
+                "targets": [
+                  {
+                    "id": "t1",
+                    "what": "object",
+                    "filter": {
+                      "types": [
+                        "permanent"
+                      ]
+                    },
+                    "count": {
+                      "min": 1,
+                      "max": 1
+                    }
+                  }
+                ],
+                "steps": [
+                  {
+                    "kind": "exile_target",
+                    "target": "t1"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

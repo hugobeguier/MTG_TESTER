@@ -54,6 +54,22 @@ describe("toSession: token art", () => {
     const c = tokenCard({ name: "Gravecrawler", types: ["creature"], subtypes: ["Zombie"], colors: ["black"], power: 2, toughness: 1, keywords: [], manaCost: "{B}" }, { display, tokenArt: tokenArtResolver(fixture) });
     expect(c.imageUris?.normal).toBe("n/gravecrawler");
   });
+  it("a nontoken permanent copy uses the copied permanent's art", () => {
+    const t = mini();
+    const id = t.give("p1", "Gravecrawler", "battlefield");
+    t.state.objects[id].copyDef = { name: "Rhystic Study", types: ["enchantment"], subtypes: [], colors: ["blue"], keywords: [], abilities: [] };
+    const display = (name: string) => ({
+      name,
+      typeLine: name === "Rhystic Study" ? "Enchantment" : "Creature — Zombie",
+      oracleText: "",
+      manaValue: 1,
+      colors: name === "Rhystic Study" ? ["U"] : ["B"],
+      imageUris: { normal: name === "Rhystic Study" ? "n/rhystic-study" : "n/original" }
+    } as never);
+    const visible = toSession(t.state, "p1", { ctx, display } as ToSessionEnv).seats[0].board.battlefield[0];
+    expect(visible.name).toBe("Rhystic Study");
+    expect(visible.imageUris?.normal).toBe("n/rhystic-study");
+  });
 });
 
 // ---- the ready decks: every token their cards create resolves to real art or to the placeholder (never to nothing)

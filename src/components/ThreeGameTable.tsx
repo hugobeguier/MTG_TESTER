@@ -131,6 +131,8 @@ interface ThreeGameTableProps {
   onCloseInspectCard?: () => void;
   onSelectHandCard?: (card: VisibleCard) => void;
   onDrawCard?: (seatId: string) => void;
+  /** a drop that did nothing (wrong zone / pile spot): the host shows why so a drag never fails silently */
+  onDropIgnored?: (message: string) => void;
   onPlayCard?: (seatId: string, cardId: string, position?: { x: number; z: number }, sourceZone?: "hand" | "exile" | "library") => void;
   // Routes through AppFlow's respondWithCard when a response window is open, instead of onPlayCard
   // (which only handles main-phase casting and silently no-ops if something's already on the stack).
@@ -1003,6 +1005,7 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
   const [actionLogDragOffset, setActionLogDragOffset] = useState<{ x: number; y: number } | undefined>();
   const [reasoningSeatId, setReasoningSeatId] = useState<string | undefined>();
   const human = hostHumanSeat(props.session.seats) ?? props.session.seats[0];
+  const incomingAttack = incomingAttackView(props.session);
   const testTools = props.testTools !== false;
   const agentSeats = props.session.seats.filter((seat) => seat.kind === "agent");
   const latest = props.session.events[0];
@@ -1799,10 +1802,26 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
     const point = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.08), new THREE.Vector3());
     if (!point) return { x: area.x, z: area.z };
 
-    return {
-      x: THREE.MathUtils.clamp(point.x, area.minX + 0.45, area.maxX - 0.45),
-      z: THREE.MathUtils.clamp(point.z, area.minZ + 0.6, area.maxZ - 0.6)
-    };
+    const clamp = (x: number, z: number) => ({
+      x: THREE.MathUtils.clamp(x, area.minX + 0.45, area.maxX - 0.45),
+      z: THREE.MathUtils.clamp(z, area.minZ + 0.6, area.maxZ - 0.6)
+    });
+    let spot = clamp(point.x, point.z);
+    // Without the manual test tools a drop on the graveyard / exile pile has no meaning (it used to be silently ignored): the card lands just beside the pile instead,
+    // and the yellow landing preview shows that real spot.
+    if (!testTools) {
+      for (const zone of ["graveyard", "exile"] as TableZone[]) {
+        const pile = zonePilePosition(area, zone);
+        const dx = spot.x - pile.x;
+        const dz = spot.z - pile.z;
+        const dist = Math.sqrt(dx * dx + dz * dz);
+        if (dist > 1.0) continue;
+        const ux = dist > 0.001 ? dx / dist : 1;
+        const uz = dist > 0.001 ? dz / dist : 0;
+        spot = clamp(pile.x + ux * 1.05, pile.z + uz * 1.05);
+      }
+    }
+    return spot;
   }
 
   function onBoardDrop(event: DragEvent<HTMLDivElement>) {
@@ -1812,15 +1831,20 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
     setDraggingZone(undefined);
     draggedHandCardRef.current = undefined;
     hideDropGhost();
-    if (!cardId || props.gameStage !== "playing" || zone !== "hand") return;
+    if (!cardId || props.gameStage !== "playing" || zone !== "hand") {
+      if (cardId) props.onDropIgnored?.("Drop ignored: only a card from your hand can be dropped on the battlefield to play it.");
+      return;
+    }
     const position = getClampedDropPosition(event);
     const tableZone = tableZoneAtPosition(props.session, human.id, position);
     if (tableZone === "graveyard") {
       if (testTools) props.onMoveCardToGraveyard?.(human.id, cardId);
+      else props.onDropIgnored?.("Drop ignored: that spot is your graveyard pile. Drop the card on an empty part of your battlefield to play it.");
       return;
     }
     if (tableZone === "exile") {
       if (testTools) props.onMoveCardToExile?.(human.id, cardId);
+      else props.onDropIgnored?.("Drop ignored: that spot is your exile pile. Drop the card on an empty part of your battlefield to play it.");
       return;
     }
     props.onPlayCard?.(human.id, cardId, position);
@@ -1896,6 +1920,7 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
           <strong>{phaseNotice.message}</strong>
         </div>
       ) : null}
+      {incomingAttack ? <IncomingAttackBanner view={incomingAttack} /> : null}
       <div className="three-hud top-left">
         {/* session.turn increments once per individual player's turn (a 4-player round spans
             turns 1-4), not once per round — divide it back down to the round number players
@@ -4655,6 +4680,40 @@ function BlockChoiceModal({
 // correctly (see canAttack/legalAttackActions in AppFlow.tsx), but nothing in the UI ever told a
 // human *why* a just-played creature was sitting idle, which reads as the game "not knowing" about
 // summoning sickness even though it's tracked and enforced under the hood.
+export interface IncomingAttackView {
+  attackers: Array<{ card: VisibleCard; attackerName: string; targetName: string; count: number }>;
+  creatureCount: number;
+  totalPower: number;
+}
+
+/** Everything currently attacking the local player or one of their permanents. */
+export function incomingAttackView(session: GameSession): IncomingAttackView | undefined {
+  const human = hostHumanSeat(session.seats);
+  if (!human) return undefined;
+  const protectedTargets = new Map<string, string>([[human.id, "you"]]);
+  for (const card of human.board.battlefield) protectedTargets.set(card.id, card.name);
+  const attackers = session.seats.flatMap((seat) => seat.id === human.id ? [] : seat.board.battlefield.flatMap((card) => {
+    const targetName = card.attacking && card.attackTargetId ? protectedTargets.get(card.attackTargetId) : undefined;
+    return targetName ? [{ card, attackerName: seat.name, targetName, count: Math.max(1, card.stackCount ?? 1) }] : [];
+  }));
+  if (attackers.length === 0) return undefined;
+  return {
+    attackers,
+    creatureCount: attackers.reduce((sum, attack) => sum + attack.count, 0),
+    totalPower: attackers.reduce((sum, attack) => sum + Math.max(0, effectivePower(attack.card)) * attack.count, 0)
+  };
+}
+
+function IncomingAttackBanner({ view }: { view: IncomingAttackView }) {
+  const names = view.attackers.map(({ card, targetName, count }) => `${card.name}${count > 1 ? ` x${count}` : ""} → ${targetName}`);
+  return (
+    <aside className="incoming-attack-banner" role="status" aria-live="assertive" aria-label="Incoming attack">
+      <strong>Incoming attack: {view.creatureCount} creature{view.creatureCount === 1 ? "" : "s"} ({view.totalPower} power)</strong>
+      <span>{names.join(" · ")}</span>
+    </aside>
+  );
+}
+
 function battlefieldStatusText(card: VisibleCard): string {
   const parts: string[] = [];
   if (card.tapped) parts.push("Tapped");
@@ -4907,6 +4966,7 @@ function cardRenderKey(card: VisibleCard) {
     name: card.name,
     tapped: Boolean(card.tapped),
     attacking: Boolean(card.attacking),
+    attackTarget: card.attackTargetId,
     blocking: Boolean(card.blocking),
     sick: isSummoningSick(card),
     image: battlefieldImageUrls(card)[0],
@@ -4941,6 +5001,8 @@ function rebuildDynamicScene(
   // Facing (the host's seat rotation) and tapped state of each host, so an attachment sits the same way up as what it's on —
   // an Aura on an opponent's creature used to render upside down (controller's rotation, not the host's).
   const hostOrientation = new Map<string, { rot: number; tapped: boolean }>();
+  const human = hostHumanSeat(session.seats);
+  const humanAttackTargets = new Set(human ? [human.id, ...human.board.battlefield.map((card) => card.id)] : []);
   session.seats.forEach((seat, seatIndex) => {
     const seatArea = PLAYER_AREAS[seatIndex] ?? PLAYER_AREAS[0];
     for (const card of seat.board.battlefield) {
@@ -4988,7 +5050,8 @@ function rebuildDynamicScene(
 
     unattachedCards.forEach((card) => {
       const point = resolvedBattlefieldPositions.get(card.id) ?? card.battlefieldPosition ?? defaultBattlefieldPosition(area, card, seat.board.battlefield);
-      addCard(group, card, seat.id, "battlefield", point.x, point.z, area.rot, selectedCardId, cardMeshesRef);
+      const incoming = seat.id !== human?.id && Boolean(card.attacking && card.attackTargetId && humanAttackTargets.has(card.attackTargetId));
+      addCard(group, card, seat.id, "battlefield", point.x, point.z, area.rot, selectedCardId, cardMeshesRef, undefined, undefined, incoming);
     });
 
     attachedEquipmentByTarget.forEach((equipmentCards, targetId) => {
@@ -5003,7 +5066,8 @@ function rebuildDynamicScene(
           ? { x: targetPoint.x + place.dx, z: targetPoint.z + place.dz }
           : card.battlefieldPosition ?? defaultBattlefieldPosition(area, card, seat.board.battlefield);
         const host = card.attachedToId ? hostOrientation.get(card.attachedToId) : undefined;
-        addCard(group, card, seat.id, "battlefield", point.x, point.z, host?.rot ?? area.rot, selectedCardId, cardMeshesRef, host?.tapped, targetPoint ? { y: place.y, renderOrder: place.renderOrder } : undefined);
+        const incoming = seat.id !== human?.id && Boolean(card.attacking && card.attackTargetId && humanAttackTargets.has(card.attackTargetId));
+        addCard(group, card, seat.id, "battlefield", point.x, point.z, host?.rot ?? area.rot, selectedCardId, cardMeshesRef, host?.tapped, targetPoint ? { y: place.y, renderOrder: place.renderOrder } : undefined, incoming);
       });
     });
 
@@ -5176,7 +5240,8 @@ function addCard(
   selectedCardId: string | undefined,
   cardMeshesRef: MutableRefObject<THREE.Object3D[]>,
   tappedOverride?: boolean,
-  depth?: { y: number; renderOrder: number }
+  depth?: { y: number; renderOrder: number },
+  incomingAttack = false
 ) {
   const imageUrls = battlefieldImageUrls(card);
   // the drawn placeholder face is only shown until the real image is there: when it is already cached (every rebuild after the first), skip drawing it (a 256x360 canvas per card per rebuild)
@@ -5201,10 +5266,50 @@ function addCard(
     addStackBadge(group, card, x, z);
   } else if (location === "battlefield") addSummoningSickBadge(group, card, x, z);
   addPhaseVisual(group, mesh, material, card, x, z);
+  if (incomingAttack) addIncomingAttackMarker(group, mesh, x, z);
   if (location === "battlefield") addRoomLockOverlays(mesh, card);
 }
 
-// Rooms (kernel mode): each LOCKED half of a Room (top = first door) gets a dimmed panel with a padlock, children of the card mesh so they follow its tap / rotation.
+let incomingAttackTexture: THREE.Texture | undefined;
+function addIncomingAttackMarker(group: THREE.Group, mesh: THREE.Mesh, x: number, z: number) {
+  const halo = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.82, 1.12),
+    new THREE.MeshBasicMaterial({ color: "#ff3b30", transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+  );
+  halo.rotation.copy(mesh.rotation);
+  halo.position.copy(mesh.position);
+  halo.position.y -= 0.012;
+  halo.renderOrder = 1;
+  halo.raycast = () => undefined;
+  group.add(halo);
+
+  if (!incomingAttackTexture) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 96;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    roundRect(ctx, 4, 4, 504, 88, 28);
+    ctx.fillStyle = "rgba(145, 12, 18, 0.96)";
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#ffdf7e";
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 44px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("ATTACKING YOU", 256, 52);
+    incomingAttackTexture = new THREE.CanvasTexture(canvas);
+  }
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: incomingAttackTexture, transparent: true, depthTest: false }));
+  label.scale.set(0.86, 0.16, 1);
+  label.position.set(x, 0.43, z);
+  label.renderOrder = 14;
+  group.add(label);
+}
+
+// Rooms (kernel mode): each LOCKED half gets a dimmed panel with a padlock. Upright Room scans put Scryfall face 0 at the bottom and face 1 at the top.
 // The overlay is not part of the pick list (its raycast is disabled) so clicking a locked half still selects the card.
 let roomLockTexture: THREE.Texture | undefined;
 function addRoomLockOverlays(mesh: THREE.Mesh, card: VisibleCard) {
@@ -5230,7 +5335,7 @@ function addRoomLockOverlays(mesh: THREE.Mesh, card: VisibleCard) {
   }
   for (const door of locked) {
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.46), new THREE.MeshBasicMaterial({ map: roomLockTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-    panel.position.set(0, door.index === 0 ? 0.25 : -0.25, 0.004);
+    panel.position.set(0, door.artPosition === "top" ? 0.25 : -0.25, 0.004);
     panel.name = door.ariaLabel;
     panel.renderOrder = 11;
     panel.raycast = () => undefined;

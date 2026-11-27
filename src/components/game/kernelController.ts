@@ -16,6 +16,7 @@ import type { Action, Choice, GameState, ObjId, PlayerId } from "@/kernel/engine
 import type { GameEvent as LogLine, GameSession, VisibleCard } from "@/lib/types";
 import { chooseAiAction, freshMemory, quickAiAction, type AiMemory } from "./kernelAi";
 import { adoptMemory, fromWire, toWire, type AiRunner } from "./kernelAiWork";
+import { freshLedger, observeTable, type TableLedger } from "@/kernel/ai/table";
 import { evaluateWindow, hasResponse, type WindowVerdict } from "./kernelStops";
 import { DEFAULT_STOP_SETTINGS, stopKey, type PriorityStopSettings } from "@/lib/priorityStops";
 import { toggleYield, type SeatYield } from "@/engine/yieldPolicy";
@@ -240,7 +241,7 @@ export class KernelGameController {
   }
 
   /** where the player dragged battlefield cards (purely visual: the kernel has no positions); cards keep their object identity unless they were moved */
-  private positions = new Map<string, { x: number; z: number }>();
+  private positions = new Map<string, { x: number; z: number; seatId: string }>();
   /**
    * Where the player DROPPED a hand card (the yellow landing preview): the card is on the stack for a while, then enters; an object keeps its id across zones, so the spot
    * is promoted to a real battlefield position when the card arrives, and forgotten when the cast did not happen (the card is back in a hand / library).
@@ -249,7 +250,11 @@ export class KernelGameController {
   private promotePendingDrops(): void {
     for (const [tableId, pos] of this.pendingDrops) {
       const zone = this.ks.state.objects[this.kid(tableId)]?.zone;
-      if (zone === "battlefield") { this.positions.set(tableId, { x: pos.x, z: pos.z }); this.pendingDrops.delete(tableId); }
+      if (zone === "battlefield") {
+        const seatId = this.ks.state.objects[this.kid(tableId)]?.controller;
+        if (seatId) this.positions.set(tableId, { x: pos.x, z: pos.z, seatId });
+        this.pendingDrops.delete(tableId);
+      }
       // Only once the game has moved on since the drop (a table() read between the drop and the cast, with the card still in hand / command zone, must not forget it):
       else if (zone !== "stack" && !this.ks.state.pending && this.ks.version > pos.ver) this.pendingDrops.delete(tableId); // refused, cancelled, countered or an instant resolved: no spot to keep. While a question is open (targets, payment banner) the card is still in its old zone: keep it
     }
@@ -258,8 +263,17 @@ export class KernelGameController {
     let changed = false;
     const seats = session.seats.map((seat) => {
       if (!seat.board.battlefield.some((c) => this.positions.has(c.id))) return seat;
-      changed = true;
-      return { ...seat, board: { ...seat.board, battlefield: seat.board.battlefield.map((c) => (this.positions.has(c.id) ? { ...c, battlefieldPosition: this.positions.get(c.id) } : c)) } };
+      const battlefield = seat.board.battlefield.map((card) => {
+        const position = this.positions.get(card.id);
+        if (!position) return card;
+        // A card changing controller must be laid out on its new controller's battlefield. Keeping
+        // its old world coordinates made it look as though control changed in the inspector while
+        // the physical card remained on the eliminated player's board.
+        if (position.seatId !== seat.id) { this.positions.delete(card.id); changed = true; return card; }
+        changed = true;
+        return { ...card, battlefieldPosition: { x: position.x, z: position.z } };
+      });
+      return changed ? { ...seat, board: { ...seat.board, battlefield } } : seat;
     });
     return changed ? { ...session, seats } : session;
   }
@@ -272,13 +286,18 @@ export class KernelGameController {
     });
     return { ...session, seats };
   }
-  moveBattlefieldCard = (_seatId: string, cardId: string, position: { x: number; z: number }): void => {
-    for (const id of this.stackMembers(cardId)) this.positions.set(id, position); // a stack moves as one: every member keeps the new spot, so it stays put when the stack splits
+  moveBattlefieldCard = (seatId: string, cardId: string, position: { x: number; z: number }): void => {
+    for (const id of this.stackMembers(cardId)) this.positions.set(id, { ...position, seatId }); // a stack moves as one: every member keeps the new spot, so it stays put when the stack splits
     this.bump();
   };
 
+  /** the latest refused action, shown as a toast by the table; the id changes with every refusal */
+  refusal?: { id: number; message: string };
+
   /** the log line shown in the table's event log (newest first); also used by the intents that cannot run */
   note(message: string, detail = "Kernel"): void {
+    // a refused action ("Rules" notes: wrong timing, no priority, cannot pay ...) is also shown as a short-lived on-screen message (RefusalToast); "Rules" lines are hidden from the visible logs
+    if (detail === "Rules") this.refusal = { id: this.noteSeq, message };
     this.notes = [{ id: `kernel-note-${this.noteSeq++}`, at: "", seatId: this.human, message, detail }, ...this.notes].slice(0, 40);
     this.bump();
   }
@@ -392,12 +411,17 @@ export class KernelGameController {
     const id = this.kid(cardId);
     // dropped on the battlefield: the yellow landing preview showed this spot, so the permanent keeps it when it enters (see promotePendingDrops)
     const spot = this.keepDrop(id, pos);
-    if (this.freeCastOn()) return this.debugCast(id);
+    if (this.freeCastOn()) return this.debugCast(id, spot);
     const lands = this.legalFor("playLand", id);
     const casts = this.legalFor("castSpell", id);
-    // a two-halved card (a Room, a split card) with several halves castable: never pick one silently (Secret Arcade vs Dusty Parlor cost differently and unlock different doors)
+    // A drag is an intent to cast the card, not a request to silently choose one of its halves.
+    // Let the kernel open its normal face decision; this gives Adventure / Room / split cards the
+    // same "which face?" prompt as casting through their action list, while retaining the drop spot.
     const faces = new Set(casts.map((a) => a.face).filter(Boolean));
-    if (!lands.length && faces.size > 1) { this.dropRefused(spot, false); this.note(`${this.nameOf(id)} has ${faces.size} halves you can cast (${[...faces].join(", ")}): use the "Cast <half>" buttons or the card's actions.`, "Rules"); return; }
+    if (!lands.length && faces.size > 1) {
+      this.dropRefused(spot, this.act({ type: "castSpell", player: this.human, cardId: id }));
+      return;
+    }
     const pick = lands[0] ?? casts.find((a) => a.free) ?? casts.find((a) => !a.option || a.option === "normal") ?? casts[0]; // a free-cast permission (Omniscience) is the default way; "Pay its mana cost" stays in the card actions
     if (pick?.action) { this.dropRefused(spot, this.act(pick.action)); return; }
     // not listed: ask the engine directly so the player gets its reason ("wrong timing", "cannot pay", ...)
@@ -456,7 +480,7 @@ export class KernelGameController {
     const id = this.ks.state.players.find((p) => p.id === this.human)?.command[0];
     if (!id) { this.note("There is no commander in the command zone.", "Rules"); return; }
     const spot = this.keepDrop(id, position);
-    if (this.freeCastOn()) return this.debugCast(id);
+    if (this.freeCastOn()) return this.debugCast(id, spot);
     const cmd = this.legalNow().find((a) => a.kind === "castSpell" && a.zone === "command" && a.action);
     if (cmd?.action) { this.dropRefused(spot, this.act(cmd.action)); return; }
     // not listed: say why in the log instead of leaving a silent no-op (a dragged commander always gets this message)
@@ -470,7 +494,7 @@ export class KernelGameController {
     if (seatId !== this.human) return this.inert("cast for another seat");
     const id = this.kid(cardId);
     const spot = this.keepDrop(id, position);
-    if (this.freeCastOn()) return this.debugCast(id);
+    if (this.freeCastOn()) return this.debugCast(id, spot);
     const pick = this.legalFor("castSpell", id).find((a) => a.action);
     if (pick?.action) this.dropRefused(spot, this.act(pick.action));
     else { this.note(`${this.nameOf(id)} can't be cast from there right now.`, "Rules"); this.dropRefused(spot, false); }
@@ -493,10 +517,10 @@ export class KernelGameController {
   toggleFreeCast = (): void => { this.freeCast = !this.freeCast && this.ks.sandbox; this.bump(); };
   /** one debug action for the human's seat; a refusal is a log note like any other */
   debug = (input: DebugInput): boolean => this.act({ ...input, player: this.human } as Action);
-  private debugCast(id: ObjId): void {
+  private debugCast(id: ObjId, spot?: string): void {
     const o = this.ks.state.objects[id];
     const isLand = !!o && !!this.ks.ctx.cards(o.cardName)?.types.includes("land");
-    this.act(isLand ? { type: "sandboxPlayLand", player: this.human, cardId: id } : { type: "sandboxCast", player: this.human, cardId: id });
+    this.dropRefused(spot, this.act(isLand ? { type: "sandboxPlayLand", player: this.human, cardId: id } : { type: "sandboxCast", player: this.human, cardId: id }));
   }
   /** the debug picker's cards (library: the whole library, top first) and the conjure list's names */
   debugCards = (zone: "library" | "hand" | "graveyard" | "exile"): VisibleCard[] => this.ks.debugCards(this.human, zone);
@@ -787,6 +811,7 @@ export class KernelGameController {
     const inert = this.inertFn;
     this.props = {
       testTools: false,
+      onDropIgnored: (message: string) => this.note(message, "Rules"),
       onSelectHandCard: this.selectHandCard, onInspectCard: this.inspectCard, onCloseInspectCard: this.closeInspect,
       onPlayCard: this.playCard, onPlayCardFace: this.playCardFace, onCastCommander: this.castCommander,
       onCastFromExile: this.castFromZone, onCastFromGraveyard: this.castFromZone,
@@ -1116,6 +1141,8 @@ export class KernelGameController {
   private aiRunner?: AiRunner;
   private thinking = false;
   hasAiRunner(): boolean { return !!this.aiRunner; }
+  /** who attacked / damaged / targeted whom so far (the AI's table ledger, kernel/ai/table.ts; keys are "from>to" seat ids): for the debug panel and telemetry */
+  aiTableStats(): TableLedger["totals"] | undefined { return this.memory.table?.totals; }
   setAiRunner(r: AiRunner | undefined): void { this.aiRunner?.dispose?.(); this.aiRunner = r; }
 
   /**
@@ -1128,6 +1155,7 @@ export class KernelGameController {
     const runner = this.aiRunner;
     if (!runner || !actor || actor === this.human || s.gameOver || this.ks.degraded || quickAiAction(s, actor, { banned: new Set() })) return this.step();
     if (this.memoryTurn !== s.turn.number) { this.memory = freshMemory(this.memory); this.memoryTurn = s.turn.number; }
+    observeTable((this.memory.table ??= freshLedger()), s); // the human's attacks / spells count for the AI's attack pressure and grudges too
     const ver = this.ks.version;
     let reply;
     try { reply = await runner.choose({ state: s, seat: actor, memory: toWire(this.memory) }); }
@@ -1146,6 +1174,7 @@ export class KernelGameController {
       if (!actor) return false;
       if (this.autoTurn.turn !== s.turn.number) { this.autoTurn = { turn: s.turn.number, count: 0 }; }
       if (this.memoryTurn !== s.turn.number) { this.memory = freshMemory(this.memory); this.memoryTurn = s.turn.number; }
+      observeTable((this.memory.table ??= freshLedger()), s);
       let action: Action | undefined;
       if (actor === this.human) action = this.humanAutoAction();
       else {

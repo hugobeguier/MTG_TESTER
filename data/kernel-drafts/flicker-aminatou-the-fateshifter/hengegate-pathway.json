@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "Hengegate Pathway: {T}: Add {W}.",
+      "face": "Hengegate Pathway",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{W}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "mana",
+      "text": "Mistgate Pathway: {T}: Add {U}.",
+      "face": "Mistgate Pathway",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{U}"
+          }
+        ]
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

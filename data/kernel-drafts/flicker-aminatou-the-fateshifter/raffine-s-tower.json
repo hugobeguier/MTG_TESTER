@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "({T}: Add {W}, {U}, or {B}.)",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{W}"
+          },
+          {
+            "colors": "{U}"
+          },
+          {
+            "colors": "{B}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "replacement",
+      "text": "This land enters tapped.",
+      "replacement": {
+        "event": "would_enter",
+        "result": {
+          "mode": "modify",
+          "set": {
+            "tapped": true
+          }
+        }
+      }
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "zone": "hand",
+      "text": "Cycling {3} ({3}, Discard this card: Draw a card.)",
+      "keyword": {
+        "name": "cycling"
+      },
+      "costs": [
+        {
+          "mana": "{3}"
+        },
+        {
+          "discard": "self",
+          "count": 1
+        }
+      ],
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "amount": 1
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

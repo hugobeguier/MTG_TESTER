@@ -119,23 +119,26 @@ export function steps7(base: Record<string, StepSpec>): void {
     return "done";
   });
   // exile_target: linked exile, "until this leaves the battlefield"
-  extend(base, "exile_target", ["linkExile", "who", "duration"], (r, ex, step) => {
+  extend(base, "exile_target", ["linkExile", "who", "duration", "filter"], (r, ex, step) => {
     const env = ex.env;
     if (step.linkExile) env.linkedNow ??= [];
     const dur = step.duration as string | undefined;
     if (dur !== undefined && dur !== "while_source_on_battlefield") throw new Unsupported(`duration:${String(dur)}`);
     const srcObj = tryObj(r, env.source);
     // "until this leaves the battlefield": if the source is already gone (it left before the trigger resolved) nothing is exiled
-    if (dur === "while_source_on_battlefield" && (!srcObj || srcObj.zone !== "battlefield")) return "done";
-    for (const t of refs(r, env, step)) {
+    if (dur === "while_source_on_battlefield" && (!srcObj || srcObj.zone !== "battlefield" || (env.item.trigger?.sourceTs !== undefined && env.item.trigger.sourceTs !== srcObj.timestamp))) { setResult(env, step.id, 0); return "done"; }
+    let exiled = 0;
+    for (const t of (step.filter && !step.target ? objectsMatching(r, step.filter as ObjectFilter, env) : refs(r, env, step))) { // a filter = a group ("and all other nonland permanents that player controls with the same name", Deputy of Detention)
       const o = tryObj(r, t);
       if (!o || o.zone === "stack") continue;
       moveObject(r, t, "exile"); emit(r, { type: "exiled", id: t });
+      if (!tryObj(r, t) || tryObj(r, t)?.zone === "exile") exiled++;
       const after = tryObj(r, t);
       if (!after || after.zone !== "exile") continue;
-      if (step.linkExile) { addLink(r, env.source, t); (env.linkedNow ??= []).push(t); }
+      if (step.linkExile) { addLink(r, env.source, t, env.item.trigger?.sourceTs); (env.linkedNow ??= []).push(t); }
       if (dur === "while_source_on_battlefield" && srcObj) addDurable(r, { owner: env.controller, source: env.source, expires: { ev: "never" }, unexile: { objectId: t, objectTs: after.timestamp, sourceId: env.source, sourceTs: srcObj.timestamp } });
     }
+    setResult(env, step.id, exiled);
     return "done";
   });
   // untap_target with a count: "untap up to five lands"
@@ -360,7 +363,7 @@ export function steps7(base: Record<string, StepSpec>): void {
     const id = String(step.card), pid = ex.env.controller;
     const o = tryObj(r, id);
     if (!o || o.zone !== "hand" || o.timestamp !== Number(step.ts) || !o.owner || o.owner !== pid) return "done"; // it left the hand: the miracle is lost
-    const spec: AskSpec = { kind: "choose_yes_no", player: pid, prompt: { title: "Miracle", instruction: "Reveal the card you just drew and cast it for its miracle cost?" }, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], min: 1, max: 1 };
+    const spec: AskSpec = { kind: "choose_yes_no", player: pid, prompt: { title: "Miracle", instruction: "Reveal the card you just drew and cast it for its miracle cost?" }, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], min: 1, max: 1, subjects: [id] };
     const d = decide(spec, answer);
     if ("ask" in d) return d;
     if (d.yes) { emit(r, { type: "reveal", player: pid, ids: [id], names: [label(r, id)] }); (r.castNow ??= []).push({ player: pid, id, ts: o.timestamp, withoutPaying: false, option: String(step.option) }); }

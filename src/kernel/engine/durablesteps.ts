@@ -58,12 +58,13 @@ export const delayedStep: StepSpec = {
     if (!at) throw new Unsupported("field:create_delayed_trigger.at");
     const dur = step.duration;
     if (dur !== undefined && dur !== "until_end_of_turn") throw new Unsupported(`duration:${typeof dur === "string" ? dur : Object.keys(dur)[0]}`);
-    const ctx = { eventObj: env.eventObj, eventPlayer: env.eventPlayer, amount: env.amount, x: env.x };
+    const ctx: import("./types").TriggerContext = { eventObj: env.eventObj, eventPlayer: env.eventPlayer, amount: env.amount, x: env.x };
     // "chosen" in the delayed steps means what the creating ability chose: snapshot it as an explicit target slot (__c)
     const targets = structuredClone(env.targets) as Record<string, string[]>;
     let steps = (step.steps ?? []) as Step[];
     if (JSON.stringify(steps).includes('"chosen"')) {
       targets.__c = (env.chosen[env.lastChosen ?? "chosen"] ?? []).filter((id) => id.startsWith("#")); // the chosen cards themselves (they may have moved since: the delayed effect follows them)
+      ctx.delayedObjectTs = Object.fromEntries(targets.__c.map(id => [id, tryObj(r, id)?.timestamp ?? -1]));
       steps = JSON.parse(JSON.stringify(steps).replace(/"(target|what)":"chosen"/g, '"$1":"__c"'));
     }
     if (JSON.stringify(steps).includes('"enchanted"')) { // "that creature" of an Aura (Animate Dead): the delayed effect follows the creature it enchanted when it was created, the Aura itself is gone by then

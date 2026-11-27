@@ -101,7 +101,7 @@ Filled = copied / derived from kernel state; Default = left unset (the renderer 
 |---|---|
 | `id`, `name`, `typeLine`, `oracleText`, `manaCost`, `manaValue`, `colors`, `colorIdentity`, `producedMana`, `imageUris`, `faces`, `role`, `zone` | filled (pack display data; `typeLine` is the effective one on the battlefield when layers changed the types; tokens: "Token ..." line, keywords + ability text as oracle text; DFCs: face name / face text, `unlockedFaceIndices`) |
 | `power`, `toughness`, `setPowerOverride`, `setToughnessOverride` | derived so that `effectivePower` / `effectiveToughness` return exactly the kernel's number: printed strings, plus an override (= effective minus the +1/+1 / -1/-1 counter bonus) only when they differ |
-| `loyalty` | filled from the loyalty counter (which is then not listed in `counters`) |
+| `loyalty` | the live loyalty (view value); the loyalty counter is also listed in `counters` (the inspector tile and the table badge read it) |
 | `counters` | filled |
 | `tapped`, `damage` | filled |
 | `summoningSick` | derived from the kernel predicate (creature, no haste, controlled since after its controller's turn began): `isSummoningSick(card)` of `src/lib/summoningSickness.ts` agrees |

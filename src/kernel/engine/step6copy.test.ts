@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cardUnsupported } from "./support";
 import { charsOf, realDef, realTable } from "./testdb";
 import { mk } from "./famkit";
+import { G, base, lands, toUpkeep } from "./aminatoukit";
 
 const bear = mk("Grizzly Test", { manaCost: "{1}{G}", types: ["creature"], subtypes: ["Bear"], power: 2, toughness: 2 }, []);
 const finish = (t: ReturnType<typeof realTable>, yes = true) => { for (let i = 0; i < 12 && (t.state.stack.length || t.state.pending); i++) { const p = t.state.pending; if (p) { t.ok({ type: "answerDecision", player: p.player, decisionId: p.id, choice: p.kind === "choose_yes_no" ? { yes } : { ids: [p.options[0].id] } }); } else t.pass(t.state.priority!); } };
@@ -63,5 +64,40 @@ describe("Estrid's Invocation (enters as a copy of an enchantment you control)",
     t.ok({ type: "castSpell", player: "p1", cardId: inv });
     finish(t, false);
     expect(charsOf(t, inv).name).toBe("Estrid's Invocation");
+  });
+  it("declining the upkeep exile preserves the enchantment it copied", () => {
+    const m = base();
+    lands(m, "p1", "Island", "Island", "Island");
+    m.give("p1", "Crucible of Fire", "battlefield");
+    const inv = m.give("p1", "Estrid's Invocation", "hand");
+    const g = new G(m);
+    g.cast("p1", inv, {}, (p) => p.kind === "choose_yes_no" ? { yes: true } : undefined);
+    expect(g.chars(inv).name).toBe("Crucible of Fire");
+    expect(g.obj(inv).copyDef?.name).toBe("Crucible of Fire");
+
+    const declineUpkeep = (p: { kind: string }) => p.kind === "choose_yes_no" ? { yes: false } as const : undefined;
+    toUpkeep(g, "p1", declineUpkeep as never);
+    g.drive(declineUpkeep as never);
+
+    expect(g.zone(inv)).toBe("battlefield");
+    expect(g.chars(inv).name).toBe("Crucible of Fire");
+    expect(g.obj(inv).copyDef?.name).toBe("Crucible of Fire");
+  });
+  it("accepting the upkeep exile still returns it and applies the enter-as-copy choice again", () => {
+    const m = base();
+    lands(m, "p1", "Island", "Island", "Island");
+    m.give("p1", "Crucible of Fire", "battlefield");
+    const inv = m.give("p1", "Estrid's Invocation", "hand");
+    const g = new G(m);
+    g.cast("p1", inv);
+    const firstTimestamp = g.obj(inv).timestamp;
+
+    toUpkeep(g, "p1");
+    g.drive();
+
+    expect(g.zone(inv)).toBe("battlefield");
+    expect(g.obj(inv).timestamp).toBeGreaterThan(firstTimestamp);
+    expect(g.chars(inv).name).toBe("Crucible of Fire");
+    expect(g.obj(inv).copyDef?.name).toBe("Crucible of Fire");
   });
 });

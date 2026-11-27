@@ -15,13 +15,28 @@ import { permissionOptions, permissionOwner } from "./durable";
 import type { CastInfo, Draft, GameObject, PlayerId } from "./types";
 
 /** Kinds the engine implements. Miracle / overload / madness / convoke / evoke remain unsupported. */
-export const SUPPORTED_OPTION_KINDS: ReadonlySet<string> = new Set(["additional", "alternative", "kicker", "flashback", "escape", "cast_from_zone", "gift", "escalate", "miracle", "evoke"]);
+export const SUPPORTED_OPTION_KINDS: ReadonlySet<string> = new Set(["additional", "alternative", "kicker", "flashback", "escape", "cast_from_zone", "gift", "escalate", "miracle", "evoke", "overload"]);
 /** Kinds that decide HOW the card is cast (at most one of them, or the normal way). */
-const BASE_KINDS = new Set(["alternative", "flashback", "escape", "cast_from_zone", "miracle", "evoke"]);
+const BASE_KINDS = new Set(["alternative", "flashback", "escape", "cast_from_zone", "miracle", "evoke", "overload"]);
 
 export function castOptionsOf(r: Run, o: GameObject, permSnap?: CastOption[]): CastOption[] {
   if (o.token) return [];
-  const all = [...(defOf(r, o)!.kernel.castOptions ?? []), ...scriptedCastOptions(r, o), ...grantedMiracle(r, o), ...grantedTop(r, o), ...grantedFree(r, o), ...grantedMorph(r, o), ...(permSnap ?? permissionOptions(r, o))]; // + "you may cast it" permissions granted by permission_to_play
+  const def = defOf(r, o)!;
+  // Older generated drafts represented a mandatory "As an additional cost ..." solely as a
+  // cast_option ability with costs. Treat that printed ability as the intrinsic additional-cost
+  // option it describes. Otherwise cards such as Village Rites silently ignored the sacrifice.
+  const printedAdditional: CastOption[] = def.kernel.abilities
+    .filter((a) => a.kind === "cast_option" && (a.costs?.length ?? 0) > 0)
+    .map((a) => ({
+      id: `printed:${a.id}`,
+      kind: "additional" as const,
+      from: "hand" as const,
+      cost: a.costs ?? [],
+      replacesManaCost: false,
+      optional: a.optional === true,
+      ...(a.prompt ? { prompt: a.prompt } : {})
+    }));
+  const all = [...(def.kernel.castOptions ?? []), ...printedAdditional, ...scriptedCastOptions(r, o), ...grantedMiracle(r, o), ...grantedTop(r, o), ...grantedFree(r, o), ...grantedMorph(r, o), ...(permSnap ?? permissionOptions(r, o))]; // + "you may cast it" permissions granted by permission_to_play
   // continue mode: an option whose kind / cost / effect the engine cannot run is not offered (never silently free); reportCast says so
   const blocked = continueHooks.optionBlocked;
   return blocked && continuing(r) ? all.filter((c) => !blocked(r, c)) : all;
@@ -128,7 +143,7 @@ export function grantedFree(r: Run, o: GameObject): CastOption[] {
         if (h === "cast_from_graveyard_permission" && r.s.turn.active === o.owner && !r.s.activations[`t:${id}:grave1`] && spellWordsMatch(r, o, String((a.scripted?.params as { spells?: string } | undefined)?.spells ?? ""))) out.push({ id: "grave1:" + id, kind: "cast_from_zone", from: "graveyard", cost: [], replacesManaCost: false, optional: false } as CastOption);
         continue;
       }
-      if (h === "cast_enchantment_paying_life" && o.zone === "hand" && r.s.turn.active === o.owner && !r.s.activations[`t:${id}:lifecast`] && faceMeta(defOf(r, o)!, o).types.includes("enchantment") && !cannotAffordLife(r, o)) { out.push({ id: "lifecast1:" + id, kind: "alternative", from: "hand", cost: [{ life: { ref: "stat", of: "self", stat: "mana_value" } } as unknown as Cost], replacesManaCost: true, optional: false } as CastOption); continue; } // Demon of Fate's Design: pay life equal to its mana value instead of its mana cost
+      if (h === "cast_enchantment_paying_life" && o.zone === "hand" && r.s.turn.active === o.owner && r.s.activations[`t:${id}:lifecast`] !== p.timestamp && faceMeta(defOf(r, o)!, o).types.includes("enchantment") && !cannotAffordLife(r, o)) { out.push({ id: "lifecast1:" + id, kind: "alternative", from: "hand", cost: [{ life: { ref: "stat", of: "self", stat: "mana_value" } } as unknown as Cost], replacesManaCost: true, optional: false } as CastOption); continue; } // Demon of Fate's Design: pay life equal to its mana value instead of its mana cost, once per battlefield incarnation each turn
       if (h === "cast_without_paying_mana_cost" && o.zone === "hand") { const sp = String((a.scripted?.params as { spells?: string } | undefined)?.spells ?? ""); if (!sp || faceMeta(defOf(r, o)!, o).subtypes?.some((x) => x.toLowerCase() === sp.toLowerCase())) out.push({ id: "free-hand:" + id, kind: "alternative", from: "hand", cost: [], replacesManaCost: true, optional: false } as CastOption); } // Dracogenesis: Dragon spells
       else if (h === "free_cast_from_hand" && o.zone === "hand") out.push({ id: "free-hand:" + id, kind: "alternative", from: "hand", cost: [], replacesManaCost: true, optional: false } as CastOption);
       else if (h === "free_cast_once_per_turn" && r.s.turn.active === o.owner && !r.s.activations[`t:${id}:freecast`] && !out.some((c) => c.id.startsWith("freecast1:"))) out.push({ id: "freecast1:" + id, kind: "alternative", from: o.zone, cost: [], replacesManaCost: true, optional: false } as CastOption);
@@ -140,14 +155,16 @@ export function grantedFree(r: Run, o: GameObject): CastOption[] {
 /** What a cast option needs that the engine lacks (reported through support.ts). */
 export function castOptionUnsupported(c: CastOption): string[] {
   const out: string[] = [];
-  if (!SUPPORTED_OPTION_KINDS.has(c.kind)) out.push(`cast_option:${c.kind}`);
+  if (!SUPPORTED_OPTION_KINDS.has(c.kind) || (c.kind === "overload" && !c.effects?.replaceSteps?.length)) out.push(`cast_option:${c.kind}`);
   if (c.when && !(c.kind === "miracle" && c.when.event === "drawn" && c.when.firstThisTurn)) out.push(`cast_option:${c.kind}.when`);
-  if (c.effects?.replaceSteps || c.effects?.ifPaid) out.push(`cast_option:${c.kind}.effects`);
+  if ((c.effects?.replaceSteps && c.kind !== "overload") || c.effects?.ifPaid) out.push(`cast_option:${c.kind}.effects`);
   if (c.kind === "gift" && !c.effects?.addSteps?.length && c.gift !== undefined && c.cost.length) out.push("cast_option:gift.cost");
   return out;
 }
 
-const originOk = (c: CastOption, origin: string): boolean => c.from === origin || (c.from === "hand" && origin === "command");
+// An additional cost is part of casting the spell, not a permission tied to the zone it was cast
+// from. It is still owed when another effect casts the card from exile without paying its mana cost.
+const originOk = (c: CastOption, origin: string): boolean => c.kind === "additional" || c.from === origin || (c.from === "hand" && origin === "command");
 
 function condOk(r: Run, c: CastOption, pid: PlayerId, card: GameObject): boolean {
   if (c.kind === "miracle" && !r.castingMiracle) return false; // only while the miracle trigger resolves

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "{1}, {T}: Add {U}{B}.",
+      "costs": [
+        {
+          "mana": "{1}"
+        },
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{U}{B}"
+          }
+        ]
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

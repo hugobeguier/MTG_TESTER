@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "Brightclimb Pathway: {T}: Add {W}.",
+      "face": "Brightclimb Pathway",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{W}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "mana",
+      "text": "Grimclimb Pathway: {T}: Add {B}.",
+      "face": "Grimclimb Pathway",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{B}"
+          }
+        ]
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

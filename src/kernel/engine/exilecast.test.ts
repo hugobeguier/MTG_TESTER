@@ -53,6 +53,17 @@ describe("Mind's Dilation: 'you may cast it' while the trigger resolves", () => 
       expect(t.state.stack.map((s) => s.kind)).toEqual(["spell", "spell"]);
     }
   });
+  it("does not cast Village Rites when its mandatory creature sacrifice cannot be paid", () => {
+    const { t, res } = dilation("Village Rites");
+    const rites = t.p("p2").exile[0];
+    expect(t.obj(rites).cardName).toBe("Village Rites");
+    const cast = t.answer(res, { yes: true });
+    expect(cast.events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "cast_now_failed", id: rites, code: "cannot_pay" })
+    ]));
+    expect(t.obj(rites).zone).toBe("exile");
+    expect(t.state.stack.map((s) => s.kind)).toEqual(["spell"]); // only the opponent's original spell
+  });
   it("a later trigger offers only the card exiled by that resolution, not an older linked land", () => {
     const t = realTable(["p1", "p2"], extra);
     t.give("p1", "Mind's Dilation", "battlefield");

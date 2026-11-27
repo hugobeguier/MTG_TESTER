@@ -6,7 +6,7 @@ import { phaseInFor } from "./phasing";
 import type { Ability, Cost, ObjectFilter, Prompt, TargetSpec } from "../schema";
 import { withCardDb } from "./carddb";
 import { matchSimple, SIMPLE_EVENTS } from "./triggers6";
-import { promptForModes, promptForTarget, promptForX } from "../prompts";
+import { promptForMay, promptForModes, promptForTarget, promptForX } from "../prompts";
 import {
   abilitiesOf, alive, faceNames, printedAbilities, apnap, chars, defOf, drawCards, emit, label, LoopDetected, makeLki, moveObject, NeedAsk, nextPlayer, obj, opponentsOf,
   parseManaCost, player, randInt, Reject, tick, tryObj, Unsupported, isSummoningSick, continuing, type Run
@@ -207,6 +207,7 @@ targetHooks.candidates = (r, spec, q, self) => targetCandidates(r, spec as Targe
 export function targetCandidates(r: Run, spec: TargetSpec, q: QCtx, selfSpell?: ObjId): string[] {
   const out: string[] = [];
   const f: ObjectFilter = spec.filter ?? {};
+  if (spec.what === "ability") return r.s.stack.filter(i => i.kind !== "spell" && (f.controller === "you" ? i.controller === q.controller : f.controller !== "opponent" || i.controller !== q.controller)).map(i => i.id);
   if (spec.what === "player" || spec.what === "any") for (const p of alive(r)) { if (f.controller === "opponent" && p.id === q.controller) continue; /* "target opponent" */ if (f.controller === "you" && p.id !== q.controller) continue; if (!hasFlag(r, p.id, "protection_everything") && (p.id === q.controller || !playerHas(r, p.id, "hexproof"))) out.push(p.id); }
   if (spec.what === "object" || spec.what === "any") {
     const zone = f.zone ?? ((f.types ?? []).includes("spell") ? "stack" : "battlefield");
@@ -286,7 +287,7 @@ function advanceDraft(r: Run, d: Draft, answerIn?: Choice): { ask: AskSpec; stag
     card.face = dec.ids[0];
     d.faceDone = true;
     d.abilityId = printedAbilities(r, card).find((x) => x.kind === "spell_effect")?.id ?? "";
-    if (!d.sandbox) checkSpellTiming(r, card, d.player, d.origin!.zone);
+    if (!d.sandbox && !d.ignoreTiming) checkSpellTiming(r, card, d.player, d.origin!.zone);
     return advanceDraft(r, d, answerLeft);
   }
 
@@ -366,6 +367,11 @@ function advanceDraft(r: Run, d: Draft, answerIn?: Choice): { ask: AskSpec; stag
       const o = obj(r, d.sourceId);
       for (const x of printedAbilities(r, o)) if (x.kind === "spell_effect" && x !== a && !x.modes && x.steps?.length && x.keyword?.name !== "enchant") d.parts.push({ specs: x.targets ?? [], steps: x.steps, targets: {} });
     }
+  }
+
+  if (d.kind === "spell" && d.castBase) {
+    const overload = selectedOptions(r, d).find(option => option.kind === "overload");
+    if (overload?.effects?.replaceSteps) d.parts = [{ specs: [], steps: overload.effects.replaceSteps, targets: {} }];
   }
 
   // ---- X (asked BEFORE the targets when a target slot depends on it: "up to X targets", "mana value X or less")
@@ -733,7 +739,7 @@ function commitDraft(r: Run, d: Draft, a: Ability | undefined): void {
 
   if (d.kind === "spell") {
     spellCard = src;
-    if (hasCondFlash(r, src) && !r.ignoreTiming && !d.sandbox) {
+    if (hasCondFlash(r, src) && !r.ignoreTiming && !d.ignoreTiming && !d.sandbox) {
       const c0 = chars(r, src.id), spellAb = printedAbilities(r, src).find((x) => x.kind === "spell_effect");
       const natural = c0.types.includes("instant") || c0.keywords.includes("flash") || flashGrantCovers(r, pid, src.id) || spellAb?.timing?.speed === "instant";
       const main = r.s.turn.active === pid && MAIN.includes(r.s.turn.phase) && r.s.stack.length === 0;
@@ -761,7 +767,7 @@ function commitDraft(r: Run, d: Draft, a: Ability | undefined): void {
     const chosen = selectedOptions(r, d);
     if (chosen.some((c) => c.afterResolution === "exile")) src.exileInstead = true;
     for (const c of chosen) if (c.id.startsWith("freecast1:")) r.s.activations[`t:${c.id.slice(10)}:freecast`] = 1; // One with the Multiverse: once per turn
-    for (const c of chosen) { if (c.id.startsWith("lifecast1:")) r.s.activations[`t:${c.id.slice(10)}:lifecast`] = 1; if (c.id.startsWith("grave1:")) r.s.activations[`t:${c.id.slice(7)}:grave1`] = 1; } // Demon of Fate's Design / Rivaz of the Claw: once per turn
+    for (const c of chosen) { if (c.id.startsWith("lifecast1:")) { const demon = tryObj(r, c.id.slice(10)); if (demon) r.s.activations[`t:${demon.id}:lifecast`] = demon.timestamp; } if (c.id.startsWith("grave1:")) r.s.activations[`t:${c.id.slice(7)}:grave1`] = 1; } // Demon of Fate's Design: once per battlefield incarnation per turn; Rivaz of the Claw: once per turn
     if (d.preparedFrom) { const pf = tryObj(r, d.preparedFrom); if (pf) { pf.prepared = undefined; invalidateIndex(r); } } // casting the copy ends the prepared state
     if (d.cast) { d.cast.paid = castTags(d, r); if (d.giftTo && chosen.some((c) => c.kind === "gift")) d.cast.giftTo = d.giftTo; src.cast = structuredClone(d.cast); }
     for (const id of d.castChosen ?? []) { const pid2 = permissionIdOf(id); if (pid2) consumePermission(r, pid2); } // a permission is used up when you cast with it
@@ -776,8 +782,10 @@ function commitDraft(r: Run, d: Draft, a: Ability | undefined): void {
   }
 
   const key = `${d.sourceId}:${d.abilityId}`;
-  if (d.kind === "activated" && a?.costs?.some((c) => "loyalty" in c)) r.s.activations[`t:${d.sourceId}:loyalty`] = 1;
-  if (d.kind === "activated" && a?.timing?.limit) {
+  if (d.kind === "activated" && a?.costs?.some((c) => "loyalty" in c)) {
+    const loyaltyKey = `t:${src.id}:${src.timestamp}:loyalty`;
+    r.s.activations[loyaltyKey] = (r.s.activations[loyaltyKey] ?? 0) + 1;
+  } else if (d.kind === "activated" && a?.timing?.limit) {
     const lim = a.timing.limit;
     const k = (lim.per === "game" ? "g:" : "t:") + key;
     if ((r.s.activations[k] ?? 0) >= lim.count) throw new Reject("cannot_activate", `${label(r, d.sourceId)} can only be activated ${lim.count} time(s) per ${lim.per}`);
@@ -791,9 +799,20 @@ function commitDraft(r: Run, d: Draft, a: Ability | undefined): void {
       part.steps = part.steps.map((st) => (st.amountLockedOn === "cast" && st.amount !== undefined ? { ...st, amount: evalQuantity(r, st.amount as never, q) } : st));
     }
   }
+  let itemParts = d.parts ?? [];
+  // `Ability.optional` means the controller may decline the entire resolving ability. It cannot be
+  // modeled by making only its first step optional: Estrid's Invocation would skip exile but still
+  // execute the following return-from-exile step, resetting its permanent copy characteristics.
+  // Keep the original parts (and their target maps) for logging, but move all their executable
+  // steps behind one yes/no gate.
+  if (a?.optional && itemParts.some((part) => part.steps.length > 0)) {
+    const sequence = itemParts.flatMap((part, index) => [{ kind: "__part" as never, index } as Step, ...part.steps]);
+    const gate = { kind: "__may_sequence" as never, steps: sequence, asker: d.player, prompt: a.prompt ?? promptForMay(label(r, d.sourceId), "use this ability") } as Step;
+    itemParts = itemParts.map((part, index) => ({ ...part, steps: index === 0 ? [gate] : [] }));
+  }
   const item: StackItem = {
     id: `s${r.s.nextId++}`, kind: d.kind, sourceId: d.sourceId, objectId: d.objectId, controller: pid, abilityId: d.abilityId,
-    parts: d.parts ?? [], x: d.x ?? 0, cast: d.cast, trigger: d.trigger,
+    parts: itemParts, x: d.x ?? 0, cast: d.cast, trigger: d.trigger,
     ...(paidCosts?.sacrificed.length ? { sacrificed: paidCosts.sacrificed, costLki: paidCosts.lki } : {})
   };
   r.s.stack.push(item);
@@ -824,6 +843,7 @@ function commitDraft(r: Run, d: Draft, a: Ability | undefined): void {
     const c = chars(r, src.id);
     emit(r, { type: "cast", id: src.id, player: pid, name: c.name, from: d.cast?.from, targets: item.parts.map((p) => p.targets), ...stackInfo, ...(src.isCopy ? { copy: true } : {}), ...(d.sandbox ? { sandbox: true } : {}), paid: { ...paidInfo, ...(d.cast?.spent?.length ? { spent: d.cast.spent } : {}), ...(paidCosts?.sacrificed.length ? { sacrificed: paidCosts.sacrificed } : {}) } });
     r.s.turnLog.push({ type: "cast", player: pid, id: src.id, name: c.name, types: c.types, ts: r.s.clock });
+    if (!src.isCopy) ((r.s.castNames ??= {})[pid] ??= []).push(c.name);
     r.s.priorityAfter = pid;
   } else {
     emit(r, {
@@ -891,7 +911,12 @@ function castSpell(r: Run, a: Extract<Action, { type: "castSpell" }>): void {
   assertSupported(r, o);
   if (continuing(r)) reportCast(r, o.id); // the spell ability / cast options the engine cannot run: reported now, the spell is still cast
   // double-faced cards: a preset face is validated now; with several castable faces and none given, the draft asks and re-checks the timing for the chosen one
-  const faces = a.preparedFrom && a.face ? [a.face] : castableFaces(def, o); // a prepared permanent's spell copy is cast as the other face whatever the card's layout
+  // A granted miracle belongs to an Adventure card's permanent face, not its Adventure spell.
+  // Rooms are different: either door is a castable half (CR 709.3), and the chosen half is the
+  // designation the permanent receives as it enters. Collapsing every miracle to face 0 skipped
+  // the Room face prompt and left o.face unset, so the Room entered with both doors locked.
+  const castFaces = castableFaces(def, o);
+  const faces = a.preparedFrom && a.face ? [a.face] : r.castingMiracle && def.layout === "adventure" ? castFaces.slice(0, 1) : castFaces; // a prepared permanent's spell copy is cast as the other face whatever the card's layout
   if (a.face !== undefined) { if (!faces.includes(a.face)) throw new Reject("invalid_choice", `"${a.face}" is not a face of ${def.name} that can be cast (${faces.join(", ")})`); o.face = a.face; }
   const deferTiming = faces.length > 1 && a.face === undefined;
   if (!deferTiming) checkSpellTiming(r, o, a.player, from);
@@ -906,7 +931,7 @@ function castSpell(r: Run, a: Extract<Action, { type: "castSpell" }>): void {
   const draft: Draft = {
     kind: "spell", player: a.player, sourceId: o.id, objectId: o.id, abilityId: spellAbility?.id ?? "",
     cast: { turn: r.s.turn.number, phase: r.s.turn.phase, activePlayer: r.s.turn.active, from, caster: a.player },
-    origin: { zone: from, index }, ...(a.preparedFrom ? { preparedFrom: a.preparedFrom } : {}), payWith: a.payWith, autoPay: a.autoPay, permSnap, faceDone: faceChosen
+    origin: { zone: from, index }, ...(r.ignoreTiming ? { ignoreTiming: true } : {}), ...(a.preparedFrom ? { preparedFrom: a.preparedFrom } : {}), payWith: a.payWith, autoPay: a.autoPay, permSnap, faceDone: faceChosen
   };
   if (a.x !== undefined) { draft.x = a.x; draft.xChosen = true; }
   if (a.phyrexian) draft.phyPreset = [...a.phyrexian];
@@ -1000,7 +1025,8 @@ function activateAbility(r: Run, a: Extract<Action, { type: "activateAbility" }>
     // 606.3: loyalty abilities are sorcery speed and only one per planeswalker each turn
     if (!chars(r, src.id).types.includes("planeswalker")) throw new Reject("cannot_activate", "only planeswalkers have loyalty abilities");
     if (!inMainWithEmptyStack(r, a.player)) throw new Reject("wrong_timing", "loyalty abilities can only be activated at sorcery speed");
-    if (r.s.activations[`t:${src.id}:loyalty`]) throw new Reject("cannot_activate", `${label(r, src.id)} already activated a loyalty ability this turn`);
+    const limit = r.s.battlefield.some(id => r.s.objects[id].controller === a.player && abilitiesOf(r, r.s.objects[id]).some(ability => ability.scripted?.handler === "twice_loyalty")) ? 2 : 1;
+    if ((r.s.activations[`t:${src.id}:${src.timestamp}:loyalty`] ?? 0) >= limit) throw new Reject("cannot_activate", `${label(r, src.id)} reached its loyalty activation limit this turn`);
   }
   if (ab.timing?.speed === "sorcery" && !inMainWithEmptyStack(r, a.player)) throw new Reject("wrong_timing", "this ability can only be activated at sorcery speed");
   if (ab.keyword?.name === "class_level" && (src.classLevel ?? 1) !== Number(ab.keyword.param) - 1) throw new Reject("cannot_activate", `${label(r, src.id)} is level ${src.classLevel ?? 1}: level ${String(ab.keyword.param)} can only be gained from level ${Number(ab.keyword.param) - 1}`); // CR 716.2b
@@ -1413,7 +1439,7 @@ function resolveTop(r: Run): void {
     }
   }
   if (ab?.scripted?.handler === "win_the_game" && !playerHas(r, item.controller, "can't win the game") && !r.s.gameOver) { r.s.gameOver = { winner: item.controller, reason: `${label(r, item.sourceId)}: you win the game` }; emit(r, { type: "game_over", ...r.s.gameOver }); }
-  if (ab?.scripted?.handler === "additional_beginning_phase") r.s.extraBeginnings = (r.s.extraBeginnings ?? 0) + 1; // Shadow of the Second Sun: an additional beginning phase after this phase
+  if (ab?.scripted?.handler === "additional_beginning_phase") { r.s.extraBeginnings = (r.s.extraBeginnings ?? 0) + 1; emit(r, { type: "additional_beginning_phase", source: item.sourceId, player: r.s.turn.active }); } // Shadow of the Second Sun: an additional beginning phase after this phase
   if (ab?.scripted?.handler === "become_monarch") { r.s.monarch = item.controller; emit(r, { type: "monarch_changed", player: item.controller }); }
   if (ab?.scripted?.handler === "roll_d20_result_is_X") {
     // "roll a d20. ... a number equal to the result": the roll uses the seeded RNG in the state (replayable) and becomes X for the steps
@@ -1461,7 +1487,10 @@ function advanceStep(r: Run): void {
     if (r.s.extraCombats > 0) { r.s.extraCombats--; enterStep(r, "beginning_of_combat"); return; }
   }
   if (cur === "postcombat_main" && (r.s.extraBeginnings ?? 0) > 0) { r.s.extraBeginnings = r.s.extraBeginnings! - 1; r.s.inExtraBeginning = true; enterStep(r, "untap"); return; } // an additional beginning phase: untap, upkeep, draw, then the end step
-  if (cur === "draw" && r.s.inExtraBeginning) { r.s.inExtraBeginning = false; enterStep(r, "end_step"); return; }
+  if (cur === "draw" && r.s.inExtraBeginning) {
+    if ((r.s.extraBeginnings ?? 0) > 0) { r.s.extraBeginnings = r.s.extraBeginnings! - 1; enterStep(r, "untap"); return; }
+    r.s.inExtraBeginning = false; enterStep(r, "end_step"); return;
+  }
   const idx = STEP_ORDER.indexOf(cur);
   if (cur === "cleanup" || idx === STEP_ORDER.length - 1) { startNextTurn(r); return; }
   enterStep(r, STEP_ORDER[idx + 1]);
@@ -1720,7 +1749,7 @@ function lkiMatches(f: ObjectFilter, l: Lki, q: QCtx, id: string): boolean {
 
 const conditionFactsOf = (r: Run, ab: Ability, q: QCtx) => (ab.trigger?.interveningIf ? conditionFacts(r, ab.trigger.interveningIf, q) : undefined);
 
-function queueTrigger(r: Run, src: ObjId, ab: Ability, controller: PlayerId, ctx: TriggerContext): void {
+function queueTrigger(r: Run, src: ObjId, ab: Ability, controller: PlayerId, ctx: TriggerContext, entering?: ObjId): void {
   const needs = abilityUnsupported(ab);
   if (needs.length && !continuing(r)) { // continue mode: a trigger with an unsupported frame never gets here (printedAbilities leaves it out); unsupported steps are skipped when it resolves
     if (r.s.config.lenient) { emit(r, { type: "unsupported_ignored", source: src, ability: ab.id, needs }); return; }
@@ -1735,6 +1764,19 @@ function queueTrigger(r: Run, src: ObjId, ab: Ability, controller: PlayerId, ctx
   for (const c of ab.conditions ?? []) if (c.when === "static" && !evalPredicate(r, c.if, q)) return; // "as long as this Class is level 2 or higher" (the level abilities of a Class)
   // Roaming Throne: a triggered ability of ANOTHER creature you control of the chosen type triggers an additional time (once per such permanent)
   let times = 1;
+  if (entering && tryObj(r, src)?.zone === "battlefield") {
+    const types = chars(r, entering).types;
+    for (const id of r.s.battlefield) {
+      const watcher = obj(r, id);
+      for (const ability of abilitiesOf(r, watcher)) {
+        if (watcher.controller !== controller) {
+          if (ability.scripted?.handler === "suppress_opponent_etb") return;
+        } else if (ability.scripted?.handler === "extra_etb_trigger") {
+          if (!ability.scripted.params?.artifactOrCreature || types.includes("artifact") || types.includes("creature")) times++;
+        }
+      }
+    }
+  }
   const so = tryObj(r, src);
   if (so && so.zone === "battlefield" && chars(r, src).types.includes("creature")) {
     const subs = chars(r, src).subtypes.map((x) => x.toLowerCase());
@@ -1798,7 +1840,7 @@ function matchCombat(r: Run, tr: TriggerSpec, h: { id: ObjId; controller: Player
 /** 700.13: targeting an opponent, anything an opponent controls, or a card in an opponent's graveyard is committing a crime (once per spell / ability, however many targets). */
 function commitCrime(r: Run, item: StackItem, pid: PlayerId): void {
   const hit = item.parts.some((part) => Object.values(part.targets).some((ids) => ids.some((t) => {
-    if (!isObjId(t)) return t !== pid;
+    if (!isObjId(t)) return (r.s.stack.find(entry => entry.id === t)?.controller ?? t) !== pid;
     const o = tryObj(r, t);
     return !!o && (o.zone === "graveyard" ? o.owner !== pid : o.zone !== "stack" ? o.controller !== pid : o.controller !== pid);
   })));
@@ -1872,7 +1914,7 @@ function scanTriggers(r: Run): void {
             const eid = ev.id as string;
             match = subject === undefined || subject === "self" ? eid === h.id : typeof subject === "object" && matchesFilter(r, eid, subject as ObjectFilter, q);
             if (match && tr.fromZone && tr.fromZone !== ev.from) match = false; // "entered from a graveyard"
-            ctx.eventObj = eid; ctx.eventPlayer = ev.player as string;
+            ctx.eventObj = eid; ctx.eventPlayer = ev.player as string; ctx.sourceTs = o.timestamp;
           } else if (ev.type === "dies") {
             const eid = ev.id as string, l = ev.lki as Lki;
             match = subject === undefined || subject === "self" ? eid === h.id : subject === "enchanted" || subject === "equipped" ? obj(r, h.id).attachedTo === eid : typeof subject === "object" && lkiMatches(subject as ObjectFilter, l, q, eid); // enchanted / equipped: still attached when it left (SBA unattach runs after the trigger scan)
@@ -1978,7 +2020,7 @@ function scanTriggers(r: Run): void {
               if (ev.type === "etb") ctx.batchObjs = r.events.slice(scanWindow).filter((e) => e.type === "etb" && (!tr.fromZone || tr.fromZone === e.from) && typeof subject === "object" && !!tryObj(r, e.id as string) && matchesFilter(r, e.id as string, subject as ObjectFilter, q)).map((e) => e.id as string);
             }
           }
-          if (match) queueTrigger(r, h.id, ab, h.controller, ctx);
+          if (match) queueTrigger(r, h.id, ab, h.controller, ctx, ev.type === "etb" ? ev.id as ObjId : undefined);
           } catch (e) {
             // continue mode: a trigger the engine cannot evaluate (a subject / filter it does not know) is skipped and reported, the scan goes on
             if (!(e instanceof Unsupported) || !continuing(r)) throw e;

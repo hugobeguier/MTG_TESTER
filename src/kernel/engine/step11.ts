@@ -5,6 +5,7 @@ import { chars, emit, label, moveObject, player, tryObj, Unsupported } from "./c
 import { isObjId } from "./types";
 import { revealCards } from "./library";
 import { evalPredicate, objectsMatching, resolvePlayers } from "./query";
+import { playerHas } from "./layers";
 import { liveIds, saveList } from "./saved";
 import { changeLife, decide, fallbackPromptOf, type Handler, type StepSpec } from "./steps";
 
@@ -54,6 +55,16 @@ INTERNAL11.__vote_tally = (r, ex) => {
   const top = Math.max(0, ...count.values());
   saveList(r, ex.env, "vote_winners", [...count.entries()].filter(([, n]) => n === top && top > 0).map(([id]) => id));
   return "done";
+};
+
+// "You win the game" (Approach of the Second Sun)
+STEPS11.win_game = {
+  fields: [],
+  run: (r, ex) => {
+    const who = ex.env.controller;
+    if (!playerHas(r, who, "can't win the game") && !r.s.gameOver) { r.s.gameOver = { winner: who, reason: `${label(r, ex.env.source)}: you win the game` }; emit(r, { type: "game_over", ...r.s.gameOver }); }
+    return "done";
+  }
 };
 
 // ---------------------------------------------------------------- mutual reveal (Keen Duelist, Parker Luck)

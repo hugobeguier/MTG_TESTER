@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "etb",
+      "text": "When Abdel Adrian enters, exile any number of other nonland permanents you control until Abdel Adrian leaves the battlefield. Create a 1/1 white Soldier creature token for each permanent exiled this way.",
+      "kind": "triggered",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "choose",
+          "anyNumber": true,
+          "from": {
+            "zone": "battlefield",
+            "another": true,
+            "notTypes": [
+              "land"
+            ],
+            "controller": "you"
+          },
+          "saveAs": "chosen"
+        },
+        {
+          "id": "exiled",
+          "kind": "exile_target",
+          "target": "chosen",
+          "duration": "while_source_on_battlefield"
+        },
+        {
+          "kind": "create_tokens",
+          "tokenName": "Soldier",
+          "tokenCount": {
+            "ref": "step_result",
+            "step": "exiled"
+          },
+          "tokenColors": [
+            "W"
+          ],
+          "tokenPower": 1,
+          "tokenToughness": 1,
+          "tokenTypeLine": "Creature — Soldier"
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

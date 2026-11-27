@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flash",
+      "keyword": {
+        "name": "flash"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      }
+    },
+    {
+      "id": "a3",
+      "kind": "triggered",
+      "text": "When this creature enters, you may exile target non-Angel creature you control, then return that card to the battlefield under your control.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "t1",
+          "moveFrom": "battlefield",
+          "moveTo": "exile",
+          "saveAs": "blinked"
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "blinked",
+          "moveFrom": "exile",
+          "moveTo": "battlefield"
+        }
+      ],
+      "optional": true,
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you",
+            "notSubtypes": [
+              "Angel"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          }
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

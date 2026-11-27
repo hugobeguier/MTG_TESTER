@@ -3,10 +3,11 @@
 //     "dies" or "leaves the battlefield": no leaves / dies triggers (they simply cease to exist), Auras / Equipment they owned come off whatever
 //     they were attached to (the Aura of someone else's creature is gone, the creature is no longer enchanted).
 //   - spells and abilities they control on the stack cease to exist; their queued and delayed triggers are dropped.
-//   - effects that gave them control of other players' permanents end: control returns (to the previous controller, else to the owner).
+//   - effects that gave them control of other players' permanents end: control returns to the previous controller. A permanent they
+//     controlled without a control-changing effect (Mind's Dilation / Bribery: it entered under their control) is exiled instead.
 //   - they are removed from combat (their attackers / blockers, and attackers that were attacking them).
 //   - turn order skips them (core.alive / nextPlayer already do); if it was their turn the turn ends (resolve.advanceStep).
-import { emit, tick, type Run } from "./core";
+import { emit, moveObject, tick, type Run } from "./core";
 import { releaseUnexiled } from "./durable";
 import { invalidateIndex } from "./layers";
 import type { GameObject, PlayerId } from "./types";
@@ -44,13 +45,16 @@ export function leaveGame(r: Run, pid: PlayerId): void {
   r.s.triggerQueue = r.s.triggerQueue.filter((t) => t.controller !== pid);
   if (r.s.delayedTriggers) r.s.delayedTriggers = r.s.delayedTriggers.filter((d) => d.controller !== pid);
 
-  // 2. control effects that gave them other players' permanents end: control reverts (the effect's previous controller, else the owner)
+  // 2. Control-changing effects end. If no such effect gave the departing player control (a card
+  // they cast from an opponent's library/exile entered under their control), CR 800.4a exiles it;
+  // merely having a different owner is not itself an effect that can end.
   for (const id of [...r.s.battlefield]) {
     const o = r.s.objects[id];
     if (!o || o.controller !== pid || o.owner === pid) continue;
     const dur = r.s.durableEffects?.find((d) => d.control?.objectId === id);
-    const back = [dur?.control?.was, o.owner].find((x): x is PlayerId => !!x && x !== pid && alivePlayers.includes(x));
-    if (dur && r.s.durableEffects) r.s.durableEffects = r.s.durableEffects.filter((d) => d !== dur);
+    if (!dur) { moveObject(r, id, "exile"); continue; }
+    const back = [dur.control?.was, o.owner].find((x): x is PlayerId => !!x && x !== pid && alivePlayers.includes(x));
+    if (r.s.durableEffects) r.s.durableEffects = r.s.durableEffects.filter((d) => d !== dur);
     if (back) { o.controller = back; o.controlledSince = tick(r); emit(r, { type: "control_changed", id, from: pid, to: back }); }
     else removeObject(r, o); // nobody left to give it to
   }

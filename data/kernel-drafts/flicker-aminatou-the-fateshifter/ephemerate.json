@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Exile target creature you control, then return it to the battlefield under its owner's control. Rebound",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "t1",
+          "moveFrom": "battlefield",
+          "moveTo": "exile",
+          "saveAs": "chosen"
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "chosen",
+          "moveFrom": "exile",
+          "moveTo": "battlefield",
+          "underControlOf": "owner",
+          "saveAs": "chosen"
+        },
+        {
+          "kind": "move_card_zone",
+          "target": "self",
+          "moveFrom": "stack",
+          "moveTo": "exile",
+          "saveAs": "chosen",
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "cast_from",
+              "zone": "hand"
+            }
+          }
+        },
+        {
+          "kind": "create_delayed_trigger",
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "cast_from",
+              "zone": "hand"
+            }
+          },
+          "at": {
+            "event": "begin_step",
+            "step": "upkeep",
+            "whose": "yours",
+            "next": true
+          },
+          "steps": [
+            {
+              "kind": "permission_to_play",
+              "target": "chosen",
+              "duration": "instant",
+              "withoutPaying": true,
+              "zone": "exile"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

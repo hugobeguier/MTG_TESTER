@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "When this creature enters, you gain 2 life and draw two cards.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "life_change",
+          "who": "you",
+          "lifeDelta": 2
+        },
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 2
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

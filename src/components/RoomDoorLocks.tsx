@@ -15,7 +15,8 @@ export function PadlockIcon() {
 }
 
 /**
- * Wraps a Room's card art and dims + padlocks each LOCKED half (top = first door, bottom = second door). Renders just the children when the card is not
+ * Wraps a Room's card art and dims + padlocks each LOCKED half. On an upright Room scan, Scryfall's first face is the bottom half and its second face
+ * is the top half. Renders just the children when the card is not
  * a Room, or has no door state (a Room outside the battlefield has no unlocked / locked designations), or has both doors open: legacy rendering unchanged.
  */
 export function RoomArt({ card, children, block }: { card: Pick<VisibleCard, "faces" | "unlockedFaceIndices">; children: ReactNode; block?: boolean }) {
@@ -25,7 +26,7 @@ export function RoomArt({ card, children, block }: { card: Pick<VisibleCard, "fa
     <span className={block ? "room-art room-art-block" : "room-art"}>
       {children}
       {doors.map((d) => d.locked ? (
-        <span key={d.index} className={`room-door-lock room-door-${d.index === 0 ? "top" : "bottom"}`} role="img" aria-label={`locked door: ${d.name}`} title={`Locked door: ${d.name}${d.manaCost ? ` (unlock cost ${d.manaCost})` : ""}`}>
+        <span key={d.index} className={`room-door-lock room-door-${d.artPosition}`} role="img" aria-label={`locked door: ${d.name}`} title={`Locked door: ${d.name}${d.manaCost ? ` (unlock cost ${d.manaCost})` : ""}`}>
           <span className="room-door-lock-icon"><PadlockIcon /></span>
         </span>
       ) : null)}

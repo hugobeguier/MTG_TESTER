@@ -31,7 +31,9 @@ export const NEW_STEP_KINDS = [
   // step 9: morph (turn a face-down permanent face up), prepared (the prepared state ends when its spell copy is cast)
   "turn_face_up", "unprepare",
   // step 11: "you and target opponent / two target players each reveal the top card, lose life equal to the other's card, put it into hand"
-  "mutual_reveal"
+  "mutual_reveal",
+  // Approach of the Second Sun: "you win the game"
+  "win_game"
 ] as const;
 
 export const STEP_KINDS = [...EXISTING_STEP_KINDS, ...NEW_STEP_KINDS] as const;
@@ -64,7 +66,9 @@ const PLAYER_REFS = [
   "you", "opponent", "each_opponent", "each_player", "target_player", "controller_of_target",
   "owner_of_target", "that_player",
   // the opponent the caster promised a gift to (gift: "they draw a card when it enters"); nobody when no gift was promised or that player left
-  "gift_recipient"
+  "gift_recipient",
+  // the owner(s) of the card(s) still exiled with the source ("the exiled card's owner creates ...", Skyclave Apparition)
+  "owner_of_linked_exile"
 ] as const;
 export const PlayerRefSchema = z.enum(PLAYER_REFS);
 export type PlayerRef = z.infer<typeof PlayerRefSchema>;
@@ -187,6 +191,7 @@ export type Predicate =
   | { check: "step_done"; step: string; who?: PlayerRef }                 // "if you do": an earlier optional step (by id) was performed; `who` = by that player (per-player loops)
   // cleanup pass
   | { check: "mana_spent"; color: "W" | "U" | "B" | "R" | "G" | "C"; cmp?: Cmp } // "if {B} was spent to cast this spell" (cmp = how many symbols of that colour)
+  | { check: "cast_same_name_before" }                                    // "you've cast another spell with this spell's name this game" (Approach of the Second Sun)
   | { check: "cast_with"; option: string }                                // "was cast with escape / flashback / evoke ..."
   | { check: "name_matches"; obj: ObjRef; among: ObjectFilter[] }         // obj has the same name as some object matching any of the filters (negate with `not`)
   | { check: "attacked_defender"; defender: "you" | "you_or_your_planeswalkers"; who: "all" | "none" | "any" } // of the attackers in this trigger, did all/none/any attack you?
@@ -274,6 +279,7 @@ export const PredicateSchema: z.ZodType<Predicate> = z.lazy(() =>
     z.object({ check: z.literal("most_life"), who: PlayerRefSchema }).strict(),
     z.object({ check: z.literal("step_done"), step: z.string(), who: PlayerRefSchema.optional() }).strict(),
     z.object({ check: z.literal("mana_spent"), color: z.enum(["W", "U", "B", "R", "G", "C"]), cmp: CmpSchema.optional() }).strict(),
+    z.object({ check: z.literal("cast_same_name_before") }).strict(),
     z.object({ check: z.literal("cast_with"), option: z.string() }).strict(),
     z.object({ check: z.literal("name_matches"), obj: ObjRefSchema, among: z.array(ObjectFilterSchema).min(1) }).strict(),
     z.object({ check: z.literal("attacked_opponent_has_more_life") }).strict(),
@@ -318,7 +324,7 @@ export type Duration = z.infer<typeof DurationSchema>;
 
 export const TargetSpecSchema = z.object({
   id: z.string().regex(/^t\d+$/),
-  what: z.enum(["object", "player", "any"]),
+  what: z.enum(["object", "player", "any", "ability"]),
   filter: ObjectFilterSchema.optional(),
   count: z.object({ min: int.min(0), max: int.min(1) }).strict(),
   distinct: z.boolean().optional(),
@@ -397,6 +403,8 @@ export interface Step {
   alsoWho?: PlayerRef;
   excludeWho?: PlayerRef;
   position?: "top" | "bottom";
+  /** move_card_zone to a library: put the card Nth from the top (7 = seventh from the top; clamps to the library size) */
+  nthFromTop?: number;
   order?: "random" | "chosen";
   faceDown?: boolean;
   choice?: "color" | "creature_type" | "card_type" | "basic_land_type" | "card_name" | "mode" | "player" | "opponent" | "number";
@@ -443,6 +451,7 @@ export const StepSchema: z.ZodType<Step> = z.lazy(() =>
     divided: z.boolean().optional(),                       // damage_target/add_counters: divided as you choose among the targets
     alsoWho: PlayerRefSchema.optional(),                   // a second player who does the same (Secret Rendezvous: you and target opponent each draw)
     excludeWho: PlayerRefSchema.optional(),                // "each other opponent": scope minus this player
+    nthFromTop: z.number().int().min(1).optional(),        // move_card_zone: put it into a library this many cards from the top (seventh from the top = 7)
     position: z.enum(["top", "bottom"]).optional(),        // move_card_zone: where in the library
     order: z.enum(["random", "chosen"]).optional(),        // move_card_zone: order when several cards go to a library
     faceDown: z.boolean().optional(),                      // move_card_zone: exile / battlefield face down

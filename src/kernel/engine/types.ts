@@ -174,6 +174,8 @@ export interface Part {
 }
 
 export interface TriggerContext {
+  sourceTs?: number;
+  delayedObjectTs?: Record<string, number>;
   /** the object the event is about (entering/dying/cast spell) */
   eventObj?: ObjId;
   eventPlayer?: PlayerId;
@@ -190,7 +192,7 @@ export interface TriggerContext {
   x?: number;
 }
 
-export interface Lki { controller: PlayerId; owner: PlayerId; name: string; types: string[]; subtypes: string[]; colors: string[]; mv: number; power?: number; toughness?: number; token: boolean; /** a token's / copy's definition (a copy of it can still be made after it left: Saw in Half) */ copyDef?: TokenDef; counters?: Record<string, number>; /** what it was attached to (Animate Dead's leave trigger) */ attachedTo?: ObjId }
+export interface Lki { linkedExile?: Array<{ id: ObjId; ts: number }>;  controller: PlayerId; owner: PlayerId; name: string; types: string[]; subtypes: string[]; colors: string[]; mv: number; power?: number; toughness?: number; token: boolean; /** a token's / copy's definition (a copy of it can still be made after it left: Saw in Half) */ copyDef?: TokenDef; counters?: Record<string, number>; /** what it was attached to (Animate Dead's leave trigger) */ attachedTo?: ObjId }
 
 export interface StackItem {
   id: string;
@@ -368,6 +370,8 @@ export interface GameState {
   priorityAfter: PlayerId | null;
   pending: Pending | null;
   gameOver: { winner?: PlayerId; draw?: boolean; reason: string } | null;
+  /** every spell each player has cast this game, by name, in order (cast_same_name_before: Approach of the Second Sun) */
+  castNames?: Record<PlayerId, string[]>;
   /** null outside the combat phase */
   combat: CombatState | null;
   /** additional combat phases still to come this turn (extra_combat) */
@@ -446,6 +450,8 @@ export interface PendingView {
   placement?: { to: "bottom" | "graveyard" | "none"; stack: "top" | "bottom" };
   /** pay_mana: the cost, its parts and what is missing */
   pay?: PayInfo;
+  /** yes / no questions: the card(s) the question is about when they may not be on screen (the card exiled with Mind's Dilation, the miracle card); display only */
+  subjects?: ObjId[];
   cancellable: boolean;
 }
 
@@ -523,6 +529,8 @@ export interface Draft {
   loyaltyPaid?: boolean;
   /** a debug (sandbox) cast: every cost is waived, timing is ignored, the spell otherwise runs the normal cast flow */
   sandbox?: boolean;
+  /** the cast happens while an ability resolves (miracle trigger, "you may cast it"): no timing rules apply, also at the later prompts (which face, conditional flash) that run after the action returned */
+  ignoreTiming?: boolean;
 }
 
 export interface Frame { steps: Step[]; i: number }

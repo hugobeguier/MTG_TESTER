@@ -73,6 +73,13 @@ describe("Room lock overlay view model", () => {
   it("one unlocked: only the other door is locked, with an accessible label", () => {
     const l = lockedDoors({ ...base, unlockedFaceIndices: [1] });
     expect(l).toHaveLength(1); expect(l[0].name).toBe("Secret Arcade"); expect(l[0].ariaLabel).toBe("locked door: Secret Arcade");
+    expect(l[0].artPosition).toBe("bottom");
+  });
+  it("maps face order to the physical Room scan: first face bottom, second face top", () => {
+    expect(roomDoorViews({ ...base, unlockedFaceIndices: [] })?.map((d) => [d.name, d.artPosition])).toEqual([
+      ["Secret Arcade", "bottom"],
+      ["Dusty Parlor", "top"]
+    ]);
   });
   it("fully unlocked: nothing locked", () => { expect(lockedDoors({ ...base, unlockedFaceIndices: [0, 1] })).toEqual([]); });
   it("not a Room: undefined", () => { expect(roomDoorViews({ faces: [{ ...faces[0], typeLine: "Creature" }, faces[1]], unlockedFaceIndices: [] })).toBeUndefined(); });

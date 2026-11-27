@@ -24,8 +24,10 @@ const RULES: Record<string, (param?: unknown) => Ability[]> = {
   devour: (param) => [{
     id: "kw:devour", kind: "replacement", text: `Devour ${String(param ?? 1)} (As this creature enters, you may sacrifice any number of creatures. This creature enters with that many +1/+1 counters on it.)`,
     replacement: { event: "would_enter", subject: "self", result: { mode: "also", steps: [
-      { kind: "choose", id: "dv", who: "you", from: { types: ["creature"], controller: "you", another: true }, anyNumber: true, saveAs: "devoured", prompt: { title: "Devour", instruction: "Choose any number of other creatures you control to sacrifice." } },
-      { kind: "sacrifice_permanent", target: "devoured" },
+      // Save the objects under the engine's standard `chosen` reference, while `dv` records how many
+      // were selected for the following step_result quantity.
+      { kind: "choose", id: "dv", who: "you", from: { types: ["creature"], controller: "you", another: true }, anyNumber: true, saveAs: "chosen", prompt: { title: `Devour ${String(param ?? 1)}`, instruction: `Choose any number of other creatures you control to sacrifice. This creature enters with ${String(param ?? 1)} +1/+1 counter${Number(param ?? 1) === 1 ? "" : "s"} for each creature sacrificed this way.` } },
+      { kind: "sacrifice_permanent", target: "chosen" },
       { kind: "add_counters", on: "self", counterKind: "+1/+1", amount: { math: "*", args: [Number(param ?? 1), { ref: "step_result", step: "dv" }] } }
     ] } }
   } as unknown as Ability],

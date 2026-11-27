@@ -74,6 +74,7 @@ export class StackLogBuilder {
   private lineSeq = 0;
   private groupSeq = 0;
   private cur: StackLogGroup | undefined;
+  private taxNote: string | undefined;
   private items = new Map<string, ItemMeta>();
   private order: string[] = []; // stack items still on the stack, bottom first
   private resolving: { item: string; meta: ItemMeta } | undefined;
@@ -185,6 +186,7 @@ export class StackLogBuilder {
       case "attackers_declared": {
         const n = num(ev.count) ?? 0;
         if (n > 0 && !this.order.length) this.newGroup(`${this.P(ev.player)} attacks with ${plural(n, "creature")}`, "combat");
+        if (this.taxNote) { this.result("combat", this.taxNote); this.taxNote = undefined; }
         return;
       }
       case "combat_damage_step": { if (!this.order.length) this.newGroup(ev.which === "first" ? "First-strike combat damage" : "Combat damage", "combat"); return; }
@@ -450,7 +452,12 @@ export class StackLogBuilder {
         if (bits.length) this.result(undefined, `${this.C(ev.id)} ${bits.join(" and ")} until end of turn.`);
         return;
       }
-      case "becomes_target": case "tap": case "untap": case "mana_added": case "tax_paid": case "option_chosen": case "number_chosen": case "color_chosen": case "player_chosen": case "cards_chosen": case "begin_step_done": return;
+      case "tax_paid": { // Propaganda-style attack tax: say who paid, how much and why, so it is visible in the log
+        const why = str(ev.why);
+        this.taxNote = `${this.P(ev.player)} paid the ${str(ev.what) || "attack"} tax ${str(ev.cost)}${why ? ` - ${why}` : ""}.`; // shown once the attack group opens (attackers_declared follows)
+        return;
+      }
+      case "becomes_target": case "tap": case "untap": case "mana_added": case "option_chosen": case "number_chosen": case "color_chosen": case "player_chosen": case "cards_chosen": case "begin_step_done": return;
       default: break;
     }
     if (!g0) return;

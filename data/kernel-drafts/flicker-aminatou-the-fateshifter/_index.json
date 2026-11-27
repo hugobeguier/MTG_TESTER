@@ -1,0 +1,233 @@
+{
+  "deck": "FLICKER Aminatou, The Fateshifter",
+  "cards": [
+    {
+      "name": "Wall of Omens",
+      "slug": "wall-of-omens"
+    },
+    {
+      "name": "Spirited Companion",
+      "slug": "spirited-companion"
+    },
+    {
+      "name": "Baleful Strix",
+      "slug": "baleful-strix"
+    },
+    {
+      "name": "Cloudblazer",
+      "slug": "cloudblazer"
+    },
+    {
+      "name": "Mulldrifter",
+      "slug": "mulldrifter"
+    },
+    {
+      "name": "Cloudshift",
+      "slug": "cloudshift"
+    },
+    {
+      "name": "Momentary Blink",
+      "slug": "momentary-blink"
+    },
+    {
+      "name": "Ghostly Flicker",
+      "slug": "ghostly-flicker"
+    },
+    {
+      "name": "Restoration Angel",
+      "slug": "restoration-angel"
+    },
+    {
+      "name": "Teleportation Circle",
+      "slug": "teleportation-circle"
+    },
+    {
+      "name": "Conjurer's Closet",
+      "slug": "conjurer-s-closet"
+    },
+    {
+      "name": "Brago, King Eternal",
+      "slug": "brago-king-eternal"
+    },
+    {
+      "name": "Corpse Knight",
+      "slug": "corpse-knight"
+    },
+    {
+      "name": "Recruiter of the Guard",
+      "slug": "recruiter-of-the-guard"
+    },
+    {
+      "name": "Sun Titan",
+      "slug": "sun-titan"
+    },
+    {
+      "name": "Flooded Strand",
+      "slug": "flooded-strand"
+    },
+    {
+      "name": "Marsh Flats",
+      "slug": "marsh-flats"
+    },
+    {
+      "name": "Polluted Delta",
+      "slug": "polluted-delta"
+    },
+    {
+      "name": "Azorius Signet",
+      "slug": "azorius-signet"
+    },
+    {
+      "name": "Dimir Signet",
+      "slug": "dimir-signet"
+    },
+    {
+      "name": "Orzhov Signet",
+      "slug": "orzhov-signet"
+    },
+    {
+      "name": "Hengegate Pathway",
+      "slug": "hengegate-pathway"
+    },
+    {
+      "name": "Clearwater Pathway",
+      "slug": "clearwater-pathway"
+    },
+    {
+      "name": "Brightclimb Pathway",
+      "slug": "brightclimb-pathway"
+    },
+    {
+      "name": "Supreme Verdict",
+      "slug": "supreme-verdict"
+    },
+    {
+      "name": "Port Town",
+      "slug": "port-town"
+    },
+    {
+      "name": "Morphic Pool",
+      "slug": "morphic-pool"
+    },
+    {
+      "name": "Sea of Clouds",
+      "slug": "sea-of-clouds"
+    },
+    {
+      "name": "Watery Grave",
+      "slug": "watery-grave"
+    },
+    {
+      "name": "Hallowed Fountain",
+      "slug": "hallowed-fountain"
+    },
+    {
+      "slug": "elesh-norn-mother-of-machines",
+      "name": "Elesh Norn, Mother of Machines"
+    },
+    {
+      "slug": "panharmonicon",
+      "name": "Panharmonicon"
+    },
+    {
+      "slug": "flickerwisp",
+      "name": "Flickerwisp"
+    },
+    {
+      "slug": "eerie-interlude",
+      "name": "Eerie Interlude"
+    },
+    {
+      "slug": "soulherder",
+      "name": "Soulherder"
+    },
+    {
+      "slug": "thassa-deep-dwelling",
+      "name": "Thassa, Deep-Dwelling"
+    },
+    {
+      "slug": "smothering-tithe",
+      "name": "Smothering Tithe"
+    },
+    {
+      "slug": "rhystic-study",
+      "name": "Rhystic Study"
+    },
+    {
+      "slug": "loran-of-the-third-path",
+      "name": "Loran of the Third Path"
+    },
+    {
+      "slug": "charming-prince",
+      "name": "Charming Prince"
+    },
+    {
+      "slug": "aether-channeler",
+      "name": "Aether Channeler"
+    },
+    {
+      "slug": "agent-of-treachery",
+      "name": "Agent of Treachery"
+    },
+    {
+      "slug": "essence-flux",
+      "name": "Essence Flux"
+    },
+    {
+      "slug": "oath-of-teferi",
+      "name": "Oath of Teferi"
+    },
+    {
+      "slug": "raffine-s-tower",
+      "name": "Raffine's Tower"
+    },
+    {
+      "name": "Cyclonic Rift",
+      "slug": "cyclonic-rift"
+    },
+    {
+      "name": "Damn",
+      "slug": "damn"
+    },
+    {
+      "name": "Yorion, Sky Nomad",
+      "slug": "yorion-sky-nomad"
+    },
+    {
+      "name": "Abdel Adrian, Gorion's Ward",
+      "slug": "abdel-adrian-gorions-ward"
+    },
+    {
+      "name": "Ephemerate",
+      "slug": "ephemerate"
+    },
+    {
+      "name": "Virtue of Knowledge",
+      "slug": "virtue-of-knowledge"
+    },
+    {
+      "name": "Watcher for Tomorrow",
+      "slug": "watcher-for-tomorrow"
+    },
+    {
+      "name": "Semester's End",
+      "slug": "semesters-end"
+    },
+    {
+      "name": "Skyclave Apparition",
+      "slug": "skyclave-apparition"
+    },
+    {
+      "name": "Deputy of Detention",
+      "slug": "deputy-of-detention"
+    },
+    {
+      "name": "Venser, the Sojourner",
+      "slug": "venser-the-sojourner"
+    },
+    {
+      "name": "Approach of the Second Sun",
+      "slug": "approach-of-the-second-sun"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "When this creature enters, exile up to one target nonland, nontoken permanent you don't control with mana value 4 or less.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "controller": "opponent",
+            "notTypes": [
+              "land"
+            ],
+            "token": false,
+            "mv": {
+              "op": "<=",
+              "value": 4
+            }
+          },
+          "count": {
+            "min": 0,
+            "max": 1
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "exile_target",
+          "target": "t1",
+          "linkExile": true
+        }
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "When this creature leaves the battlefield, the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card.",
+      "trigger": {
+        "event": "leaves",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "who": "owner_of_linked_exile",
+          "tokenCount": 1,
+          "tokenName": "Illusion",
+          "tokenColors": [
+            "U"
+          ],
+          "tokenTypeLine": "Creature — Illusion",
+          "tokenPower": {
+            "ref": "stat",
+            "of": "linked_exile",
+            "stat": "mana_value"
+          },
+          "tokenToughness": {
+            "ref": "stat",
+            "of": "linked_exile",
+            "stat": "mana_value"
+          }
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

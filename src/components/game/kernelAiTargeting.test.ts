@@ -5,12 +5,13 @@ import { attackTargetScores } from "./kernelAi";
 
 
 describe("AI attack targeting", () => {
-  it("scores lower-life, weaker-defended opponents higher", () => {
+  it("scores the player with the stronger board higher, even when the other one is lower on life (no kill-the-weak)", () => {
     const t = mini(["p1", "p2", "p3"], { phase: "precombat_main" });
-    t.give("p3", "Grizzly Bears", "battlefield");
+    for (let i = 0; i < 4; i++) t.give("p3", "Plains", "battlefield");
+    t.give("p3", "Grizzly Bears", "battlefield"); t.give("p3", "Grizzly Bears", "battlefield");
     t.state = { ...t.state, players: t.state.players.map((p) => p.id === "p2" ? { ...p, life: 20 } : p) };
     const s = attackTargetScores(t.state, ctx, "p1");
-    expect(s.p2).toBeGreaterThan(s.p3);
+    expect(s.p3).toBeGreaterThan(s.p2);
   });
 
   it("exact ties are not always resolved toward the same seat", () => {

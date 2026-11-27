@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "text": "{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.",
+      "costs": [
+        {
+          "tap": "self"
+        },
+        {
+          "life": 1
+        },
+        {
+          "sacrifice": "self",
+          "count": 1
+        }
+      ],
+      "steps": [
+        {
+          "kind": "search_library",
+          "filter": {
+            "anyOf": [
+              {
+                "subtypes": [
+                  "Island"
+                ]
+              },
+              {
+                "subtypes": [
+                  "Swamp"
+                ]
+              }
+            ]
+          },
+          "count": 1,
+          "to": "battlefield",
+          "shuffle": true
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

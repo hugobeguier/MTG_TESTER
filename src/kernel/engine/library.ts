@@ -25,8 +25,11 @@ export const searchStep: StepSpec = {
   fields: SEARCH_FIELDS,
   run: (r, ex, step, answer) => {
     const env = ex.env;
-    const owners = resolvePlayers(r, step.who ?? "you", env);
-    if (owners.length !== 1) throw new Unsupported("field:search_library.who", "search_library needs exactly one searching player");
+    const owners = (step.onlyPlayers as PlayerId[] | undefined) ?? resolvePlayers(r, step.who ?? "you", env);
+    // A single target slot can name several players. Each searches independently and therefore
+    // receives their own private decision, in target order.
+    if (owners.length > 1) return { push: owners.map((p) => ({ ...step, onlyPlayers: [p] }) as Step) };
+    if (owners.length !== 1) return "done";
     const searcher = owners[0]; // "its controller may search THEIR library": the who-player searches their own library
     const to = String(step.to ?? "hand");
     if (!SEARCH_DESTINATIONS.includes(to)) throw new Unsupported(`field:search_library.to=${to}`);
@@ -131,10 +134,12 @@ export const revealStep: StepSpec = {
   run: (r, ex, step: Step) => {
     const env = ex.env;
     let ids: ObjId[];
-    if (step.what === "top_card_of_library") ids = resolvePlayers(r, step.who ?? "you", env).flatMap((p) => player(r, p).library.slice(0, 1));
-    else if (step.what === undefined && step.target) ids = resolveObjs(r, step.target as string, env);
+    if (step.what === "top_card_of_library") {
+      // each player reveals THEIR OWN top card ("the owner of target permanent ... reveals the top card of their library": Chaos Warp): the reveal event names that player
+      ids = [];
+      for (const p of resolvePlayers(r, step.who ?? "you", env)) { const top = player(r, p).library.slice(0, 1); ids.push(...top); revealCards(r, p, top, env.source); }
+    } else if (step.what === undefined && step.target) { ids = resolveObjs(r, step.target as string, env); revealCards(r, env.controller, ids, env.source); }
     else throw new Unsupported(`field:reveal.what=${String(step.what)}`);
-    revealCards(r, env.controller, ids, env.source);
     if (step.saveAs) saveList(r, env, String(step.saveAs), ids);
     return "done";
   }

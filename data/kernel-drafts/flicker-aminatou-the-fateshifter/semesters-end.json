@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Exile any number of target creatures and/or planeswalkers you control. At the beginning of the next end step, return each of them to the battlefield under its owner's control. Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "controller": "you",
+            "anyOf": [
+              {
+                "types": [
+                  "creature"
+                ]
+              },
+              {
+                "types": [
+                  "planeswalker"
+                ]
+              }
+            ]
+          },
+          "count": {
+            "min": 0,
+            "max": 1
+          },
+          "anyNumber": true
+        }
+      ],
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "t1",
+          "moveFrom": "battlefield",
+          "moveTo": "exile",
+          "saveAs": "chosen"
+        },
+        {
+          "kind": "create_delayed_trigger",
+          "at": {
+            "event": "begin_step",
+            "step": "end_step",
+            "whose": "each",
+            "next": true
+          },
+          "steps": [
+            {
+              "kind": "move_card_zone",
+              "what": "chosen",
+              "moveFrom": "exile",
+              "moveTo": "battlefield",
+              "underControlOf": "owner",
+              "entryCountersByType": {
+                "creature": "+1/+1",
+                "planeswalker": "loyalty"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

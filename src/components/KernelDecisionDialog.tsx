@@ -7,7 +7,7 @@
 // Targets and picks of permanents / players / hand cards are normally clicked on the board (KernelBoardPick); this dialog is the list fallback and the home of everything else.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Choice } from "@/kernel/engine/types";
-import type { DecisionOptionView, DecisionView } from "@/kernel/integration/tableState";
+import type { DecisionOptionView, DecisionSubjectView, DecisionView } from "@/kernel/integration/tableState";
 import {
   canConfirm, causeLine, classifyDecision, clampNumber, confirmLabel, defaultDamageSplit, entriesChoice, entryText, moveItem, numberChoice, numberHint, orderEntries, pickChoice,
   selectionHint, setSplit, splitChoice, splitModel, splitSum, splitValid, toggleSelection, undoLast
@@ -35,7 +35,12 @@ function tileWidth(d: DecisionView): number {
   return cards <= 3 ? 190 : cards <= 6 ? 160 : cards <= 12 ? 130 : 105;
 }
 
-type AnswerRef = React.MutableRefObject<() => void>;
+/** "In exile, from Sable's deck": whose card it is and where it is now */
+export function subjectWhere(s: DecisionSubjectView): string {
+  return `${s.zone === "exile" ? "Exiled" : s.zone === "graveyard" ? "In the graveyard" : s.zone === "hand" ? "In hand" : `In ${s.zone}`}, owned by ${s.ownerName}`;
+}
+
+type AnswerRef =React.MutableRefObject<() => void>;
 
 function OptionButton({ o, order, on, onClick, api, width, extra }: { o: DecisionOptionView; order?: number; on: boolean; onClick: () => void; api: CardPreviewApi; width: number; extra?: React.ReactNode }) {
   const badge = order !== undefined ? <strong aria-label="order">#{order + 1}</strong> : null;
@@ -261,6 +266,21 @@ export function KernelDecisionDialog({ decision, onAnswer, sourceArt, onBoard, h
             {decision.sourceCard ? <p className="kernel-source-text" data-testid="source-text"><strong>{decision.sourceCard.name}</strong> {decision.sourceCard.manaCost ?? ""} - {decision.sourceCard.typeLine}{decision.sourceCard.oracleText ? ` ${decision.sourceCard.oracleText}` : ""}</p> : null}
           </div>
         </header>
+        {decision.subjects?.length ? (
+          <div data-testid="decision-subjects" style={{ display: "flex", flexWrap: "wrap", gap: 12, margin: "8px 0" }}>
+            {decision.subjects.map((s) => (
+              <div key={s.card.id} data-testid="decision-subject" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <CardTile card={s.card} api={api} width={160} />
+                <div className="kernel-source-text" style={{ maxWidth: 260 }}>
+                  <strong>{s.card.name}</strong> {s.card.manaCost ?? ""}
+                  <div>{s.card.typeLine}</div>
+                  {s.card.oracleText ? <div style={{ whiteSpace: "pre-wrap" }}>{s.card.oracleText}</div> : null}
+                  <em className="kernel-hint" data-testid="subject-owner">{subjectWhere(s)}</em>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {body}
         <p className="kernel-hint kernel-esc-hint">
           {hideHint}{onHide ? <button type="button" className="kernel-small" onClick={onHide}>Hide</button> : null}

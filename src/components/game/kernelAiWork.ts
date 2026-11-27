@@ -13,7 +13,7 @@ export function toWire(m: AiMemory): WireMemory { const { banned, responded, scr
 export function fromWire(w: WireMemory): AiMemory { const { banned, responded, ...rest } = w; return { ...rest, banned: new Set(banned), ...(responded ? { responded: new Set(responded) } : {}) }; }
 /** copy what the AI learned (script, usage, profiles, banned, responded) back into the caller's memory object, which other code holds */
 export function adoptMemory(into: AiMemory, from: AiMemory): void {
-  into.banned = from.banned; into.responded = from.responded; into.script = from.script; into.usage = from.usage; into.profiles = from.profiles;
+  into.banned = from.banned; into.responded = from.responded; into.script = from.script; into.usage = from.usage; into.profiles = from.profiles; into.table = from.table;
 }
 
 export interface AiRequest { id: number; state: GameState; seat: PlayerId; memory: WireMemory }

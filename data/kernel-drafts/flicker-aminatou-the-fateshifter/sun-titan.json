@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Vigilance",
+      "keyword": {
+        "name": "vigilance"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever this creature enters or attacks, you may return target permanent card with mana value 3 or less from your graveyard to the battlefield.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self",
+        "alsoOn": [
+          {
+            "event": "attack",
+            "subject": "self"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "t1",
+          "moveFrom": "graveyard",
+          "moveTo": "battlefield"
+        }
+      ],
+      "optional": true,
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "zone": "graveyard",
+            "types": [
+              "permanent"
+            ],
+            "owner": "you",
+            "mv": {
+              "op": "<=",
+              "value": 3
+            }
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          }
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

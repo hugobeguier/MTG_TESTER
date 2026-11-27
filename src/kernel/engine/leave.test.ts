@@ -1,4 +1,4 @@
-// A player leaving the game (CR 800.4a): what they own leaves with them, what they control but do not own goes back, their stack items cease to exist.
+// A player leaving the game (CR 800.4a): what they own leaves with them, control effects end, remaining controlled objects are exiled, and their stack items cease to exist.
 import { describe, expect, it } from "vitest";
 import { filler } from "./famkit";
 import { realTable } from "./testdb";
@@ -33,8 +33,20 @@ describe("a player who loses leaves the game", () => {
   it("a permanent they control but do not own returns to its owner (control effect ends)", () => {
     const t = three();
     const theirs = t.give("p3", "Test Elf", "battlefield"); t.obj(theirs).controller = "p1";
+    (t.state.durableEffects ??= []).push({ id: "control:theirs", timestamp: t.state.clock++, owner: "p1", source: theirs, expires: { ev: "never" }, control: { objectId: theirs, objectTs: t.obj(theirs).timestamp, was: "p3" } });
     kill(t);
     expect(t.obj(theirs).controller).toBe("p3"); expect(t.state.battlefield).toContain(theirs);
+  });
+
+  it("a card cast from an opponent's exile is exiled when its caster leaves (no control effect ends)", () => {
+    const t = three();
+    const dilationCard = t.give("p3", "Test Elf", "battlefield");
+    t.obj(dilationCard).controller = "p1"; // it entered under p1's control; p1 never gained control of a p3 permanent
+    kill(t);
+    expect(t.obj(dilationCard).controller).toBe("p3");
+    expect(t.obj(dilationCard).zone).toBe("exile");
+    expect(t.state.battlefield).not.toContain(dilationCard);
+    expect(t.p("p3").exile).toContain(dilationCard);
   });
 
   it("their spells on the stack cease to exist (they never resolve and are not put in a graveyard)", () => {

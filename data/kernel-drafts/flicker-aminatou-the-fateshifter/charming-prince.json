@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "When this creature enters, choose one —\n• Scry 2.\n• You gain 3 life.\n• Exile another target creature you own. Return it to the battlefield under your control at the beginning of the next end step.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "modes": {
+        "choose": {
+          "min": 1,
+          "max": 1
+        },
+        "distinct": true,
+        "options": [
+          {
+            "id": "m1",
+            "text": "Scry 2.",
+            "steps": [
+              {
+                "kind": "scry",
+                "amount": 2
+              }
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "You gain 3 life.",
+            "steps": [
+              {
+                "kind": "life_change",
+                "who": "you",
+                "lifeDelta": 3
+              }
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Exile another target creature you own. Return it to the battlefield under your control at the beginning of the next end step.",
+            "targets": [
+              {
+                "id": "t1",
+                "what": "object",
+                "filter": {
+                  "types": [
+                    "creature"
+                  ],
+                  "owner": "you",
+                  "another": true
+                },
+                "count": {
+                  "min": 1,
+                  "max": 1
+                }
+              }
+            ],
+            "steps": [
+              {
+                "kind": "move_card_zone",
+                "target": "t1",
+                "moveFrom": "battlefield",
+                "moveTo": "exile",
+                "saveAs": "chosen"
+              },
+              {
+                "kind": "create_delayed_trigger",
+                "at": {
+                  "event": "begin_step",
+                  "step": "end_step",
+                  "whose": "each",
+                  "next": true
+                },
+                "steps": [
+                  {
+                    "kind": "move_card_zone",
+                    "what": "chosen",
+                    "moveFrom": "exile",
+                    "moveTo": "battlefield"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

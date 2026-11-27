@@ -55,7 +55,7 @@ export function sqliteCardDb(file = path.resolve(process.cwd(), "data/cards.db")
         const adventure = /adventure/i.test(rawFaces[1].typeLine);
         const room = rawFaces.every((f) => /Room/.test(f.typeLine));
         const spellBoth = rawFaces.every((f) => /instant|sorcery/i.test(f.typeLine));
-        info.layout = room ? "room" : adventure ? "adventure" : spellBoth ? "split" : (back.manaCost || (back.types.includes("land") && !front.types.includes("land") && !/^\(transforms from /i.test((rawFaces[1]?.oracleText ?? "").trim()))) ? "modal_dfc" : "transform"; // a transforming card's land back (Growing Rites // Itlimoc, Storm the Vault) is "(Transforms from X.)": never played or cast from hand
+        info.layout = room ? "room" : adventure ? "adventure" : spellBoth ? "split" : (back.manaCost || (back.types.includes("land") && !/^\(transforms from /i.test((rawFaces[1]?.oracleText ?? "").trim()))) ? "modal_dfc" : "transform"; // a transforming card's land back (Growing Rites // Itlimoc, Storm the Vault) is "(Transforms from X.)": never played or cast from hand
       }
       return info;
     }

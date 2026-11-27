@@ -64,9 +64,10 @@ export function spareMana(state: GameState, ctx: EngineContext, who: PlayerId): 
  *  - threat of the spell must reach a threshold: 2 for a hard counter, 1.5 for a soft one (Mana Tithe is a 1-mana card);
  *  - a soft counter ("unless its controller pays N") is only cast when the caster has fewer spare mana than N (otherwise they just pay, and it is a wasted card);
  *  - a commander or a bomb is countered regardless of how the numbers fall (threshold passed by a wide margin);
+ *  - the caster's relative threat moves the threshold by -1 (the leader) .. +1 (a player far behind);
  *  - holding a second counterspell, or a full grip (7+ cards, would discard anyway), lowers the threshold; the threshold is not relaxed for the only counter.
  */
-export function shouldCounter(state: GameState, ctx: EngineContext, seat: PlayerId, top: StackItem, counterId: ObjId): boolean {
+export function shouldCounter(state: GameState, ctx: EngineContext, seat: PlayerId, top: StackItem, counterId: ObjId, casterRel?: number): boolean {
   if (!top.objectId) return false;
   const cv = view(state, ctx, counterId);
   const text = cv?.abilities.map((a) => a.text).join(" ") ?? "";
@@ -77,5 +78,7 @@ export function shouldCounter(state: GameState, ctx: EngineContext, seat: Player
   if ((me?.hand.length ?? 0) >= 7) threshold -= 1;
   const others = (me?.hand ?? []).filter((id) => id !== counterId && /\bcounter target (?:\w+ )*spell\b/i.test(view(state, ctx, id)?.abilities.map((a) => a.text).join(" ") ?? ""));
   if (others.length) threshold -= 0.5;
+  // whose spell it is (threat.ts `rel`: 1 = the leader, near 0 = a player who is behind; only given at a table with several opponents): more willing against the leader, less against a struggling player
+  if (casterRel !== undefined) threshold += Math.max(-1, Math.min(1, 2 * (0.5 - casterRel)));
   return spellThreat(state, ctx, top.objectId) >= threshold;
 }

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Indestructible",
+      "keyword": {
+        "name": "indestructible"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "static",
+      "text": "As long as your devotion to blue is less than five, Thassa isn't a creature.",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "lose": "creature"
+          }
+        ],
+        "while": {
+          "check": "compare",
+          "left": {
+            "ref": "devotion",
+            "color": [
+              "U"
+            ]
+          },
+          "cmp": {
+            "op": "<",
+            "value": 5
+          }
+        }
+      }
+    },
+    {
+      "id": "a3",
+      "text": "At the beginning of your end step, exile up to one other target creature you control, then return that card to the battlefield under your control.",
+      "kind": "triggered",
+      "trigger": {
+        "event": "begin_step",
+        "whose": "yours",
+        "step": "end_step"
+      },
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "t1",
+          "moveFrom": "battlefield",
+          "moveTo": "exile",
+          "saveAs": "chosen"
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "chosen",
+          "moveFrom": "exile",
+          "moveTo": "battlefield"
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you",
+            "another": true
+          },
+          "count": {
+            "min": 0,
+            "max": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "activated",
+      "text": "{3}{U}: Tap another target creature.",
+      "costs": [
+        {
+          "mana": "{3}{U}"
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "another": true,
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "tap_target",
+          "target": "t1"
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

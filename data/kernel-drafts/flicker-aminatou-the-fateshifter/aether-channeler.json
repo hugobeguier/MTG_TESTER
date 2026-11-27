@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "When this creature enters, choose one —\n• Create a 1/1 white Bird creature token with flying.\n• Return another target nonland permanent to its owner's hand.\n• Draw a card.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "modes": {
+        "choose": {
+          "min": 1,
+          "max": 1
+        },
+        "distinct": true,
+        "options": [
+          {
+            "id": "m1",
+            "text": "Create a 1/1 white Bird creature token with flying.",
+            "steps": [
+              {
+                "kind": "create_tokens",
+                "tokenName": "Bird",
+                "tokenCount": 1,
+                "tokenTypeLine": "Creature — Bird",
+                "tokenColors": [
+                  "W"
+                ],
+                "tokenPower": 1,
+                "tokenToughness": 1,
+                "tokenKeywords": [
+                  "flying"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Return another target nonland permanent to its owner's hand.",
+            "targets": [
+              {
+                "id": "t1",
+                "what": "object",
+                "filter": {
+                  "another": true,
+                  "notTypes": [
+                    "land"
+                  ]
+                },
+                "count": {
+                  "min": 1,
+                  "max": 1
+                }
+              }
+            ],
+            "steps": [
+              {
+                "kind": "move_card_zone",
+                "target": "t1",
+                "moveTo": "hand"
+              }
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Draw a card.",
+            "steps": [
+              {
+                "kind": "draw_cards",
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "replacement",
+      "text": "As this land enters, you may reveal a Plains or Island card from your hand. If you don't, this land enters tapped.",
+      "replacement": {
+        "event": "would_enter",
+        "result": {
+          "mode": "also",
+          "steps": [
+            {
+              "kind": "reveal",
+              "id": "r1",
+              "optional": true,
+              "src": 0,
+              "filter": {
+                "anyOf": [
+                  {
+                    "subtypes": [
+                      "Island"
+                    ]
+                  },
+                  {
+                    "subtypes": [
+                      "Plains"
+                    ]
+                  }
+                ],
+                "zone": "hand",
+                "owner": "you"
+              },
+              "prompt": {
+                "title": "Port Town: reveal a land?",
+                "instruction": "You may reveal an Island or Plains card from your hand. If you don't, this land enters tapped."
+              }
+            },
+            {
+              "kind": "tap_target",
+              "target": "self",
+              "src": 1,
+              "condition": {
+                "when": "on_resolution",
+                "if": {
+                  "not": {
+                    "check": "step_done",
+                    "step": "r1"
+                  }
+                },
+                "src": 1
+              }
+            }
+          ]
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_enter",
+        "step:reveal",
+        "field:reveal.filter",
+        "predicate:not",
+        "predicate:step_done"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "mana",
+      "text": "{T}: Add {W} or {U}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{U}"
+          },
+          {
+            "colors": "{W}"
+          }
+        ]
+      },
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

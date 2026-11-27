@@ -31,12 +31,12 @@ export const DEFAULT_WORK = 900;
  */
 type Scorer = (s: GameState) => number;
 
-function makeScorer(state: GameState, ctx: EngineContext, seat: PlayerId, work: Work, profile?: DeckProfile): Scorer {
+function makeScorer(state: GameState, ctx: EngineContext, seat: PlayerId, work: Work, profile?: DeckProfile, opp?: Record<PlayerId, number>): Scorer {
   let horizon = true;
   const memo = new WeakMap<GameState, number>();
   const raw = (s: GameState): number => {
-    if (horizon && endStepLive(s, ctx, seat, profile)) { const h = extendToEndStep(s, ctx, seat, work); if (h) return evaluate(h, ctx, seat, undefined, profile).score; if (s === state) horizon = false; } // too expensive here: no horizon for this decision
-    return evaluate(s, ctx, seat, undefined, profile).score;
+    if (horizon && endStepLive(s, ctx, seat, profile)) { const h = extendToEndStep(s, ctx, seat, work); if (h) return evaluate(h, ctx, seat, undefined, profile, opp).score; if (s === state) horizon = false; } // too expensive here: no horizon for this decision
+    return evaluate(s, ctx, seat, undefined, profile, opp).score;
   };
   const baseScore = raw(state);
   memo.set(state, baseScore);
@@ -55,7 +55,7 @@ function payoffLive(state: GameState, ctx: EngineContext, seat: PlayerId, profil
   return false;
 }
 
-export function planMain(acts: LegalAction[], state: GameState, ctx: EngineContext, seat: PlayerId, banned: Set<string>, usage: Record<string, number>, work: Work = { n: 0, cap: DEFAULT_WORK }, profile?: DeckProfile): Plan | undefined {
+export function planMain(acts: LegalAction[], state: GameState, ctx: EngineContext, seat: PlayerId, banned: Set<string>, usage: Record<string, number>, work: Work = { n: 0, cap: DEFAULT_WORK }, profile?: DeckProfile, opp?: Record<PlayerId, number>): Plan | undefined {
   const freeCards = new Set(acts.filter((a) => a.kind === "castSpell" && a.free && a.action && !banned.has(a.id)).map((a) => a.objectId + "|" + (a.face ?? "")));
   // a free cast (Omniscience ...) is never worse than paying: the paid way of the same card and face is not even simulated
   let roots = acts.filter((a) => a.action && !banned.has(a.id) && (a.kind === "castSpell" || (a.kind === "activateAbility" && !a.isMana)) && (usage[a.id] ?? 0) < 2 && !(a.kind === "castSpell" && !a.free && freeCards.has(a.objectId + "|" + (a.face ?? ""))));
@@ -66,22 +66,22 @@ export function planMain(acts: LegalAction[], state: GameState, ctx: EngineConte
     roots = roots.map((r, i) => ({ r, i })).sort((x, y) => outlet(x.r) - outlet(y.r) || x.i - y.i).map((x) => x.r);
   }
   const me = state.players.find((p) => p.id === seat)!;
-  const base = evaluate(state, ctx, seat, undefined, profile);
-  const scorer = makeScorer(state, ctx, seat, work, profile);
+  const base = evaluate(state, ctx, seat, undefined, profile, opp);
+  const scorer = makeScorer(state, ctx, seat, work, profile, opp);
   const baseScore = scorer(state);
   const per = roots.length <= 6 ? 8 : roots.length <= 14 ? 4 : 2;
   const found: Array<Plan & { leaf: Leaf }> = [];
   for (const a of roots) {
     if (work.n >= work.cap) break;
     const exclude = a.objectId;
-    const baseEx = evaluate(state, ctx, seat, exclude, profile);
-    const leaves = explore(state, a.action!, ctx, seat, work, { maxLeaves: per });
+    const baseEx = evaluate(state, ctx, seat, exclude, profile, opp);
+    const leaves = explore(state, a.action!, ctx, seat, work, { maxLeaves: per, ...(opp ? { opp } : {}) });
     let best: (Plan & { leaf: Leaf }) | undefined;
     // screen every leaf on the position itself (no-op verdict, danger check), then re-judge the most promising ones past the stack to the end step (horizon.ts)
     const screened: Array<{ leaf: Leaf; pre: number }> = [];
     for (const leaf of leaves) {
       if (!leaf.settled) continue;
-      const ev = evaluate(leaf.state, ctx, seat, exclude, profile);
+      const ev = evaluate(leaf.state, ctx, seat, exclude, profile, opp);
       if (ev.sig === baseEx.sig) continue; // changed nothing
       const after = leaf.state.players.find((p) => p.id === seat);
       if (after && after.life <= 5 && after.life < me.life) continue; // never pay life (or take damage) into danger
@@ -102,7 +102,7 @@ export function planMain(acts: LegalAction[], state: GameState, ctx: EngineConte
   let winner: Plan | undefined;
   for (const f of found.slice(0, 3)) {
     if (f.delta <= 0) break;
-    const alt = explore(withReversedLibraries(state), f.action, ctx, seat, work, { branch: false, forced: f.script });
+    const alt = explore(withReversedLibraries(state), f.action, ctx, seat, work, { branch: false, forced: f.script, ...(opp ? { opp } : {}) });
     const leaf = alt.find((l) => l.settled);
     let delta = f.delta;
     if (leaf) {
@@ -115,17 +115,17 @@ export function planMain(acts: LegalAction[], state: GameState, ctx: EngineConte
 }
 
 /** The answer the seat gives to a decision it owns: each candidate answer is simulated (the stack resolved) and the best resulting position wins; ties keep the policy answer. */
-export function chooseDecision(p: PendingView, state: GameState, ctx: EngineContext, seat: PlayerId, work: Work = { n: 0, cap: 300 }): Choice {
+export function chooseDecision(p: PendingView, state: GameState, ctx: EngineContext, seat: PlayerId, work: Work = { n: 0, cap: 300 }, opp?: Record<PlayerId, number>): Choice {
   let cands: Choice[] = [];
-  try { cands = candidates(p, state, ctx, seat); } catch { cands = []; }
-  if (cands.length < 2) return cands[0] ?? policyAnswer(p, state, ctx, seat);
+  try { cands = candidates(p, state, ctx, seat, opp); } catch { cands = []; }
+  if (cands.length < 2) return cands[0] ?? policyAnswer(p, state, ctx, seat, opp);
   let best = cands[0], bestScore = -Infinity;
   for (const c of cands) {
     if (work.n >= work.cap && bestScore > -Infinity) break;
-    const leaves = explore(state, { type: "answerDecision", player: p.player, decisionId: p.id, choice: c }, ctx, seat, work, { branch: false, maxLeaves: 1 });
+    const leaves = explore(state, { type: "answerDecision", player: p.player, decisionId: p.id, choice: c }, ctx, seat, work, { branch: false, maxLeaves: 1, ...(opp ? { opp } : {}) });
     const leaf = leaves.find((l) => l.settled);
     if (!leaf) continue;
-    const s = evaluate(leaf.state, ctx, seat).score;
+    const s = evaluate(leaf.state, ctx, seat, undefined, undefined, opp).score;
     if (s > bestScore + 1e-9) { bestScore = s; best = c; }
   }
   return best;

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "If this spell was cast from your hand and you've cast another spell named Approach of the Second Sun this game, you win the game. Otherwise, put Approach of the Second Sun into its owner's library seventh from the top and you gain 7 life.",
+      "steps": [
+        {
+          "kind": "if_else",
+          "if": {
+            "all": [
+              {
+                "check": "cast_from",
+                "zone": "hand"
+              },
+              {
+                "check": "cast_same_name_before"
+              }
+            ]
+          },
+          "then": [
+            {
+              "kind": "win_game"
+            }
+          ],
+          "else": [
+            {
+              "kind": "move_card_zone",
+              "target": "self",
+              "moveTo": "library",
+              "nthFromTop": 7
+            },
+            {
+              "kind": "life_change",
+              "lifeDelta": 7,
+              "who": "you"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

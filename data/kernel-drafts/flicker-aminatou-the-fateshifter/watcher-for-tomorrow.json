@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "etb",
+      "kind": "triggered",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "text": "Hideaway 4",
+      "steps": [
+        {
+          "kind": "look_top",
+          "amount": 4
+        },
+        {
+          "kind": "choose",
+          "from": {
+            "zone": "library"
+          },
+          "fromLooked": true,
+          "count": 1,
+          "saveAs": "chosen"
+        },
+        {
+          "kind": "move_card_zone",
+          "target": "chosen",
+          "moveTo": "exile",
+          "faceDown": true,
+          "linkExile": true
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "rest_of_looked_cards",
+          "moveTo": "library",
+          "position": "bottom",
+          "order": "random"
+        }
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "replacement",
+      "text": "This creature enters tapped.",
+      "replacement": {
+        "event": "would_enter",
+        "result": {
+          "mode": "modify",
+          "set": {
+            "tapped": true
+          }
+        }
+      }
+    },
+    {
+      "id": "leaves",
+      "kind": "triggered",
+      "trigger": {
+        "event": "leaves",
+        "subject": "self"
+      },
+      "text": "When this creature leaves the battlefield, put the exiled card into its owner's hand.",
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "linked_exile",
+          "moveFrom": "exile",
+          "moveTo": "hand"
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

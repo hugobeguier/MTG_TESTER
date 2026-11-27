@@ -56,6 +56,18 @@ describe("drop spot of a cast permanent", () => {
     c.table();
     expect((c as unknown as { pendingDrops: Map<string, unknown> }).pendingDrops.size).toBe(0);
   });
+  it("forgets old board coordinates when a permanent changes controller", () => {
+    const { ks, c } = setup();
+    const permanent = ks.state.battlefield.find((id) => ks.state.objects[id].controller === "p1")!;
+    const tableId = ks.legacyIdOf(permanent) ?? permanent;
+    c.moveBattlefieldCard("p1", tableId, { x: 2.75, z: -1 });
+    expect(c.table().session.seats[0].board.battlefield.find((card) => card.id === tableId)?.battlefieldPosition).toEqual({ x: 2.75, z: -1 });
+
+    ks.state.objects[permanent].controller = "p2";
+    (c as unknown as { bump(): void }).bump();
+
+    expect(c.table().session.seats[1].board.battlefield.find((card) => card.id === tableId)?.battlefieldPosition).toBeUndefined();
+  });
 });
 
 // The real app path: legacy hand-off (table card ids are the legacy ids), a real Aminatou game.

@@ -121,8 +121,12 @@ function playerValue(state: GameState, ctx: EngineContext, p: GameState["players
   return val;
 }
 
-/** `profile` = the seat's own deck profile (profile.ts); it only colours the seat's own value */
-export function evaluate(state: GameState, ctx: EngineContext, seat: PlayerId, excludeId?: ObjId, profile?: DeckProfile): Evaluation {
+/**
+ * `profile` = the seat's own deck profile (profile.ts); it only colours the seat's own value.
+ * `opp` = optional weight per opponent (threat.ts `opponentWeights`, mean about 1): what an opponent has counts `opp[id]` times in the subtraction, so hurting (or not helping) a
+ * dangerous opponent is worth more than doing the same to a player who is behind. Absent = every opponent counts alike, exactly as before.
+ */
+export function evaluate(state: GameState, ctx: EngineContext, seat: PlayerId, excludeId?: ObjId, profile?: DeckProfile, opp?: Record<PlayerId, number>): Evaluation {
   const views = effectiveViews(state, ctx, state.battlefield);
   const perPlayer: Record<PlayerId, number> = {};
   const sig: string[] = [];
@@ -141,7 +145,7 @@ export function evaluate(state: GameState, ctx: EngineContext, seat: PlayerId, e
   const opps = state.players.filter((p) => p.id !== seat && !p.hasLost);
   let score = (perPlayer[seat] ?? 0);
   if (opps.length) {
-    const vals = opps.map((p) => perPlayer[p.id]);
+    const vals = opps.map((p) => perPlayer[p.id] * (opp?.[p.id] ?? 1));
     score -= 0.5 * (vals.reduce((a, b) => a + b, 0) / vals.length) + 0.5 * Math.max(...vals);
   }
   score += 30 * state.players.filter((p) => p.id !== seat && p.hasLost).length;

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "When this creature enters, you may search your library for a creature card with toughness 2 or less, reveal it, put it into your hand, then shuffle.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "search_library",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "toughness": {
+              "op": "<=",
+              "value": 2
+            }
+          },
+          "count": 1,
+          "to": "hand",
+          "reveal": true,
+          "shuffle": true,
+          "optional": true
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

@@ -342,7 +342,8 @@ export function isSummoningSick(r: Run, o: GameObject): boolean {
 
 export function makeLki(r: Run, o: GameObject): Lki {
   const c = chars(r, o.id);
-  return { controller: o.controller, owner: o.owner, name: c.name, types: c.types, subtypes: c.subtypes, colors: c.colors, mv: c.mv, power: c.power, toughness: c.toughness, token: !!o.token, ...((o.token ?? o.copyDef) ? { copyDef: structuredClone((o.copyDef ?? o.token)!) } : {}), counters: { ...o.counters }, ...(o.attachedTo ? { attachedTo: o.attachedTo } : {}) };
+  const linked = r.s.links?.filter(link => link.source === o.id && link.sourceTs === o.timestamp).map(link => ({ id: link.object, ts: link.objectTs }));
+  return { ...(linked?.length ? { linkedExile: linked } : {}), controller: o.controller, owner: o.owner, name: c.name, types: c.types, subtypes: c.subtypes, colors: c.colors, mv: c.mv, power: c.power, toughness: c.toughness, token: !!o.token, ...((o.token ?? o.copyDef) ? { copyDef: structuredClone((o.copyDef ?? o.token)!) } : {}), counters: { ...o.counters }, ...(o.attachedTo ? { attachedTo: o.attachedTo } : {}) };
 }
 
 // ---------------------------------------------------------------- zones
@@ -353,7 +354,7 @@ export function zoneList(r: Run, owner: PlayerId, zone: Zone): ObjId[] {
   return player(r, owner)[zone as "library" | "hand" | "graveyard" | "exile" | "command"];
 }
 
-export interface MoveOpts { /** battlefield only: enters face down (manifest): a 2/2 colorless creature with no name or abilities */ faceDown?: boolean; /** battlefield only: enters showing this face ("transformed") */ face?: string; position?: "top" | "bottom"; controller?: PlayerId; tapped?: boolean; /** enters with these counters (battlefield only) */ counters?: Record<string, number> }
+export interface MoveOpts { /** battlefield only: enters face down (manifest): a 2/2 colorless creature with no name or abilities */ faceDown?: boolean; /** battlefield only: enters showing this face ("transformed") */ face?: string; position?: "top" | "bottom"; /** library: Nth card from the top (1 = top) */ nthFromTop?: number; controller?: PlayerId; tapped?: boolean; /** enters with these counters (battlefield only) */ counters?: Record<string, number> }
 
 /** The one function that changes an object's zone. Replacement effects (enters tapped, would die, ...) apply first; emits zone_change plus etb / dies / leaves. */
 export function moveObject(r: Run, id: ObjId, to: Zone, opts: MoveOpts = {}): GameObject | undefined {
@@ -433,9 +434,11 @@ export function moveObject(r: Run, id: ObjId, to: Zone, opts: MoveOpts = {}): Ga
       if ("host" in auraHost) { const h = r.s.objects[auraHost.host]; o.attachedTo = h.id; o.attachedToTs = h.timestamp; emit(r, { type: "attached", id, to: h.id }); }
       else { o.attachedPlayer = auraHost.player; emit(r, { type: "attached", id, to: auraHost.player }); }
     }
+  } else if (to === "library" && (o.token || o.isCopy)) {
+    // a token / copy put into a library ceases to exist (below): it must not leave a dangling id in the library list (Chaos Warp on a token revealed a deleted object)
   } else if (to === "library") {
     const lib = player(r, o.owner).library;
-    if (opts.position === "bottom") lib.push(id); else lib.unshift(id);
+    if (opts.position === "bottom") lib.push(id); else if (opts.nthFromTop && opts.nthFromTop > 1) lib.splice(Math.min(opts.nthFromTop - 1, lib.length), 0, id); else lib.unshift(id);
   } else if (to !== "stack" && !o.token && !o.isCopy) { // a token that leaves the battlefield ceases to exist (below), it never lands in a zone list
     player(r, o.owner)[to as "hand" | "graveyard" | "exile" | "command"].push(id);
   }
@@ -496,6 +499,8 @@ export function drawCards(r: Run, pid: PlayerId, n: number): ObjId[] {
 }
 
 export function label(r: Run, id: string): string {
+  const ability = id.startsWith("s") ? r.s.stack.find(i => i.id === id) : undefined;
+  if (ability) return label(r, ability.sourceId) + " (" + ability.kind + " ability)";
   if (!isObjId(id)) return r.s.players.find((p) => p.id === id)?.name ?? id;
   const o = r.s.objects[id];
   return o ? baseChars(r, o).name : id;

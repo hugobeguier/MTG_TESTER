@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "When this creature enters, gain control of target permanent.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "gain_control",
+          "target": "t1"
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {},
+          "count": {
+            "min": 1,
+            "max": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "At the beginning of your end step, if you control three or more permanents you don't own, draw three cards.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "end_step",
+        "whose": "yours",
+        "interveningIf": {
+          "check": "compare",
+          "left": {
+            "ref": "count",
+            "of": {
+              "zone": "battlefield",
+              "controller": "you",
+              "owner": "opponent"
+            }
+          },
+          "cmp": {
+            "op": ">=",
+            "value": 3
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "amount": 3
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

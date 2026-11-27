@@ -111,6 +111,7 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
       return { seatId: seat(ev.player), message: count ? `${src}${mine ? "put" : `${P(ev.player)} puts`} ${what} ${dest}.` : `${src}no card found.` };
     }
     case "shuffle": return { seatId: seat(ev.player), message: `${P(ev.player)} shuffles their library.` };
+    case "additional_beginning_phase": return { seatId: seat(ev.player), message: `${C(ev.source)}: ${P(ev.player)} gets an additional beginning phase (untap, upkeep, draw) after this phase.` };
     case "monarch_changed": return { seatId: seat(ev.player), message: `${P(ev.player)} becomes the monarch.` };
     case "control_changed": return { message: `${P(ev.to)} gains control of ${C(ev.id)}.` };
     case "commander_to_command_zone": return { message: `${C(ev.id)} returns to the command zone.` };
@@ -137,7 +138,7 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "delayed_trigger_created": return { seatId: seat(ev.controller), message: `Delayed trigger created: ${str(ev.label) || `${C(ev.source)}: a delayed effect`}.` };
     case "trigger_removed": return { message: `${C(ev.source)}'s ability has no legal target and is removed.` };
     // a card returned to its owner's hand from the graveyard / exile (Heliod's ETB, Regrowth effects): no other event says so ("bounced" is the battlefield case)
-    case "zone_change": if (ev.to === "command") return { seatId: seat(ev.owner), message: `${C(ev.id)} is put into the command zone.` }; return ev.to === "hand" && (ev.from === "graveyard" || ev.from === "exile") && !ev.hidden ? { seatId: seat(ev.owner), message: `${C(ev.id)} returns from the ${str(ev.from)} to ${P(ev.owner)}'s hand.` } : undefined;
+    case "zone_change": if (ev.to === "exile" && ev.from === "library") return { seatId: seat(ev.owner), message: `${P(ev.owner)} exiles ${C(ev.id)} from their library.` }; if (ev.to === "command") return { seatId: seat(ev.owner), message: `${C(ev.id)} is put into the command zone.` }; return ev.to === "hand" && (ev.from === "graveyard" || ev.from === "exile") && !ev.hidden ? { seatId: seat(ev.owner), message: `${C(ev.id)} returns from the ${str(ev.from)} to ${P(ev.owner)}'s hand.` } : undefined;
     default: return undefined;
   }
 }

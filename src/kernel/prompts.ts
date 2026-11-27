@@ -100,6 +100,7 @@ function playerName(p: string): string {
     case "you": return "you";
     case "opponent": return "an opponent";
     case "gift_recipient": return "the opponent who received the gift";
+    case "owner_of_linked_exile": return "the exiled card's owner";
     case "each_opponent": return "each opponent";
     case "each_player": return "each player";
     case "target_player": return "target player";
@@ -275,6 +276,7 @@ export function describePredicate(p: Predicate): string {
     case "most_life": return `${p.who === "you" ? "you have" : `${playerName(p.who)} has`} the most life or are tied for the most life`;
     case "step_done": return `${p.who && p.who !== "you" ? `${playerName(p.who)} did` : "you did"} (${p.step})`;
     case "mana_spent": return `${p.cmp ? `${describeCmp(p.cmp)} ` : "at least one "}{${p.color}} mana was spent to cast this spell`;
+    case "cast_same_name_before": return "you've cast another spell with the same name this game";
     case "cast_with": return `it was cast with ${p.option}`;
     case "name_matches": return `${refName(p.obj)} has the same name as ${list(p.among.map((f) => withArticle(describeFilter(f))))}`;
     case "attacked_opponent_has_more_life": return "the attacked opponent has more life than another of your opponents";
@@ -451,6 +453,7 @@ export function describeStep(step: Step, targets: Map<string, TargetSpec> = new 
       return `${step.voters === "each_opponent" ? "each opponent" : "each player"} votes for ${step.candidates ? withArticle(cand) : cand}${step.voters === "each_opponent" ? "" : " (starting with you)"}; ${step.tie === "controller_chooses" ? "if tied you choose among the tied" : "every one tied for the most votes wins"}`;
     }
     case "mutual_reveal": return step.players === "target_players" ? "two target players each reveal the top card of their library, each loses life equal to the mana value of the card the other revealed, then each puts the card they revealed into their hand" : "you and target player each reveal the top card of your library, each loses life equal to the mana value of the card the other revealed, then each puts the card they revealed into their hand";
+    case "win_game": return "you win the game";
     case "exchange_life": return `exchange life totals with ${whoPhrase((step.withWho as Step["who"]) ?? "target_player")}`;
     case "regenerate": return `regenerate ${t()}`;
     case "repeat_process": return `${(step.steps ?? []).map((x) => describeStep(x, targets)).join(", then ")}; then repeat this process ${step.repeatIf ? `as long as ${describePredicate(step.repeatIf as Predicate)}` : "as often as you choose"}`;

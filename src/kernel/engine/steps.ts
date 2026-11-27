@@ -37,7 +37,7 @@ import { INTERNAL11, STEPS11 } from "./step11";
 import { addDurable, expiryFor, hasFlag, SUPPORTED_DURABLE_DURATIONS } from "./durable";
 import { countersTransferSteps, INTERNAL6, STEPS6, wrapRevealStep } from "./steps6";
 
-export interface AskSpec { kind: DecisionKind; player: PlayerId; prompt: Prompt; options: DecisionOption[]; min: number; max: number; repeatable?: boolean; numeric?: boolean; mana?: { total: number; colors: string[] }; counters?: { min: number; max: number; available: Record<string, number> }; placement?: { to: "bottom" | "graveyard" | "none"; stack: "top" | "bottom" }; pay?: import("./types").PayInfo }
+export interface AskSpec { kind: DecisionKind; player: PlayerId; prompt: Prompt; options: DecisionOption[]; min: number; max: number; /** cards a yes/no question is ABOUT (the exiled / revealed card): display only, ignored by answers and the AI */ subjects?: ObjId[]; repeatable?: boolean; numeric?: boolean; mana?: { total: number; colors: string[] }; counters?: { min: number; max: number; available: Record<string, number> }; placement?: { to: "bottom" | "graveyard" | "none"; stack: "top" | "bottom" }; pay?: import("./types").PayInfo }
 export type StepResult = "done" | { ask: AskSpec } | { push: Step[] };
 export type StepStatus = { status: "done" } | { status: "ask"; spec: AskSpec };
 
@@ -662,7 +662,11 @@ const INTERNAL: Record<string, Handler> = {
     return "done";
   },
   __may: (r, ex, step, answer) => {
-    const spec: AskSpec = { kind: "choose_yes_no", player: (step.asker as PlayerId | undefined) ?? ex.env.controller, prompt: step.prompt!, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], min: 1, max: 1 };
+    // the card(s) the "you may ..." is about, when they are not on the battlefield (exiled / revealed / in a graveyard): the dialog shows them
+    const subj: ObjId[] = [];
+    const innerRef = (step.inner as Step | undefined)?.what ?? (step.inner as Step | undefined)?.target;
+    if (typeof innerRef === "string" && innerRef !== "self") { try { for (const id of resolveObjs(r, innerRef, ex.env)) { const z = tryObj(r, id)?.zone; if (z && z !== "battlefield" && !subj.includes(id)) subj.push(id); } } catch { /* a reference that does not resolve here has no subject */ } }
+    const spec: AskSpec = { kind: "choose_yes_no", player: (step.asker as PlayerId | undefined) ?? ex.env.controller, prompt: step.prompt!, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], min: 1, max: 1, ...(subj.length ? { subjects: subj } : {}) };
     const d = decide(spec, answer);
     if ("ask" in d) return d;
     if (!d.yes) {
@@ -673,6 +677,20 @@ const INTERNAL: Record<string, Handler> = {
       emit(r, { type: "may_declined", source: ex.env.source, ability: ex.env.item.abilityId, player: (step.asker as PlayerId | undefined) ?? ex.env.controller, item: ex.env.item.id, ...(offered?.length ? { cards: offered, withoutPaying: !!(inner?.withoutPaying || inner?.withoutPayingManaCost) } : {}) }); // the log says the player chose not to
     }
     return d.yes ? { push: [step.inner as Step] } : "done";
+  },
+  __may_sequence: (r, ex, step, answer) => {
+    const spec: AskSpec = {
+      kind: "choose_yes_no",
+      player: (step.asker as PlayerId | undefined) ?? ex.env.controller,
+      prompt: step.prompt!,
+      options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }],
+      min: 1,
+      max: 1
+    };
+    const d = decide(spec, answer);
+    if ("ask" in d) return d;
+    if (!d.yes) emit(r, { type: "may_declined", source: ex.env.source, ability: ex.env.item.abilityId, player: spec.player, item: ex.env.item.id });
+    return d.yes ? { push: step.steps as Step[] } : "done";
   },
   // "an opponent" (who: "opponent") with several opponents: the controller chooses one (CR 608.2d); the auto-pick for a single opponent never asks
   __pick_opponent: (r, ex, step, answer) => {

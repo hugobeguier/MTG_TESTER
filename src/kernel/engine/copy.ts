@@ -111,8 +111,9 @@ export const copyStep: StepSpec = {
     const ref = String(step.what ?? step.target ?? "");
     if (!ref) throw new Unsupported("field:copy.what");
     // a copy of an ABILITY on the stack (Sunken Palace: "copy that spell or ability"): a new stack item with the same targets / modes / X; it has no source object of its own
-    if (ref === "event_object" && env.eventObj && /^s\d+$/.test(env.eventObj)) {
-      const item = r.s.stack.find((i) => i.id === env.eventObj);
+    const abilityId = ref === "event_object" ? env.eventObj : env.targets[ref]?.[0];
+    if (abilityId && /^s\d+$/.test(abilityId)) {
+      const item = r.s.stack.find((i) => i.id === abilityId);
       if (!item) return "done";
       const who0: PlayerId = resolvePlayers(r, (step.controller ?? step.who ?? "you") as never, env)[0];
       const ci: StackItem = { ...structuredClone(item), id: `s${r.s.nextId++}`, controller: who0 };

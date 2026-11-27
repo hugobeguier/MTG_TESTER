@@ -9,10 +9,10 @@ export interface Link { source: ObjId; sourceTs: number; object: ObjId; objectTs
 
 export const links = (r: Run): Link[] => (r.s.links ??= []);
 
-export function addLink(r: Run, source: ObjId, object: ObjId): void {
+export function addLink(r: Run, source: ObjId, object: ObjId, sourceTs?: number): void {
   const s = tryObj(r, source), o = tryObj(r, object);
   if (!s || !o) return;
-  links(r).push({ source, sourceTs: s.timestamp, object, objectTs: o.timestamp });
+  links(r).push({ source, sourceTs: sourceTs ?? s.timestamp, object, objectTs: o.timestamp });
 }
 
 /** Objects still linked to `source`, oldest first. `source` must be the same object it was when the links were made. */

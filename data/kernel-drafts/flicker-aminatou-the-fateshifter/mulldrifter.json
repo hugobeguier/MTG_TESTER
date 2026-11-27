@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "When this creature enters, draw two cards.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 2
+        }
+      ]
+    }
+  ],
+  "castOptions": [
+    {
+      "id": "c1",
+      "kind": "evoke",
+      "from": "hand",
+      "cost": [
+        {
+          "mana": "{2}{U}"
+        }
+      ],
+      "replacesManaCost": true,
+      "optional": true
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

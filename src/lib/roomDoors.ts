@@ -2,8 +2,10 @@ import type { VisibleCard } from "@/lib/types";
 
 /** One door of a Room as the renderers show it (pure view model; the lock overlay on the 3D card, the inspector and the previews all read this). */
 export interface RoomDoorView {
-  /** 0 = top / first door, 1 = bottom / second door */
+  /** Index in the card's faces array (and in unlockedFaceIndices). */
   index: number;
+  /** Position on the upright Room scan. Scryfall orders the bottom/left door first. */
+  artPosition: "top" | "bottom";
   name: string;
   manaCost?: string;
   locked: boolean;
@@ -23,7 +25,14 @@ export function roomDoorViews(card: Pick<VisibleCard, "faces" | "unlockedFaceInd
   const open = new Set(card.unlockedFaceIndices);
   return faces.map((f, index) => {
     const locked = !open.has(index);
-    return { index, name: f.name, manaCost: f.manaCost, locked, ariaLabel: `${locked ? "locked" : "unlocked"} door: ${f.name}` };
+    return {
+      index,
+      artPosition: index === 0 ? "bottom" : "top",
+      name: f.name,
+      manaCost: f.manaCost,
+      locked,
+      ariaLabel: `${locked ? "locked" : "unlocked"} door: ${f.name}`
+    };
   });
 }
 

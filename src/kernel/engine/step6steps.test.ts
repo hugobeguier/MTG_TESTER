@@ -86,6 +86,21 @@ describe("gain_control", () => {
     t.resolveTop();
     expect(t.obj(art).controller).toBe("p1");
   });
+  it("Treasure Nabber gains control of an opponent's artifact tapped for mana", () => {
+    const t = realTable();
+    const nabber = t.give("p1", "Treasure Nabber", "battlefield");
+    const ring = t.give("p2", "Sol Ring", "battlefield");
+    t.state.priority = "p2";
+    const mana = realDef("Sol Ring")!.kernel.abilities.find((a) => a.kind === "mana")!;
+
+    t.ok({ type: "activateAbility", player: "p2", sourceId: ring, abilityId: mana.id });
+    expect(t.obj(ring).controller).toBe("p2");
+    expect(t.state.stack.some((item) => item.sourceId === nabber)).toBe(true);
+
+    t.resolveTop();
+    expect(t.obj(ring).controller).toBe("p1");
+    expect(t.obj(ring).tapped).toBe(true);
+  });
 });
 
 describe("exchange_life (Mister Negative)", () => {

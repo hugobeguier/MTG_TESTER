@@ -15,6 +15,7 @@ import { GameOverDialog } from "./GameOverDialog";
 import { KernelDecisionDialog } from "./KernelDecisionDialog";
 import { KernelStackLog } from "./KernelStackLog";
 import { KernelDebugPanel, KernelDebugToggle } from "./KernelDebugPanel";
+import { RefusalToast } from "./RefusalToast";
 
 /** Enter confirms a click-on-the-board pick while its banner shows (the dialog handles its own Enter). Cancel is the banner's button, never a key. */
 function useDecisionKeys(pick: KernelBoardPick | undefined, hidden: boolean): void {
@@ -168,6 +169,7 @@ export function KernelGameTable({ controller, onBack }: { controller: KernelGame
         {...(controller.tableProps() as object)}
         {...(controller.combatProps() as object)}
       />
+      <RefusalToast refusal={controller.refusal} />
       {stackLogOpen ? <KernelStackLog controller={controller} session={table.session} onClose={() => setStackLogOpen(false)} /> : null}
       {table.decision && !pick ? <KernelDecisionDialog key={table.decision.id} decision={table.decision} hidden={vis.hidden} onHide={() => vis.setHidden(true)} onAnswer={controller.answer} sourceArt={controller.decisionSourceArt()} onBoard={classifyDecision(table.decision).board ? () => controller.showList(table.decision!.id, false) : undefined} /> : null}
     </main>

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "text": "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.",
+      "kind": "triggered",
+      "trigger": {
+        "event": "cast",
+        "subject": "opponent"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "amount": 1,
+          "optional": true,
+          "unlessPay": {
+            "payer": "that_player",
+            "cost": [
+              {
+                "mana": "{1}"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

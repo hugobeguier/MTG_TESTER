@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Vigilance",
+      "keyword": {
+        "name": "vigilance"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "scripted",
+      "text": "If a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+      "scripted": {
+        "handler": "extra_etb_trigger",
+        "params": {}
+      }
+    },
+    {
+      "id": "a3",
+      "kind": "scripted",
+      "text": "Permanents entering don't cause abilities of permanents your opponents control to trigger.",
+      "scripted": {
+        "handler": "suppress_opponent_etb",
+        "params": {}
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

@@ -8,7 +8,7 @@
 // "any_order"` asks the controller for the order, `order: "random"` uses the seeded RNG. Only imported by steps.ts.
 
 import type { ObjectFilter, Step, Zone } from "../schema";
-import { emit, label, moveObject, obj, player, shuffleInPlace, tryObj, Unsupported, type Run } from "./core";
+import { chars, emit, label, moveObject, obj, player, shuffleInPlace, tryObj, Unsupported, type Run } from "./core";
 import { evalQuantity, matchesFilter, resolveObjs, resolvePlayers } from "./query";
 import { liveIds, saveList, setResult } from "./saved";
 import { addLink } from "./links";
@@ -19,7 +19,7 @@ import { decide, type AskSpec, type StepResult, type StepSpec } from "./steps";
 import type { Env, ObjId, PlayerId } from "./types";
 import { isObjId } from "./types";
 
-export const MOVE_FIELDS = ["target", "moveTo", "moveFrom", "from", "position", "tapped", "what", "who", "filter", "ordered", "order", "all", "moveCount", "saveAs", "shuffle", "withCounters", "underControlOf", "faceDown", "faceUp", "linkExile", "transformed", "excludeLatest", "reflexive", "until", "saveHitAs"];
+export const MOVE_FIELDS = ["target", "moveTo", "moveFrom", "from", "position", "tapped", "what", "who", "filter", "ordered", "order", "all", "moveCount", "saveAs", "shuffle", "withCounters", "entryCountersByType", "underControlOf", "faceDown", "faceUp", "linkExile", "transformed", "excludeLatest", "reflexive", "until", "saveHitAs", "nthFromTop"];
 /** `what` values the engine understands besides a saved-choice name. */
 export const MOVE_WHAT_KINDS = ["choose", "all", "top_of_library", "rest_of_looked_cards", "looked_cards", "rest_of_revealed_cards", "revealed_cards", "chosen", "found"];
 export const isMoveWhatSupported = (w: string): boolean => MOVE_WHAT_KINDS.includes(w) || /^graveyard_of_t\d+$/.test(w);
@@ -49,7 +49,7 @@ function sourceCards(r: Run, env: Env, step: Step): ObjId[] {
   }
   if (what === "top_of_library") return resolvePlayers(r, step.who ?? "you", env).flatMap((p) => player(r, p).library.slice(0, 1));
   if (what && what !== "all" && what !== "choose") {
-    if (!isMoveWhatSupported(what) && !(what in env.chosen)) throw new Unsupported(`field:move_card_zone.what=${what}`);
+    if (!isMoveWhatSupported(what) && !(what in env.chosen) && what !== "__c" && what !== "__e") throw new Unsupported(`field:move_card_zone.what=${what}`);
     const ids = resolveObjs(r, what, env).filter((id) => fits(id, tryObj(r, id)?.owner ?? env.controller));
     return from ? ids.filter((id) => tryObj(r, id)?.zone === from) : ids;
   }
@@ -94,7 +94,7 @@ export const moveStep: StepSpec = {
       ] };
     }
     if (step.linkExile && to === "exile") env.linkedNow ??= [];
-    let ids = liveIds(r, env, sourceCards(r, env, step)).filter((id) => { const o = tryObj(r, id); return !!o && (o.zone !== "stack" || (to === "exile" && env.item.kind === "spell" && env.item.objectId === id)); }); // the resolving spell may exile ITSELF ("Exile Perch Protection")
+    let ids = liveIds(r, env, sourceCards(r, env, step)).filter((id) => { const o = tryObj(r, id); return !!o && (o.zone !== "stack" || ((to === "exile" || to === "library") && env.item.kind === "spell" && env.item.objectId === id)); }); // the resolving spell may exile ITSELF ("Exile Perch Protection") or put itself into a library (Approach of the Second Sun)
 
     // ---- order of cards going to a library
     if (to === "library" && ids.length > 1) {
@@ -121,20 +121,25 @@ export const moveStep: StepSpec = {
     // the cards go to the library in order: first listed ends up on top (so top-bound cards are placed last-first)
     const placing = to === "library" && step.position !== "bottom" ? [...ids].reverse() : ids;
     const moved: ObjId[] = [];
+    const shuffleOwners = new Set(ids.map((id) => obj(r, id).owner)); // read before the move: a token put into a library ceases to exist, but its owner still shuffles
     for (const id of placing) {
       const o = tryObj(r, id);
-      if (!o || (o.zone === "stack" && !(to === "exile" && env.item.kind === "spell" && env.item.objectId === id))) continue;
+      if (!o || (o.zone === "stack" && !((to === "exile" || to === "library") && env.item.kind === "spell" && env.item.objectId === id))) continue;
       const names = step.transformed && !o.token ? faceNames(defOf(r, o)!) : [];
       if (step.transformed && to === "battlefield" && names.length < 2) continue; // only a double-faced card can enter transformed
-      moveObject(r, id, to, { position: step.position as "top" | "bottom" | undefined, controller: to === "battlefield" ? (controller || o.owner) : undefined, tapped: !!step.tapped, counters, ...(names.length > 1 && to === "battlefield" ? { face: names[1] } : {}) });
+      const entryCounters = { ...counters };
+      for (const [type, kind] of Object.entries((step.entryCountersByType ?? {}) as Record<string, string>)) {
+        if (chars(r, id).types.includes(type)) entryCounters[kind] = (entryCounters[kind] ?? 0) + 1;
+      }
+      moveObject(r, id, to, { position: step.position as "top" | "bottom" | undefined, nthFromTop: step.nthFromTop as number | undefined, controller: to === "battlefield" ? (controller || o.owner) : undefined, tapped: !!step.tapped, counters: entryCounters, ...(names.length > 1 && to === "battlefield" ? { face: names[1] } : {}) });
       const after = tryObj(r, id);
       if (after?.zone === to) {
         moved.push(id);
         if (step.faceDown && to === "exile") after.faceDown = true;
-        if (step.linkExile && to === "exile") { addLink(r, env.source, id); (env.linkedNow ??= []).push(id); }
+        if (step.linkExile && to === "exile") { addLink(r, env.source, id, env.item.trigger?.sourceTs); (env.linkedNow ??= []).push(id); }
       }
     }
-    if (to === "library" && step.shuffle) for (const p of new Set(ids.map((id) => obj(r, id).owner))) { shuffleInPlace(r, player(r, p).library); emit(r, { type: "shuffle", player: p }); }
+    if (to === "library" && step.shuffle) for (const p of shuffleOwners) { shuffleInPlace(r, player(r, p).library); emit(r, { type: "shuffle", player: p }); }
     const order = to === "library" && step.position !== "bottom" ? [...moved].reverse() : moved;
     if (step.saveAs) saveList(r, env, String(step.saveAs), order);
     else if (to === "battlefield") {
