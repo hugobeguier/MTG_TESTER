@@ -436,6 +436,54 @@
       "questions": [
         "Zur's activated ability has no duration in the oracle text (the enchantment stays a creature permanently, until it leaves the battlefield). duration is therefore omitted; the schema has no explicit \"indefinite\" duration value, so the omission has to mean permanent. Needs duration \"indefinite\"."
       ]
+    },
+    {
+      "slug": "archetype-of-imagination",
+      "name": "Archetype of Imagination"
+    },
+    {
+      "slug": "consider",
+      "name": "Consider"
+    },
+    {
+      "slug": "copy-enchantment",
+      "name": "Copy Enchantment"
+    },
+    {
+      "slug": "mirrormade",
+      "name": "Mirrormade"
+    },
+    {
+      "slug": "grave-betrayal",
+      "name": "Grave Betrayal"
+    },
+    {
+      "slug": "imprisoned-in-the-moon",
+      "name": "Imprisoned in the Moon"
+    },
+    {
+      "slug": "mesa-enchantress",
+      "name": "Mesa Enchantress"
+    },
+    {
+      "slug": "ondu-spiritdancer",
+      "name": "Ondu Spiritdancer"
+    },
+    {
+      "slug": "overlord-of-the-mistmoors",
+      "name": "Overlord of the Mistmoors"
+    },
+    {
+      "slug": "return-to-dust",
+      "name": "Return to Dust"
+    },
+    {
+      "slug": "smuggler-s-share",
+      "name": "Smuggler's Share"
+    },
+    {
+      "slug": "yennett-cryptic-sovereign",
+      "name": "Yennett, Cryptic Sovereign"
     }
   ],
   "decisions": [

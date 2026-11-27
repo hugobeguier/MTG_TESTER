@@ -33,6 +33,7 @@ export function packDraftLookup(kit: PackKit): DraftLookup {
   return {
     lookup: (name) => kit.lookup(name) ?? stub(name),
     db: kit.db,
+    resolve: (name) => kit.lookup(name)?.name ?? name,
     register(info) { if (!legacy.has(info.name)) legacy.set(info.name, info); },
     hasDraft: (name) => !!kit.lookup(name) || aliases.has(name) || BASIC_LANDS.test(name),
     canonical(name) {

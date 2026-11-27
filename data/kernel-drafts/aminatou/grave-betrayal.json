@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever a creature you don't control dies, return it to the battlefield under your control with an additional +1/+1 counter on it at the beginning of the next end step. That creature is a black Zombie in addition to its other colors and types.",
+      "trigger": {
+        "event": "dies",
+        "subject": {
+          "types": [
+            "creature"
+          ],
+          "controller": "opponent"
+        }
+      },
+      "steps": [
+        {
+          "kind": "create_delayed_trigger",
+          "at": {
+            "event": "begin_step",
+            "step": "end_step",
+            "whose": "each",
+            "next": true
+          },
+          "steps": [
+            {
+              "kind": "move_card_zone",
+              "target": "event_object",
+              "moveFrom": "graveyard",
+              "moveTo": "battlefield",
+              "who": "you",
+              "withCounters": {
+                "kind": "+1/+1",
+                "count": 1
+              }
+            },
+            {
+              "kind": "grant_effect",
+              "target": "event_object",
+              "modify": [
+                {
+                  "addTypes": [
+                    "Zombie"
+                  ]
+                },
+                {
+                  "addColors": [
+                    "black"
+                  ]
+                }
+              ],
+              "src": 1
+            }
+          ],
+          "src": 0
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

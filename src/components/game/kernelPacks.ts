@@ -53,11 +53,11 @@ export type Readiness = { ok: true } | { ok: false; reason: string };
  * The gate. Solo only (exactly one human, nobody remote); every seat's commander must be a ready pack deck's commander and every non-token card of the seat must
  * be known to the packs. Anything else stays on the legacy engine with the reason (shown as a one-line notice in the game log).
  */
-export function kernelReadiness(session: GameSession, packs: LoadedPacks | undefined): Readiness {
+export function kernelReadiness(session: GameSession, packs: LoadedPacks | undefined, opts: { multiplayer?: boolean } = {}): Readiness {
   if (!packs) return { ok: false, reason: "Kernel engine requested, but the card packs are not loaded (run `npm run kernel:bundle-drafts`); playing on the legacy engine." };
   if (packs.stale) return { ok: false, reason: `Kernel engine requested, but ${packs.stale}; playing on the legacy engine.` };
   const humans = session.seats.filter((s) => s.kind === "human");
-  if (humans.length !== 1 || humans.some((s) => s.remoteSlot)) return { ok: false, reason: "Kernel engine requested, but it only runs solo games (one human seat) for now; playing on the legacy engine." };
+  if (opts.multiplayer ? humans.length < 1 : humans.length !== 1 || humans.some((s) => s.remoteSlot)) return { ok: false, reason: "Kernel engine requested, but it only runs solo games (one human seat) for now; playing on the legacy engine." };
   for (const seat of session.seats) {
     const commander = seat.board.commander?.name;
     if (!commander || !packs.readyCommanders.has(commander)) return { ok: false, reason: `Kernel engine requested, but ${seat.name}'s deck (${commander ?? "no commander"}) is not kernel-ready; playing on the legacy engine.` };

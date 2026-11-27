@@ -384,7 +384,7 @@ const STEPS: Record<string, StepSpec> = {
       requireEot(step);
       // mass form ("creatures you control gain indestructible until end of turn"): the filter picks the permanents, `who` is only whose perspective it is
       const mods = ((step.modify ?? []) as Array<Record<string, unknown>>).map((m) => (m.cant === "be_blocked" && Object.keys(m).length === 1 ? { grant: "unblockable" } : m)); // "it can't be blocked this turn" = unblockable for the turn
-      const GRANTABLE = ["grant", "lose", "setBasePT", "addTypes", "setTypes", "setColors", "pt"];
+      const GRANTABLE = ["grant", "lose", "setBasePT", "addTypes", "setTypes", "setColors", "addColors", "pt"];
       for (const m of mods) if (Object.keys(m).length !== 1 || !GRANTABLE.includes(Object.keys(m)[0])) throw new Unsupported(`field:grant_effect.modify.${Object.keys(m)[0]}`);
       const until = step.duration === undefined ? "leaves" as const : "end_of_turn" as const; // no duration in the text = the effect lasts as long as the object stays that permanent (Zur: "becomes a creature"; Memnarch: "lasts indefinitely")
       const granted = step.target ? refs(r, ex.env, step) : objectsMatching(r, step.filter as ObjectFilter, ex.env);
@@ -395,6 +395,7 @@ const STEPS: Record<string, StepSpec> = {
         else if ("setBasePT" in m) { const b = m.setBasePT as { power: never; toughness: never }; addEffect(r, id, { base: { power: evalQuantity(r, b.power, ex.env), toughness: evalQuantity(r, b.toughness, ex.env) } }, until); }
         else if ("addTypes" in m) addEffect(r, id, { addTypes: m.addTypes as string[] }, until);
         else if ("setTypes" in m) addEffect(r, id, { setTypes: m.setTypes as string[] }, until);
+        else if ("addColors" in m) addEffect(r, id, { addColors: m.addColors as string[] }, until);
         else addEffect(r, id, { setColors: m.setColors as string[] }, until);
       }
       return "done";
@@ -562,7 +563,7 @@ function requireEot(step: Step): void {
 
 export function addTemporaryPT(r: Run, id: ObjId, power: number, toughness: number): void { addEffect(r, id, { power, toughness }); }
 
-function addEffect(r: Run, id: ObjId, e: Partial<Pick<ContinuousEffect, "power" | "toughness" | "grant" | "lose" | "base" | "addTypes" | "setTypes" | "setColors">>, until: ContinuousEffect["until"] = "end_of_turn"): void {
+function addEffect(r: Run, id: ObjId, e: Partial<Pick<ContinuousEffect, "power" | "toughness" | "grant" | "lose" | "base" | "addTypes" | "setTypes" | "setColors" | "addColors">>, until: ContinuousEffect["until"] = "end_of_turn"): void {
   const o = tryObj(r, id);
   if (!o || (o.zone !== "battlefield" && !(o.zone === "stack" && e.grant))) return; // a keyword granted to a creature SPELL ("it gains haste") stays on the permanent it becomes (core.moveObject re-stamps it)
   r.s.effects.push({ id: `e${r.s.effects.length}_${r.s.clock}`, timestamp: tick(r), objectId: id, objectTimestamp: o.timestamp, until, ...e });

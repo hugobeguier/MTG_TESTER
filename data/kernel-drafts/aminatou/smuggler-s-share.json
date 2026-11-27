@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "At the beginning of each end step, draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "end_step",
+        "whose": "each"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "amount": {
+            "ref": "players_count",
+            "who": "each_opponent",
+            "where": {
+              "check": "did_this_turn",
+              "event": "draw",
+              "actor": "that_player",
+              "cmp": {
+                "op": ">=",
+                "value": 2
+              }
+            }
+          },
+          "who": "you",
+          "src": 0
+        },
+        {
+          "kind": "create_tokens",
+          "tokenCount": {
+            "ref": "players_count",
+            "who": "each_opponent",
+            "where": {
+              "check": "compare",
+              "left": {
+                "ref": "count_this_turn",
+                "event": "etb",
+                "filter": {
+                  "types": [
+                    "land"
+                  ]
+                },
+                "actor": "that_player"
+              },
+              "cmp": {
+                "op": ">=",
+                "value": 2
+              }
+            }
+          },
+          "tokenName": "Treasure",
+          "tokenColors": [
+            "colorless"
+          ],
+          "tokenTypeLine": "Artifact — Treasure",
+          "src": 0
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

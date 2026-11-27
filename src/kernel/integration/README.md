@@ -165,6 +165,15 @@ Decision: **generated per-deck JSON packs in `public/kernel-packs/`**, fetched b
   (art, oracle text, faces), the deck list, and `unsupported` (empty = ready). `npm run kernel:bundle-drafts -- --all` also bundles decks with unsupported cards, `--decks a,b` picks decks.
 * If a pack is missing the loader fails with "run npm run kernel:bundle-drafts". Packs are regenerated whenever a draft changes (the pack carries `generatedAt`).
 
+### Multiplayer seam (kernelMultiplayer.ts)
+
+`KernelMultiplayerBridge.view(seat, pre?)` is the redacted per-seat view (table + legal action descriptions, no raw Actions); `dispatch(seat, intent)` re-resolves
+a legal-action id / decision id for that seat only. It is wired by `components/game/kernelSeats.ts` (`KernelSeatGroup`: `/mp/host?engine=kernel`): the group builds
+each friend's `KernelSeatSnapshot` from `bridge.view(seat, {table, legal})` (reusing the seat controller's caches) and adds the seat's UI state. Friends' intents
+run through that seat's `KernelGameController` (so payments, board picks and declarations behave exactly as for the host), not through `bridge.dispatch`; both
+refuse stale ids. Hand-off with several human seats: `KernelSession.fromLegacyHandoff` already keeps every seat's `kind` / `remoteSlot`; the legacy mulligan flow
+for friends is unchanged and ends in the same `kernelStartRef` call.
+
 ## 5. What the renderer needs that kernel state cannot give (gaps)
 
 `enteredTurn` / `enteredFrom` (agent "cast this turn" heuristics), `phasedOut`, `initiativeSeatId`, token art, restricted mana (`manaUnits`) in the mana pool display, the legacy

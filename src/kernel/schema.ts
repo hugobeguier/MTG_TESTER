@@ -146,7 +146,7 @@ export interface ObjectFilter {
   // colored: true = "one or more colors", false = colorless
   colored?: boolean;
   another?: boolean; token?: boolean; tapped?: boolean; attacking?: boolean; hasCounter?: string;
-  mv?: Cmp; power?: Cmp; toughness?: Cmp;
+  mv?: Cmp; /** "odd" / "even" mana value (Yennett) */ mvParity?: "odd" | "even"; power?: Cmp; toughness?: Cmp;
   named?: string;
   with?: string[];
   // GAPs adopted from spec section 3 summary
@@ -245,7 +245,7 @@ export const ObjectFilterSchema: z.ZodType<ObjectFilter> = z.lazy(() =>
     colored: z.boolean().optional(),
     another: z.boolean().optional(), token: z.boolean().optional(), tapped: z.boolean().optional(),
     attacking: z.boolean().optional(), hasCounter: z.string().optional(),
-    mv: CmpSchema.optional(), power: CmpSchema.optional(), toughness: CmpSchema.optional(),
+    mv: CmpSchema.optional(), mvParity: z.enum(["odd", "even"]).optional(), power: CmpSchema.optional(), toughness: CmpSchema.optional(),
     named: z.string().optional(), with: strArr.optional(),
     anyOf: z.array(ObjectFilterSchema).optional(),
     hasBasicLandType: z.boolean().optional(),

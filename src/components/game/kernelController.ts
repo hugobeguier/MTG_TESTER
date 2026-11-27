@@ -22,7 +22,9 @@ import { DEFAULT_STOP_SETTINGS, stopKey, type PriorityStopSettings } from "@/lib
 import { toggleYield, type SeatYield } from "@/engine/yieldPolicy";
 import { stackSession, type StackIndex } from "./tokenStacks";
 import { paymentOf, payableSources, suggestionFor } from "./kernelPayment";
+import { timeoutChoice } from "@/lib/multiplayer/decisionTimer";
 import { saveGameLog } from "./kernelGameLog";
+import type { StackLogView } from "@/kernel/integration/stackLog";
 import { DEBUG_ACTION_PREFIX, debugCardAction, debugOptionAction, type DebugInput } from "./kernelDebug";
 
 /** the driver never takes more than this many automatic actions in one turn (a loop guard, not a rule) */
@@ -74,6 +76,14 @@ export interface ControllerOptions {
   saveStops?: (settings: PriorityStopSettings) => void;
   /** pacing (kernelPacing.ts): how long each visible change (a cast, a trigger, a resolution, combat) is shown before the next automatic step. Absent = no waiting (tests, headless). */
   pacing?: PacingClock;
+  /** multiplayer: seats played by friends. The AI driver never moves for them (they answer through their own seat controller); empty / absent = a single-player game */
+  remoteSeats?: readonly PlayerId[];
+  /** multiplayer: this controller serves a friend's seat: its driver only makes that seat's own automatic passes (never AI moves for anyone else) */
+  selfOnly?: boolean;
+  /** multiplayer: called after this controller changed the shared game, so the sibling controllers of the other seats refresh (kernelSeats.ts) */
+  link?: (from: KernelGameController) => void;
+  /** multiplayer: would some OTHER human seat be stopped in this step? Then an automatic advance becomes a priority pass so that seat gets its window */
+  othersAhead?: () => boolean;
 }
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -82,6 +92,11 @@ type CardRef = { id: string; name: string };
 export class KernelGameController {
   readonly ks: KernelSession;
   readonly human: PlayerId;
+  private readonly remoteSeats: ReadonlySet<PlayerId>;
+  private readonly selfOnly: boolean;
+  private readonly link?: (from: KernelGameController) => void;
+  private readonly othersAhead?: () => boolean;
+  private syncedVer: number;
   private readonly pace: (ms: number) => number;
   private listeners = new Set<() => void>();
   private ver = 0;
@@ -180,6 +195,11 @@ export class KernelGameController {
   constructor(ks: KernelSession, o: ControllerOptions) {
     this.ks = ks;
     this.human = o.human;
+    this.remoteSeats = new Set(o.remoteSeats ?? []);
+    this.selfOnly = o.selfOnly === true;
+    this.link = o.link;
+    this.othersAhead = o.othersAhead;
+    this.syncedVer = ks.version;
     this.pace = o.pace ?? ((ms) => ms);
     this.stopSettings = { ...(o.stops ?? DEFAULT_STOP_SETTINGS), fullControl: false };
     this.saveStops = o.saveStops;
@@ -194,6 +214,26 @@ export class KernelGameController {
   private bump(): void {
     this.ver++;
     for (const l of [...this.listeners]) { try { l(); } catch { /* a broken subscriber must not break the game */ } }
+    if (this.link && this.ks.version !== this.syncedVer) { this.syncedVer = this.ks.version; try { this.link(this); } catch { /* a sibling refresh must not break the game */ } }
+  }
+  /** a sibling controller (another seat of the same game) changed the shared game: re-read everything, without telling the siblings again */
+  externalChange(): void {
+    this.syncedVer = this.ks.version;
+    this.ver++;
+    for (const l of [...this.listeners]) { try { l(); } catch { /* a broken subscriber must not break the game */ } }
+  }
+  /** the engine's "degraded" message (set when it threw on an action) */
+  degradedWhy(): string | undefined { return this.ks.degraded; }
+  /** the current turn phase id */
+  turnPhase(): string { return String(this.ks.state.turn.phase); }
+  /** a card of the table (any zone, any seat) by its table id: what a friend's "inspect" click names */
+  findCard(cardId: string): VisibleCard | undefined {
+    for (const seat of this.table().session.seats) {
+      for (const zone of Object.values(seat.board) as unknown[]) {
+        if (Array.isArray(zone)) { const c = (zone as VisibleCard[]).find((x) => x && x.id === cardId); if (c) return c; }
+      }
+    }
+    return undefined;
   }
 
   // ------------------------------------------------------------------ reading
@@ -393,6 +433,8 @@ export class KernelGameController {
     if (this.timer !== undefined && this.driverClear) { this.driverClear(this.timer); this.timer = undefined; }
     this.bump();
   };
+  /** the stack / trigger log of this seat (already filtered to what this seat may see) */
+  stackLogView = (): StackLogView => this.ks.stackLog(this.human);
   /** "Save game log" (stack log panel): writes the replay file of this game through the dev-only route (kernelGameLog.ts) */
   saveGameLog = (): ReturnType<typeof saveGameLog> => saveGameLog(this.ks, this.human);
   /** the stack dock's feed: the top item shows "Resolving..." while the table holds still on it, and the items that just resolved show what they did */
@@ -848,9 +890,27 @@ export class KernelGameController {
     if (s.gameOver || this.ks.degraded || this.stalledAt === this.ks.version) return false;
     const actor = this.ks.actor;
     if (!actor) return false;
-    if (actor !== this.human) return true;
+    if (this.paused && actor === this.human) return false; // a disconnected friend: the seat waits (the decision timer still runs)
+    if (actor !== this.human) return !(this.selfOnly || this.remoteSeats.has(actor)); // a friend's seat is never driven by the host's AI loop
     return this.humanAutoAction() !== undefined;
   }
+  private paused = false;
+  /** multiplayer: the friend of this seat is disconnected; their automatic passes stop (the seat waits, the decision timer applies) */
+  setPaused(paused: boolean): void { if (this.paused === paused) return; this.paused = paused; this.bump(); }
+  /** the decision timer ran out: make this seat's default move (the smallest legal answer / no declaration / pass priority); false when the seat is not the one waited for */
+  autoAdvance(): boolean {
+    const s = this.ks.state;
+    if (s.gameOver || this.ks.actor !== this.human) return false;
+    this.note("Time ran out: the game moved on for this seat.", "Timer");
+    const d = this.table().decision;
+    if (s.pending) return d ? this.answer(d.id, timeoutChoice(d)) : false;
+    const ex = s.combat?.expect;
+    if (ex?.kind === "blockers") return this.act({ type: "declareBlockers", player: this.human, blocks: [] });
+    if (ex?.kind === "attackers") return this.act({ type: "declareAttackers", player: this.human, attackers: [] });
+    return this.act(fallbackPass(s, this.human));
+  }
+  /** would this seat be stopped in the current step if it got priority now (the host AI / the other seats pass priority instead of advancing, so it gets the window) */
+  wouldStopAhead(): boolean { return this.humanWindowAhead(); }
 
   /** the human has priority and nothing the slice asks them about: pass / advance for them (they can still act during the pace delay) */
   private humanAutoAction(): Action | undefined {
@@ -863,6 +923,7 @@ export class KernelGameController {
     const v = this.windowVerdict();
     if (v.stop) return undefined; // a stop: the human decides (pass / respond / continue)
     if (s.stack.length || s.turn.active !== this.human) return { type: "passPriority", player: this.human };
+    if (this.othersAhead?.()) return { type: "passPriority", player: this.human }; // another human seat has a stop in this step: give it the window
     return { type: "advancePhase", player: this.human };
   }
 
@@ -1172,6 +1233,7 @@ export class KernelGameController {
       if (s.gameOver || this.ks.degraded) return false;
       const actor = this.ks.actor;
       if (!actor) return false;
+      if (actor !== this.human && (this.selfOnly || this.remoteSeats.has(actor))) return false; // never an AI move for a friend's seat (they, or the decision timer, move for them)
       if (this.autoTurn.turn !== s.turn.number) { this.autoTurn = { turn: s.turn.number, count: 0 }; }
       if (this.memoryTurn !== s.turn.number) { this.memory = freshMemory(this.memory); this.memoryTurn = s.turn.number; }
       observeTable((this.memory.table ??= freshLedger()), s);
@@ -1182,7 +1244,7 @@ export class KernelGameController {
         if (!action && !decided) action = chooseAiAction(this.ks.legal(actor), s, this.ks.ctx, actor, this.memory);
         if (!action) { this.stall(`${this.nameOf(actor)} has no legal action`); return false; }
         if (this.autoTurn.count >= MAX_AUTO_ACTIONS_PER_TURN) action = fallbackPass(s, actor);
-        else if (action.type === "advancePhase" && !s.stack.length && !s.combat?.expect && this.humanWindowAhead()) action = { type: "passPriority", player: actor };
+        else if (action.type === "advancePhase" && !s.stack.length && !s.combat?.expect && (this.humanWindowAhead() || this.othersAhead?.())) action = { type: "passPriority", player: actor };
       }
       if (!action) return false;
       this.autoTurn.count++;

@@ -70,3 +70,26 @@ Friend (Hamachi): `http://<host-hamachi-ip>:3000/mp/join`, enter the code and a 
 * `seatPrompts.promptSlotsForSeat(slots, seatId)` is THE gate for choice boxes: AppFlow feeds the host's table only the prompts addressed to the host's seat; `buildSeatPrompts` uses it for each friend. A prompt opened by a remote caster must pass `forSeatId` to `startLibraryLook` (the default looker is the host).
 * Stops grid: `isMyStopColumn` - only the viewer's own column says "My turn".
 * Table: life plates are turned by the seat's `PLAYER_AREAS.rot`; Left Alt + hover on a battlefield card = big preview (`components/boardPreview.ts`); TOKEN sprite/ribbon; `phasedOut` cards fade to a ghost with a PHASED OUT tag (`components/phaseAnim.ts`).
+
+## Kernel multiplayer (`/mp/host?engine=kernel`)
+
+Same lobby, relay and room as above; only the game engine behind the table changes. Legacy mulligans run first (friends mulligan through the legacy
+`RemoteTable`), then `useKernelGame(ctx, {multiplayer: true})` hands the opening position to the kernel and builds a `KernelSeatGroup`
+(`components/game/kernelSeats.ts`): the host's `KernelGameController` (it also drives the AI seats) plus one headless controller per friend seat on the same
+`KernelSession`. A friend's controller carries everything that seat's table needs (own stop / yield settings = the defaults, payment, board picks, declarations).
+
+* **Down**: `useMpHost` asks the group for `snapshotFor(slot)` instead of `buildSnapshot` (same per-slot `PublishGate`, same publish timing, `rev` increasing,
+  unchanged content skipped; the ticking countdown is replaced by `timerKey()` in the fingerprint). A seated friend gets `KernelSeatSnapshot`
+  (`kernelSnapshot.ts`, `engine: "kernel-mp"`): `view` = `KernelMultiplayerBridge.view(seat)` (redacted table + legal action descriptions) and `ui` = the seat
+  controller's table state as plain data (`kernelTableSource.ts` `buildSeatUi`). An unseated guest gets `bridge.view(SPECTATOR)`. Leak test: `kernelSeats.test.ts`.
+* **Up**: `POST /api/mp/intent` as before. Names/args are whitelisted by zod in `kernelIntentSpecs.ts` (the `on*` table callbacks + `legalAction`,
+  `answerDecision`, `pickToggleCard/Seat/Confirm/Cancel/List`, `showList`, `setStackChosen`); seat args are overwritten with the sender's seat, a late
+  `answerDecision` is refused as stale, no debug actions. `KernelSeatGroup.handleIntent` runs them on that seat's controller and records an `ack` that
+  the guest toasts when refused. Older/duplicate `clientSeq`s are dropped.
+* **Guest**: `useMpGuest` keeps `kernel` next to `snapshot`; `/mp/join` renders `RemoteKernelTable` -> the host's `KernelGameTable` fed by a
+  `RemoteKernelSource` (same interface as the controller, `KernelTableSource`): no driver, no debug panel, no stack log.
+* **Decision timer** (`decisionTimer.ts`, pure + tested): a friend the game waits for (decision, declaration, priority stop) gets 3:00; 30 s left = burning
+  rope for everyone; at 0 the seat's default move is made (`timeoutChoice`: cancel / "no" / smallest legal selection / no declaration / pass priority) and
+  a fresh 3:00 starts; every item that lands on the stack during the wait adds 15 s (capped at 5:00 total). AI seats and the host's own seat have no timer.
+* **Disconnect**: the relay replays the last snapshot to a reconnecting guest, `guest_joined` forces a fresh publish; while a friend's slot is disconnected
+  their seat is paused (no automatic passes) and everyone sees "waiting for X"; the timer still runs, so the game moves on.

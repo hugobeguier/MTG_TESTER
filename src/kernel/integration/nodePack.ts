@@ -41,11 +41,15 @@ export function buildPack(slug: string, opts: BuildPackOptions = {}): CardPack {
   const root = opts.root ?? path.resolve(process.cwd(), "data/kernel-drafts");
   const dl = opts.dl ?? loadDraftLookup({ draftsRoot: root });
   const index = JSON.parse(fs.readFileSync(path.join(root, slug, "_index.json"), "utf8")) as { deck: string; cards: Array<{ name: string }> };
-  const deck = readDeck(index.deck);
+  const rawDeck = readDeck(index.deck);
+  // "Find / Finality" in a deck list is the draft's "Find // Finality"
+  const deck = rawDeck && { ...rawDeck, ...(rawDeck.commander ? { commander: dl.resolve(rawDeck.commander) } : {}), cards: rawDeck.cards.map((c) => ({ ...c, name: dl.resolve(c.name) })) };
   const names = new Set<string>([...index.cards.map((c) => c.name), ...BASICS]);
   for (const c of deck?.cards ?? []) names.add(c.name);
   if (deck?.commander) names.add(deck.commander);
   const catalog = opts.catalog === false ? undefined : loadCardCatalog();
+  // a card cards.db does not know (Desolation of Smaug, Draconic Visitor...) takes its printed data from the legacy catalog
+  if (catalog) for (const n of names) { const r = lookupCard(catalog, n); if (r) dl.register({ name: n, typeLine: r.typeLine, manaCost: r.manaCost, power: r.power, toughness: r.toughness, loyalty: r.loyalty, colors: r.colors }); }
   const cards: CardPack["cards"] = {};
   const info: CardPack["info"] = {};
   const display: CardPack["display"] = {};
@@ -57,6 +61,7 @@ export function buildPack(slug: string, opts: BuildPackOptions = {}): CardPack {
     let ci: CardInfo | undefined;
     try { ci = dl.db.card(name); } catch { ci = undefined; }
     if (ci) { const { oracle: _o, ...rest } = ci; info[name] = rest as CardInfo; }
+    else if (!dl.noDraft.has(name)) { const { kernel: _k, ...meta } = def as unknown as Record<string, unknown>; info[name] = meta as unknown as CardInfo; }
     const rec = catalog ? lookupCard(catalog, name) : undefined;
     const synth = displayFromDef(def);
     display[name] = rec

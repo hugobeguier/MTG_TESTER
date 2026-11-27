@@ -79,7 +79,15 @@ export function packKit(packs: readonly CardPack[]): PackKit {
   // a card the legacy side knows by its front face only ("Stensian Sanguinist") resolves to the pack's "Front // Back" entry
   const front = new Map<string, string>();
   for (const n of names) { const f = n.split(" / ")[0].split(" // ")[0]; if (f !== n && !cards.has(f) && !front.has(f)) front.set(f, n); }
-  const real = (name: string): string => (cards.has(name) ? name : front.get(name) ?? name);
+  const real = (name: string): string => {
+    if (cards.has(name)) return name;
+    if (front.has(name)) return front.get(name)!;
+    // "Find / Finality" (single slash) is the pack's "Find // Finality"; "A, x / B" resolves by its front face
+    const faces = name.split(/\s+\/\/?\s+/);
+    if (faces.length < 2) return name;
+    const dbl = faces.join(" // ");
+    return cards.has(dbl) ? dbl : cards.has(faces[0]) ? faces[0] : front.get(faces[0]) ?? name;
+  };
   const creatureTypes = [...types].sort();
   return {
     lookup: (name) => cards.get(real(name)),

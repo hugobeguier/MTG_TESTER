@@ -12,7 +12,9 @@ import type { PriorityStopSettings } from "@/lib/priorityStops";
 import { kernelEngineWanted } from "@/lib/kernelFlag";
 import { postUnresolved } from "@/lib/unresolvedLog";
 import { KernelSession } from "@/kernel/integration/kernelSession";
-import { hostHumanSeat } from "@/lib/multiplayer/seatMap";
+import { hostHumanSeat, isRemoteSeat } from "@/lib/multiplayer/seatMap";
+import { KernelSeatGroup } from "./kernelSeats";
+import { kernelHostStore } from "./kernelHostStore";
 import { type GameContext } from "./context";
 import { KernelGameController } from "./kernelController";
 import { appPacingClock, type PacingClock } from "./kernelPacing";
@@ -22,9 +24,9 @@ import { createAiWorkerRunner } from "./kernelAiWorkerClient";
 export type KernelStarter = (finished: GameSession) => Readiness;
 
 /** Build the controller for a finished legacy opening position (pure of React: tests call it too). */
-export function startKernelGame(finished: GameSession, o: { seed?: number; sink?: Parameters<typeof KernelSession.fromLegacyHandoff>[1]["sink"]; pace?: (ms: number) => number; stops?: PriorityStopSettings; saveStops?: (s: PriorityStopSettings) => void; pacing?: PacingClock } = {}): { ok: true; controller: KernelGameController } | { ok: false; reason: string } {
+export function startKernelGame(finished: GameSession, o: { seed?: number; sink?: Parameters<typeof KernelSession.fromLegacyHandoff>[1]["sink"]; pace?: (ms: number) => number; stops?: PriorityStopSettings; saveStops?: (s: PriorityStopSettings) => void; pacing?: PacingClock; multiplayer?: boolean } = {}): { ok: true; controller: KernelGameController; group?: KernelSeatGroup } | { ok: false; reason: string } {
   const packs = loadedKernelPacks();
-  const gate = kernelReadiness(finished, packs);
+  const gate = kernelReadiness(finished, packs, { multiplayer: !!o.multiplayer });
   if (!gate.ok || !packs) return gate.ok ? { ok: false, reason: "kernel packs are not loaded" } : gate;
   const human = hostHumanSeat(finished.seats);
   if (!human) return { ok: false, reason: "Kernel engine requested, but there is no human seat; playing on the legacy engine." };
@@ -39,14 +41,19 @@ export function startKernelGame(finished: GameSession, o: { seed?: number; sink?
       now: () => new Date().toISOString(),
       ...(o.sink ? { sink: o.sink } : {})
     });
-    return { ok: true, controller: new KernelGameController(ks, { human: human.id, pace: o.pace, stops: o.stops, saveStops: o.saveStops, pacing: o.pacing }) };
+    const base = { pace: o.pace, stops: o.stops, saveStops: o.saveStops, pacing: o.pacing };
+    // /mp/host: friends' seats get their own controllers on the same game (kernelSeats.ts); no remote seat = the plain single-player controller
+    const remote = o.multiplayer ? finished.seats.filter((s) => s.kind === "human" && isRemoteSeat(s) && s.id !== human.id).map((s) => ({ seatId: s.id, slot: s.remoteSlot as string })) : [];
+    if (o.multiplayer) { const group = new KernelSeatGroup(ks, { hostSeat: human.id, remote, base }); return { ok: true, controller: group.host, group }; }
+    return { ok: true, controller: new KernelGameController(ks, { human: human.id, ...base }) };
   } catch (e) {
     return { ok: false, reason: `Kernel engine requested, but the hand-off failed (${e instanceof Error ? e.message : String(e)}); playing on the legacy engine.` };
   }
 }
 
-export function useKernelGame(ctx: GameContext, opts: { enabled: boolean }): { controller: KernelGameController | null } {
+export function useKernelGame(ctx: GameContext, opts: { enabled: boolean; multiplayer?: boolean }): { controller: KernelGameController | null; group: KernelSeatGroup | null } {
   const [controller, setController] = useState<KernelGameController | null>(null);
+  const [group, setGroup] = useState<KernelSeatGroup | null>(null);
   const { kernelStartRef } = ctx;
   useEffect(() => {
     // the flag is read on the client only (query string at the time of the effect; the env kill switch is inlined by Next at build time)
@@ -54,24 +61,27 @@ export function useKernelGame(ctx: GameContext, opts: { enabled: boolean }): { c
     if (!wanted) { kernelStartRef.current = undefined; return; }
     void preloadKernelPacks();
     kernelStartRef.current = (finished: GameSession): Readiness => {
-      const r = startKernelGame(finished, { sink: postUnresolved, pace: agentPaceMs, stops: loadPriorityStopSettings(), saveStops: savePriorityStopSettings, pacing: appPacingClock() });
+      const r = startKernelGame(finished, { sink: postUnresolved, pace: agentPaceMs, stops: loadPriorityStopSettings(), saveStops: savePriorityStopSettings, pacing: appPacingClock(), multiplayer: opts.multiplayer });
       if (!r.ok) return r;
       setController(r.controller);
+      setGroup(r.group ?? null);
+      kernelHostStore.set(r.group ?? null);
       return { ok: true };
     };
-    return () => { kernelStartRef.current = undefined; };
-  }, [opts.enabled, kernelStartRef]);
-  return { controller };
+    return () => { kernelStartRef.current = undefined; kernelHostStore.set(null); };
+  }, [opts.enabled, opts.multiplayer, kernelStartRef]);
+  return { controller, group };
 }
 
 /** Drive the AI seats of a kernel game (and the human's automatic passes) until the component unmounts. */
-export function useKernelDriver(controller: KernelGameController | null): void {
+export function useKernelDriver(controller: KernelGameController | null, group?: KernelSeatGroup | null): void {
   useEffect(() => {
     if (!controller) return undefined;
     // the AI thinks in a Web Worker (kernelAiWorker.ts) so a big late-game board never freezes the page; no Worker / no packs = it thinks in-process as before
     const slugs = loadedKernelPacks()?.packs.map((p) => p.slug) ?? [];
     if (slugs.length && !controller.hasAiRunner()) controller.setAiRunner(createAiWorkerRunner(slugs));
     const stop = controller.startDriver();
-    return () => { stop(); controller.setAiRunner(undefined); };
-  }, [controller]);
+    const stopSeats = group?.startDrivers(); // friends' seats: their own automatic passes + the decision timer
+    return () => { stop(); stopSeats?.(); controller.setAiRunner(undefined); };
+  }, [controller, group]);
 }

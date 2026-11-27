@@ -3,11 +3,13 @@
 // plus the generic decision dialog (the legacy table has no kernel-shaped UI for that).
 // Combat uses the LEGACY UI only: attack targets in the card inspector + Continue, the per-attacker block panel; there is no kernel-only declaration bar.
 // Priority uses the LEGACY UI only (the stack dock with Pass Priority / Respond Selected, Space to pass, the glowing hand cards); there is no second panel.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { escapeToggles, hideHint, initialVisibility, isHidden, keyAnswers, setHidden as setHiddenState, showLabel, toggleHidden, type DialogVisibility } from "./game/kernelDialogVisibility";
 import type { KernelBoardPick } from "./ThreeGameTable";
 import { classifyDecision } from "./game/kernelDecisionView";
 import type { KernelGameController } from "./game/kernelController";
+import type { KernelTableSource } from "./game/kernelTableSource";
+import type { KernelSeatGroup } from "./game/kernelSeats";
 import { useKernelDriver } from "./game/useKernelGame";
 import { PACE_SPEEDS, type PaceSpeed } from "./game/kernelPacing";
 import { ThreeGameTable } from "./ThreeGameTable";
@@ -68,7 +70,7 @@ function useStackLogKey(toggle: () => void): void {
 const PACE_LABELS: Record<PaceSpeed, string> = { off: "Off", fast: "Fast", normal: "Normal", slow: "Slow" };
 
 /** Space / Enter speeds past a pacing wait (captured before the table's own Space = pass priority); other times the keys behave as before */
-function usePacingSkipKey(controller: KernelGameController): void {
+function usePacingSkipKey(controller: KernelTableSource): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.key !== " " && e.key !== "Enter") || !controller.isPacing()) return;
@@ -83,7 +85,7 @@ function usePacingSkipKey(controller: KernelGameController): void {
 }
 
 /** the pacing speed picker and the Skip button (shown while the table is holding on a cast / trigger / resolution) */
-function PacingControls({ controller }: { controller: KernelGameController }) {
+function PacingControls({ controller }: { controller: KernelTableSource }) {
   const clock = controller.pacing;
   if (!clock) return null;
   return (
@@ -99,17 +101,23 @@ function PacingControls({ controller }: { controller: KernelGameController }) {
   );
 }
 
-export function KernelGameTable({ controller, onBack }: { controller: KernelGameController; onBack: () => void }) {
+/**
+ * `controller` is anything that can feed the table (kernelTableSource.ts): the host's KernelGameController, or a friend's RemoteKernelSource (`remote`: no driver, no debug panel,
+ * a read-only stack log, no "Save game log"; every click is an intent to the host). `group` = the host of a multiplayer game (drives the friends' seats + the decision timer); `timer` = the countdown bar everyone sees.
+ */
+export function KernelGameTable({ controller, onBack, group, remote = false, timer }: { controller: KernelTableSource; onBack: () => void; group?: KernelSeatGroup | null; remote?: boolean; timer?: ReactNode }) {
   useSyncExternalStore(controller.subscribe, controller.getVersion, controller.getVersion);
-  useKernelDriver(controller);
-  useEffect(() => { if (process.env.NODE_ENV !== "production") (window as unknown as { __kc?: unknown }).__kc = controller; }, [controller]); // dev-only console hook (window.__kc)
+  const full = remote ? null : (controller as KernelGameController);
+  useKernelDriver(full, group);
+  useEffect(() => { if (process.env.NODE_ENV !== "production" && full) (window as unknown as { __kc?: unknown }).__kc = full; }, [full]); // dev-only console hook (window.__kc)
   usePacingSkipKey(controller);
   const [stackLogOpen, setStackLogOpen] = useState(false);
   useStackLogKey(() => setStackLogOpen((o) => !o));
+  const stackLog = controller.stackLogView(); // the host's / solo player's live log, or a friend's read-only copy (public events only); the debug panel stays solo-only
   const table = controller.table();
   const human = controller.human;
   const thinking = controller.thinkingSeat();
-  const degraded = controller.ks.degraded;
+  const degraded = controller.degradedWhy();
   const pick = controller.boardPick();
   const hints = controller.handHints();
   const vis = useDecisionVisibility(table.decision?.id ?? (controller.paying() ? "kernel-payment" : undefined)); // the payment banner is one window across taps (each tap is a new decision id)
@@ -131,12 +139,13 @@ export function KernelGameTable({ controller, onBack }: { controller: KernelGame
         kernelHudExtras={(
           <div className="kernel-hud-extras">
             <div data-testid="kernel-badge" className="kernel-badge">
-              Kernel engine (dev){degraded ? ` - degraded: ${degraded}` : ""}
+              Kernel engine ({remote ? "multiplayer" : group ? "multiplayer host" : "dev"}){degraded ? ` - degraded: ${degraded}` : ""}
             </div>
             <PacingControls controller={controller} />
-            <button type="button" className="kernel-small" data-testid="kernel-stack-log-toggle" aria-pressed={stackLogOpen} onClick={() => setStackLogOpen((o) => !o)} title="How spells and triggers resolved, step by step (L)">Stack log (L)</button>
-            <KernelDebugToggle controller={controller} />
-            <KernelDebugPanel controller={controller} busy={!!table.decision || controller.paying()} />
+            {timer}
+            {stackLog ? <button type="button" className="kernel-small" data-testid="kernel-stack-log-toggle" aria-pressed={stackLogOpen} onClick={() => setStackLogOpen((o) => !o)} title="How spells and triggers resolved, step by step (L)">Stack log (L)</button> : null}
+            {full && !group ? <KernelDebugToggle controller={full} /> : null}
+            {full && !group ? <KernelDebugPanel controller={full} busy={!!table.decision || controller.paying()} /> : null}
           </div>
         )}
         stackFeed={controller.stackFeed()}
@@ -153,7 +162,7 @@ export function KernelGameTable({ controller, onBack }: { controller: KernelGame
         yielding={controller.isYielding()}
         holdPriorityOnce={controller.isHoldArmed()}
         kernelTurnNumber={table.session.turn}
-        kernelStepId={controller.ks.state.turn.phase}
+        kernelStepId={controller.turnPhase()}
         kernelWaiting={table.decision || controller.paying() ? { seatId: human, kind: "choice" } : table.waitingFor ? { seatId: table.waitingFor.player, kind: "choice" } : table.declaring?.players[0] ? { seatId: table.declaring.players[0], kind: table.declaring.kind } : undefined}
         kernelPick={pick}
         manaChoice={controller.manaChoice()}
@@ -170,7 +179,7 @@ export function KernelGameTable({ controller, onBack }: { controller: KernelGame
         {...(controller.combatProps() as object)}
       />
       <RefusalToast refusal={controller.refusal} />
-      {stackLogOpen ? <KernelStackLog controller={controller} session={table.session} onClose={() => setStackLogOpen(false)} /> : null}
+      {stackLogOpen && stackLog ? <KernelStackLog log={stackLog} session={table.session} onClose={() => setStackLogOpen(false)} {...(full ? { onSave: full.saveGameLog } : {})} /> : null}
       {table.decision && !pick ? <KernelDecisionDialog key={table.decision.id} decision={table.decision} hidden={vis.hidden} onHide={() => vis.setHidden(true)} onAnswer={controller.answer} sourceArt={controller.decisionSourceArt()} onBoard={classifyDecision(table.decision).board ? () => controller.showList(table.decision!.id, false) : undefined} /> : null}
     </main>
   );

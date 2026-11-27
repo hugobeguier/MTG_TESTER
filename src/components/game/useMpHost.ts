@@ -1,7 +1,7 @@
 // Multiplayer host publisher (M3). When enabled: creates a relay room, keeps the host SSE stream open, tracks guests and publishes a filtered
 // SPECTATOR snapshot whenever the game state changes. It only READS the game context - it never changes game behaviour. Disabled: does nothing.
 // Pure logic lives in src/lib/multiplayer (snapshot.ts, connectionState.ts); this file is the React/network glue. See src/lib/multiplayer/README.md.
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef, useSyncExternalStore } from "react";
 import { pendingActionRequiredPasses, withPendingActionSourceCard } from "@/engine/priority";
 import type { PendingActionView } from "@/components/ThreeGameTable";
 import { PublishGate, hostReducer, initialHostState, connectedGuests, type HostState } from "@/lib/multiplayer/connectionState";
@@ -13,6 +13,7 @@ import { seatForSlot } from "@/lib/multiplayer/seatMap";
 import { SPECTATOR_VIEWER } from "@/lib/multiplayer/view";
 import type { GameContext } from "./context";
 import { useMpIntents } from "./mpIntents";
+import { kernelHostStore } from "./kernelHostStore";
 import { useMpLobby } from "./useMpLobby";
 
 /** The name friends see for the host (the host's own seat stays "You" internally: engine wording depends on it). */
@@ -85,8 +86,11 @@ export function useMpHost(ctx: GameContext, config: MpHostConfig): HostState {
     if (!gate) gatesRef.current.set(slot, (gate = new PublishGate()));
     return gate;
   };
-  const latestRef = useRef({ ctx, hostName, guestSlots: [] as string[], enabled });
-  latestRef.current = { ctx, hostName, guestSlots: connectedGuests(state).map((g) => g.seatId), enabled };
+  // A KERNEL game (?engine=kernel): the friends' seats live in a KernelSeatGroup (kernelSeats.ts); it builds the per-guest snapshots and runs the friends' intents.
+  const kernelGroup = useSyncExternalStore(kernelHostStore.subscribe, kernelHostStore.get, () => null);
+  const latestRef = useRef({ ctx, hostName, guestSlots: [] as string[], enabled, kernelGroup });
+  latestRef.current = { ctx, hostName, guestSlots: connectedGuests(state).map((g) => g.seatId), enabled, kernelGroup };
+  const kernelSeqRef = useRef(new Map<string, number>());
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const intentRef = useRef<((event: Extract<HostEvent, { type: "intent" }>) => void) | undefined>(undefined);
 
@@ -113,8 +117,16 @@ export function useMpHost(ctx: GameContext, config: MpHostConfig): HostState {
       do {
         state.dirty = false;
         const token = tokenRef.current;
-        const { ctx: live, hostName: name, guestSlots, enabled: on } = latestRef.current;
+        const { ctx: live, hostName: name, guestSlots, enabled: on, kernelGroup: kg } = latestRef.current;
         if (!token || !on || !guestSlots.includes(slot) || live.mode !== "game") return;
+        if (kg) { // kernel game: this guest's seat view (or the spectator view); the ticking countdown is left out of the fingerprint (its key is in)
+          const snap = kg.snapshotFor(slot);
+          const gate = gateFor(slot);
+          const rev = gate.admit(JSON.stringify({ ...snap, timer: kg.timerKey() }));
+          if (rev === undefined) continue;
+          try { await post("/api/mp/publish", token, { toSeatId: slot, snapshot: { ...snap, rev }, rev }); } catch (e) { gate.failed(); dispatch({ type: "error", message: `Publish failed: ${e instanceof Error ? e.message : String(e)}` }); }
+          continue;
+        }
         // The (costly) game read is shared by all slots of one render.
         let cached = inputCacheRef.current;
         if (!cached || cached.ctx !== live || cached.name !== name) inputCacheRef.current = cached = { ctx: live, name, input: readSnapshotInput(live, name) };
@@ -179,7 +191,11 @@ export function useMpHost(ctx: GameContext, config: MpHostConfig): HostState {
             const event = JSON.parse(message.data) as HostEvent;
             if (event.type === "intent") {
               intentRef.current?.(event); // lobby intents (setup screen)
-              gameIntentRef.current?.(event); // game intents (opening hand, later priority/stack/...)
+              const kg = latestRef.current.kernelGroup;
+              if (kg) { // kernel game: only newer clientSeqs run, as the sender's seat
+                const last = kernelSeqRef.current.get(event.fromSeatId);
+                if (last === undefined || event.clientSeq > last) { kernelSeqRef.current.set(event.fromSeatId, event.clientSeq); kg.handleIntent(event.fromSeatId, event.name, event.args, event.clientSeq); }
+              } else gameIntentRef.current?.(event); // game intents (opening hand, later priority/stack/...)
             }
             if (event.type === "guest_joined") gateFor(event.seatId).force();
             if (event.type === "host_ready") for (const g of event.guests) gateFor(g.seatId).force();
@@ -236,6 +252,14 @@ export function useMpHost(ctx: GameContext, config: MpHostConfig): HostState {
     schedule();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, session, activeSeatId, prioritySeatId, gameStage, mode, pendingAction, stackActions, priorityPasses, ctx.choices.mulligans, ctx.choices.keptHands, ctx.choices.mulliganReturnCardIds, ctx.mana.manaPools, guestKey, acks, ctx.mpPausedFor, ctx.stack.seatStops, ctx.stack.seatYields, ctx.choices.pendingRuleChoice, ctx.choices.libraryLook, ctx.choices.blockChoice, ctx.mana.manaChoice, ctx.choices.myriadTapChoice, ctx.choices.myriadSearch, ctx.choices.basicLandFetchSearch, ctx.choices.manualLibrarySearch]);
+
+  // kernel game: publish whenever any seat's table changes, and tell the group who is connected (a disconnected friend's seat waits)
+  useEffect(() => (enabled && kernelGroup ? kernelGroup.subscribe(() => schedule()) : undefined), [enabled, kernelGroup]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!enabled || !kernelGroup) return;
+    kernelGroup.setConnectedSlots(connectedGuests(state).map((g) => g.seatId));
+    schedule();
+  }, [enabled, kernelGroup, guestKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useMpLobby({ ctx, state, enabled, hostName, tokenRef, intentRef, post, removeGuest: (slot) => dispatch({ type: "guest_removed", seatId: slot }) });
 

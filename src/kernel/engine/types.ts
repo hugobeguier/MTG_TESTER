@@ -241,6 +241,8 @@ export interface ContinuousEffect {
   /** "becomes a Dragon" / "becomes an artifact creature": an effect that SETS types (layer 4). Only subtypes named = the creature types are replaced, card types stay (CR 205.1a) */
   setTypes?: string[];
   setColors?: string[];
+  /** "is black in addition to its other colors" (Grave Betrayal) */
+  addColors?: string[];
   /** an ability the object gained ("it gains a dies trigger"): a spell keeps it as the permanent it becomes (core.moveObject re-stamps it); it ends when the object leaves the battlefield */
   ability?: import("../schema").Ability;
   until: "end_of_turn" | "leaves";

@@ -26,7 +26,9 @@ const PASSIVE_KEYWORDS = new Set([
   // "enchant <filter>": the Aura's target is the spell's own target (resolve.ts attaches it on resolution, SBA 704.5m)
   "enchant",
   // label-only keywords: the faces / rules they name are modelled by the abilities themselves
-  "back_face", "back face", "improvise", "convoke", "dredge", "cumulative_upkeep", "cumulative upkeep", "morph", "choose_a_background", "choose a background", "class"
+  "back_face", "back face", "improvise", "convoke", "dredge", "cumulative_upkeep", "cumulative upkeep", "morph", "choose_a_background", "choose a background", "class",
+  // impending N: a printed label; the alternative cast option, the time counters and the not-a-creature static are separate abilities of the card
+  "impending"
 ]);
 /** Keywords a static ability may grant / remove: only the passive ones the engine reads from chars().keywords. */
 const isPassive = (k: string) => (PASSIVE_KEYWORDS.has(k.toLowerCase()) && k.toLowerCase() !== "enchant") || SYNTHESISED_KEYWORDS.has(k.toLowerCase().split(" ")[0]);
@@ -156,7 +158,7 @@ function checkStep(s: Step, out: string[]): void {
     const ms = (s.modify ?? []) as Array<Record<string, unknown>>;
     const permanent = (!s.duration || s.duration === "until_end_of_turn") && ms.length > 0 && ms.every((m) => "grantAbility" in m);
     const cantAttack = ms.length === 1 && ms[0].cant === "attack"; // a durable ban on attacking (steps.ts grant_effect)
-    if (!permanent && !cantAttack) for (const m of ms) { const k = Object.keys(m); if (k[0] === "copyOf" && ms.length === 1 && typeof m.copyOf === "string" && (!s.duration || s.duration === "until_end_of_turn")) continue; if (!(k.length === 1 && (["grant", "lose", "setBasePT", "addTypes", "setTypes", "setColors", "pt"].includes(k[0]) || (k[0] === "cant" && m.cant === "be_blocked")))) add(out, `field:grant_effect.modify.${k[0]}`); }
+    if (!permanent && !cantAttack) for (const m of ms) { const k = Object.keys(m); if (k[0] === "copyOf" && ms.length === 1 && typeof m.copyOf === "string" && (!s.duration || s.duration === "until_end_of_turn")) continue; if (!(k.length === 1 && (["grant", "lose", "setBasePT", "addTypes", "setTypes", "setColors", "addColors", "pt"].includes(k[0]) || (k[0] === "cant" && m.cant === "be_blocked")))) add(out, `field:grant_effect.modify.${k[0]}`); }
   }
   if (s.kind === "create_tokens" && typeof s.tokenTypeLine === "string") for (const sub of s.tokenTypeLine.split(/[—-]/).slice(1).join(" ").split(/\s+/)) if (["Map", "Powerstone", "Junk", "Gold", "Shard", "Incubator"].includes(sub) && !PREDEFINED_TOKEN_ABILITIES[sub]) add(out, `token:predefined_abilities:${sub}`);
   if (s.kind === "grant_effect" && (s.target || s.filter)) for (const m of (s.modify ?? []) as Array<Record<string, unknown>>) if (m.cant !== undefined && m.cant !== "be_blocked" && !(m.cant === "attack" && (s.modify as unknown[]).length === 1)) add(out, `field:grant_effect.modify.cant=${String(m.cant)}`);

@@ -43,7 +43,7 @@ export interface QCtx {
 
 export const SUPPORTED_FILTER_KEYS: ReadonlySet<string> = new Set([
   "types", "notTypes", "subtypes", "supertypes", "notSupertypes", "colors", "notColors", "controller", "owner", "zone", "colored",
-  "another", "token", "tapped", "hasCounter", "mv", "power", "toughness", "named", "with", "anyOf", "notSubtypes", "without", "isCommander",
+  "another", "token", "tapped", "hasCounter", "mv", "mvParity", "power", "toughness", "named", "with", "anyOf", "notSubtypes", "without", "isCommander",
   "attacking", "blocking", "attackingYou", "attackingOpponent", "chosenType", "hasBasicLandType", "enteredThisTurn", "chosenColor", "sameNameAs", "sharesCreatureTypeWith", "sameName", "controllerDealtDamageBy"
 ]);
 
@@ -114,6 +114,7 @@ export function matchesFilter(r: Run, id: string, f: ObjectFilter, q: QCtx): boo
   if (f.sharesCreatureTypeWith) { const rs = resolveObjs(r, f.sharesCreatureTypeWith as string, q).flatMap((ref) => r.s.lki[ref]?.subtypes ?? (tryObj(r, ref) ? chars(r, ref).subtypes : [])); if (!c.subtypes.some((x) => rs.includes(x))) return false; }
   if (f.named && c.name.toLowerCase() !== f.named.toLowerCase()) return false;
   if (f.mv && !cmp(c.mv, f.mv, r, q)) return false;
+  if (f.mvParity && (c.mv % 2 === 1) !== (f.mvParity === "odd")) return false;
   if (f.power && (c.power === undefined || !cmp(c.power, f.power, r, q))) return false;
   if (f.toughness && (c.toughness === undefined || !cmp(c.toughness, f.toughness, r, q))) return false;
   if (f.attacking !== undefined && isAttacking(r, id) !== f.attacking) return false;

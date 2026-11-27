@@ -2950,3 +2950,11 @@ ol {
 .kernel-stack-detail { color: var(--muted); display: block; font-size: 0.72rem; margin-top: 0.15rem; white-space: pre-wrap; }
 .kernel-stack-save { margin: 0; word-break: break-all; }
 .refusal-toast { background: rgba(60, 22, 18, 0.95); border: 1px solid rgba(255, 140, 120, 0.7); border-radius: 8px; bottom: 190px; color: var(--text); font-size: 0.9rem; left: 50%; max-width: min(560px, calc(100vw - 32px)); padding: 0.6rem 0.9rem; pointer-events: none; position: fixed; text-align: center; transform: translateX(-50%); z-index: 65; }
+
+/* kernel multiplayer: the decision countdown (KernelTimerBar) and the "waiting for a friend to reconnect" banner (RemoteKernelTable) */
+.kernel-timer { align-items: center; color: #ddd; display: flex; font-size: 12px; gap: 8px; }
+.kernel-timer-warning { color: #ffb4a0; }
+.kernel-timer-track { background: rgba(255, 255, 255, 0.15); border-radius: 3px; display: inline-block; height: 6px; overflow: hidden; width: 120px; }
+.kernel-timer-rope { animation: kernel-rope-burn 0.5s infinite; background: linear-gradient(90deg, #ff3b1f, #ffb21f); display: block; height: 100%; transition: width 0.25s linear; }
+@keyframes kernel-rope-burn { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.8); } }
+.kernel-absent-banner { background: rgba(40, 30, 10, 0.92); border-radius: 6px; color: #fff; left: 50%; padding: 4px 12px; position: fixed; top: 8px; transform: translateX(-50%); z-index: 9000; }

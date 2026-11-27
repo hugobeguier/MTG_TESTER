@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { GuestDiagnostics } from "@/lib/multiplayer/guestTransport";
 import { LobbyScreen } from "@/components/LobbyScreen";
 import { RemoteTable } from "@/components/RemoteTable";
+import { RemoteKernelTable } from "@/components/RemoteKernelTable";
 import { useMpGuest } from "@/components/hooks/useMpGuest";
 
 // Friend's page: enter the room code + a name, then watch the host's table live (read-only spectator in M3).
@@ -18,6 +19,15 @@ export default function MpJoinPage() {
   }, []);
 
   const joined = guest.status !== "idle" && guest.status !== "error" && guest.status !== "closed" && guest.status !== "joining";
+
+  if (guest.kernel && guest.status !== "closed" && guest.status !== "error") {
+    return (
+      <>
+        {guest.status === "reconnecting" ? <Banner>Connection lost - reconnecting...</Banner> : null}
+        <RemoteKernelTable snapshot={guest.kernel} send={(name, args) => void guest.sendIntent(name, args)} onLeave={guest.leave} />
+      </>
+    );
+  }
 
   if (guest.snapshot && guest.status !== "closed" && guest.status !== "error") {
     return (

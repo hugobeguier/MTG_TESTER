@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "keyword",
+      "text": "vigilance",
+      "keyword": {
+        "name": "vigilance"
+      }
+    },
+    {
+      "id": "a3",
+      "kind": "keyword",
+      "text": "menace",
+      "keyword": {
+        "name": "menace"
+      }
+    },
+    {
+      "id": "a4",
+      "kind": "triggered",
+      "text": "Whenever Yennett attacks, reveal the top card of your library. You may cast it without paying its mana cost if its mana value is odd. If you don't cast it, draw a card.",
+      "trigger": {
+        "event": "attack",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "reveal",
+          "who": "you",
+          "what": "top_card_of_library",
+          "saveAs": "event_object",
+          "src": 0
+        },
+        {
+          "kind": "permission_to_play",
+          "what": "event_object",
+          "withoutPaying": true,
+          "optional": true,
+          "duration": "instant",
+          "id": "castit",
+          "src": 1,
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "matches",
+              "obj": "event_object",
+              "filter": {
+                "mvParity": "odd",
+                "zone": "library"
+              }
+            },
+            "src": 1
+          },
+          "prompt": {
+            "title": "Yennett: cast it?",
+            "instruction": "You may cast the revealed card without paying its mana cost (its mana value is odd).",
+            "source": {
+              "card": "Yennett, Cryptic Sovereign",
+              "ability": "a4"
+            }
+          }
+        },
+        {
+          "kind": "draw_cards",
+          "amount": 1,
+          "who": "you",
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "not": {
+                "check": "step_done",
+                "step": "castit"
+              }
+            },
+            "src": 2
+          },
+          "src": 2
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

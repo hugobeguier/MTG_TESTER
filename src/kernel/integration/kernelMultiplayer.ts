@@ -63,9 +63,10 @@ export class KernelMultiplayerBridge {
   constructor(readonly session: KernelSession) {}
 
   /** Build one already-redacted, JSON-safe view. A spectator id receives no private actions. */
-  view(viewer: PlayerId = SPECTATOR): KernelRemoteView {
-    const table = this.session.tableState(viewer);
-    const actions = viewer === SPECTATOR ? [] : this.session.legal(viewer).map((action) => remoteAction(action, this.session));
+  view(viewer: PlayerId = SPECTATOR, pre?: { table?: TableState; legal?: readonly LegalAction[] }): KernelRemoteView {
+    // `pre` lets a caller that already holds this seat's decorated table / legal list (the seat controller's caches) skip recomputing them; both must be for `viewer`
+    const table = pre?.table ?? this.session.tableState(viewer);
+    const actions = viewer === SPECTATOR ? [] : (pre?.legal ?? this.session.legal(viewer)).map((action) => remoteAction(action, this.session));
     return { v: KERNEL_REMOTE_VERSION, engine: "kernel", version: this.session.version, viewer, table, actions };
   }
 

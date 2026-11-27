@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Impending 4—{2}{W}{W} (If you cast this spell for its impending cost, it enters with four time counters and isn't a creature until the last is removed. At the beginning of your end step, remove a time counter from it.)",
+      "keyword": {
+        "name": "impending",
+        "param": 4
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "replacement",
+      "text": "If you cast this spell for its impending cost, it enters with four time counters.",
+      "replacement": {
+        "event": "would_enter",
+        "condition": {
+          "check": "cast_with",
+          "option": "impending"
+        },
+        "result": {
+          "mode": "modify",
+          "set": {
+            "counters": {
+              "time": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a3",
+      "kind": "static",
+      "text": "It isn't a creature until the last time counter is removed.",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "lose": "creature"
+          }
+        ],
+        "while": {
+          "check": "matches",
+          "obj": "self",
+          "filter": {
+            "hasCounter": "time"
+          }
+        }
+      }
+    },
+    {
+      "id": "a4",
+      "kind": "triggered",
+      "text": "At the beginning of your end step, remove a time counter from it.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "end_step",
+        "whose": "yours",
+        "interveningIf": {
+          "check": "matches",
+          "obj": "self",
+          "filter": {
+            "hasCounter": "time"
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "remove_counters",
+          "on": "self",
+          "counterKind": "time",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "a5",
+      "kind": "triggered",
+      "text": "Whenever this permanent enters or attacks, create two 2/1 white Insect creature tokens with flying.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self",
+        "alsoOn": [
+          {
+            "event": "attack",
+            "subject": "self"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenCount": 2,
+          "tokenName": "Insect",
+          "tokenPower": 2,
+          "tokenToughness": 1,
+          "tokenColors": [
+            "white"
+          ],
+          "tokenTypeLine": "Creature — Insect",
+          "tokenKeywords": [
+            "flying"
+          ],
+          "src": 0
+        }
+      ]
+    }
+  ],
+  "castOptions": [
+    {
+      "id": "impending",
+      "kind": "alternative",
+      "from": "hand",
+      "cost": [
+        {
+          "mana": "{2}{W}{W}"
+        }
+      ],
+      "replacesManaCost": true,
+      "optional": true,
+      "prompt": {
+        "title": "Overlord of the Mistmoors: impending option",
+        "instruction": "Do you want to cast it using its impending cost ({2}{W}{W})?",
+        "source": {
+          "card": "Overlord of the Mistmoors",
+          "ability": "impending"
+        }
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

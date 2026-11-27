@@ -622,6 +622,11 @@ the relay forwards to the host. See `src/lib/multiplayer/README.md` for the shor
   `useMpGuest` (`components/hooks/useMpGuest.ts`: SSE with backoff reconnect; the relay replays the last snapshot) -> `RemoteTable` renders
   `ThreeGameTable` from the snapshot, read-only. `lib/multiplayer/intentProxy.ts` is the seam M4 wires to `POST /api/mp/intent`.
 
+* **Kernel games** (`/mp/host?engine=kernel`): after the legacy mulligans the host's browser runs one kernel game with several human seats
+  (`components/game/kernelSeats.ts` `KernelSeatGroup`: the host controller + one headless controller per friend seat). The same relay carries
+  `KernelSeatSnapshot`s (`kernelSnapshot.ts`: `KernelMultiplayerBridge.view(seat)` + the seat's table state) down and whitelisted intents
+  (`kernelIntentSpecs.ts`) up; `/mp/join` renders them with `RemoteKernelTable`. Decision timer: `decisionTimer.ts`. Details: `src/lib/multiplayer/README.md`.
+
 ### 7.1 Lobby (M4 stage 2)
 
 Before a game starts, friends land in a **lobby** instead of a blank waiting page. The lobby state lives on the **host's setup screen**: a friend's

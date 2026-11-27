@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "static",
+      "text": "Creatures you control have flying.",
+      "static": {
+        "affects": {
+          "types": [
+            "creature"
+          ],
+          "controller": "you"
+        },
+        "modify": [
+          {
+            "grant": "flying"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "static",
+      "text": "Creatures your opponents control lose flying and can't have or gain flying.",
+      "static": {
+        "affects": {
+          "types": [
+            "creature"
+          ],
+          "controller": "opponent"
+        },
+        "modify": [
+          {
+            "lose": "flying"
+          }
+        ]
+      }
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

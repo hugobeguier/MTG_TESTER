@@ -490,3 +490,21 @@ export function stackLogText(groups: readonly StackLogGroup[], opts: { last?: nu
 export function visibleLines(g: StackLogGroup, hidden: ReadonlySet<StackLogCat>): StackLogLine[] {
   return hidden.size ? g.lines.filter((l) => !hidden.has(l.cat)) : g.lines;
 }
+
+/** What the stack log panel reads: the live builder (host) or a StackLogWire (a friend's browser). */
+export interface StackLogView { readonly groups: readonly StackLogGroup[]; readonly dropped: number; readonly version: number; readonly resolvingItem: string | undefined }
+export type StackLogWire = StackLogView;
+
+/** Most groups a friend's snapshot carries (the snapshot is republished on every change, so it stays small). */
+export const STACK_LOG_WIRE_GROUPS = 20;
+
+/**
+ * The read-only copy of one SEAT's log that goes into that friend's (or a spectator's) snapshot. The builder was fed `eventsFor(seat)`, so hidden cards are already
+ * nameless; on top of that this drops the debug-only "did not trigger" lines (they explain a condition that was false, e.g. a hand size, and are not public) and
+ * keeps only the newest groups. Plain JSON, no state reference.
+ */
+export function stackLogWire(b: StackLogView, last = STACK_LOG_WIRE_GROUPS): StackLogWire {
+  const from = Math.max(0, b.groups.length - last);
+  const groups = b.groups.slice(from).map((g) => ({ ...g, lines: g.lines.filter((l) => !l.text.startsWith("Debug:")).map((l) => ({ ...l })) }));
+  return { groups, dropped: b.dropped + from, version: b.version, resolvingItem: b.resolvingItem };
+}

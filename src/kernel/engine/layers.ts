@@ -221,6 +221,7 @@ function effectItems(e: ContinuousEffect, c: Chars, seq: () => number): Item[] {
   if (e.setTypes) add(L.types, () => setTypesEffect(c, e.setTypes!));
   if (e.addTypes) add(L.types, () => e.addTypes!.forEach((t) => addType(c, t)));
   if (e.setColors) add(L.colors, () => { c.colors = [...e.setColors!]; });
+  if (e.addColors) add(L.colors, () => { c.colors = [...new Set([...c.colors, ...e.addColors!])]; });
   if (e.grant) add(L.abilities, () => grantKeyword(c, e.grant!));
   if (e.ability) add(L.abilities, () => { const gid = `ga:eff:${e.id}`; if (!c.abilities.some((x) => x.id === gid)) c.abilities = [...c.abilities, { ...e.ability!, id: gid }]; });
   if (e.lose) add(L.abilities, () => loseAbilities(c, e.lose!));

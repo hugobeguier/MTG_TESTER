@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever an enchantment you control enters, you may create a token that's a copy of it. Do this only once each turn.",
+      "trigger": {
+        "event": "etb",
+        "subject": {
+          "types": [
+            "enchantment"
+          ],
+          "controller": "you"
+        }
+      },
+      "timing": {
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "srcs": [
+        1
+      ],
+      "steps": [
+        {
+          "kind": "copy",
+          "target": "event_object",
+          "token": true,
+          "optional": true,
+          "prompt": {
+            "title": "Ondu Spiritdancer: optional",
+            "instruction": "Do you want to create a token that's a copy of that enchantment?",
+            "source": {
+              "card": "Ondu Spiritdancer",
+              "ability": "a1"
+            }
+          },
+          "src": 0
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

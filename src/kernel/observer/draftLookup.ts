@@ -21,6 +21,8 @@ export interface DraftLookup {
   /** remember the legacy printed data of a card so a stub can be built from it when the DB does not know the card */
   register(info: LegacyCardInfo): void;
   hasDraft(name: string): boolean;
+  /** "Find / Finality" -> "Find // Finality"; "Heliod, the Radiant Dawn / Heliod, the Warped Eclipse" -> "Heliod, the Radiant Dawn" (the draft index name); unknown names come back unchanged */
+  resolve(name: string): string;
   /** "Agadeem, the Undercrypt" -> { card: "Agadeem's Awakening // Agadeem, the Undercrypt", face: "Agadeem, the Undercrypt" }: the legacy engine renames a double-faced card to its played face */
   canonical(name: string): { card: string; face?: string };
   /** names that were looked up and have NO draft (stubs) */
@@ -93,7 +95,18 @@ export function loadDraftLookup(opts: { draftsRoot?: string; dbFile?: string } =
     return { name, ...meta, kernel: { schemaVersion: 2, abilities: [] } } as CardDef;
   };
 
-  const lookup: CardLookup = (name) => {
+  const resolve = (name: string): string => {
+    if (files.has(name)) return name;
+    const faces = name.split(/\s+\/\/?\s+/).map((f) => f.trim()).filter(Boolean);
+    if (faces.length < 2) return aliases.get(name) ?? name;
+    const full = faces.join(" // ");
+    if (files.has(full)) return full;
+    for (const f of faces) { if (files.has(f)) return f; const a = aliases.get(f); if (a) return a; }
+    return name;
+  };
+
+  const lookup: CardLookup = (name0) => {
+    const name = resolve(name0);
     const hit = cache.get(name);
     if (hit !== undefined) return hit ?? undefined;
     const def = build(name);
@@ -108,7 +121,8 @@ export function loadDraftLookup(opts: { draftsRoot?: string; dbFile?: string } =
       // a card looked up before it was registered keeps its definition; only unseen names pick up the legacy data
       if (!legacy.has(info.name)) legacy.set(info.name, info);
     },
-    hasDraft: (name) => files.has(name) || aliases.has(name) || BASIC_LANDS.test(name),
+    resolve,
+    hasDraft: (name) => { const n = resolve(name); return files.has(n) || aliases.has(n) || BASIC_LANDS.test(n); },
     canonical(name) {
       const full = aliases.get(name);
       if (!full || full === name) return { card: name };

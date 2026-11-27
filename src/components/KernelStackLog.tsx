@@ -4,9 +4,8 @@
 // from the engine's events; this component only renders it (legacy log-panel look: .activity-panel, card names hoverable like the action log).
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameSession, VisibleCard } from "@/lib/types";
-import type { KernelGameController } from "./game/kernelController";
 import { splitCardNames, visibleCardsByName } from "./game/logCards";
-import { STACK_LOG_FILTERS, visibleLines, type StackLogCat, type StackLogGroup } from "@/kernel/integration/stackLog";
+import { STACK_LOG_FILTERS, visibleLines, type StackLogCat, type StackLogGroup, type StackLogView } from "@/kernel/integration/stackLog";
 
 const HOVER = "mtg-card-hover"; // = CARD_HOVER_EVENT in ThreeGameTable
 const fire = (detail: object) => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(HOVER, { detail })); };
@@ -55,8 +54,9 @@ function Group({ group, open, onToggle, hidden, resolving, cards, expanded, onEx
   );
 }
 
-export function KernelStackLog({ controller, session, onClose }: { controller: KernelGameController; session: GameSession; onClose: () => void }) {
-  const builder = controller.ks.stackLog(controller.human);
+/** `log` = the live builder (host / solo) or the read-only copy in a friend's snapshot; `onSave` exists only where the replay file can be written (never for a friend) */
+export function KernelStackLog({ log, session, onClose, onSave }: { log: StackLogView; session: GameSession; onClose: () => void; onSave?: () => Promise<{ ok: true; file: string } | { ok: false; reason: string }> }) {
+  const builder = log;
   const version = builder.version;
   const cards = useMemo(() => visibleCardsByName(session), [session]);
   const [hidden, setHidden] = useState<ReadonlySet<StackLogCat>>(new Set());
@@ -82,7 +82,7 @@ export function KernelStackLog({ controller, session, onClose }: { controller: K
 
   const save = async () => {
     setSaveState({ busy: true });
-    const r = await controller.saveGameLog();
+    const r = await onSave!();
     setSaveState({ busy: false, message: r.ok ? `Saved ${r.file}` : `Could not save: ${r.reason}` });
   };
 
@@ -103,7 +103,7 @@ export function KernelStackLog({ controller, session, onClose }: { controller: K
               <input type="checkbox" checked={!hidden.has(f.cat)} onChange={() => setHidden((h) => { const n = new Set(h); if (n.has(f.cat)) n.delete(f.cat); else n.add(f.cat); return n; })} /> {f.label}
             </label>
           ))}
-          <button type="button" className="kernel-small" onClick={save} disabled={saveState.busy} title="Write this game (decks, seed, every action, the stack log) to data/observer/live-logs/ so a bug can be replayed">Save game log</button>
+          {onSave ? <button type="button" className="kernel-small" onClick={save} disabled={saveState.busy} title="Write this game (decks, seed, every action, the stack log) to data/observer/live-logs/ so a bug can be replayed">Save game log</button> : null}
         </div>
       ) : null}
       {!collapsed && saveState.message ? <p className="kernel-hint kernel-stack-save" data-testid="kernel-stack-save">{saveState.message}</p> : null}

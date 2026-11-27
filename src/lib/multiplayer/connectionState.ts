@@ -2,6 +2,7 @@
 import type { GuestInfo, HostEvent } from "./protocol";
 import type { LobbyMessage } from "./lobby";
 import type { MpSnapshot } from "./snapshot";
+import type { KernelSeatSnapshot } from "./kernelSnapshot";
 
 // ---------- host ----------
 
@@ -105,6 +106,8 @@ export interface GuestState {
   seatId?: string;
   roomCode?: string;
   snapshot?: MpSnapshot;
+  /** the table of a KERNEL game (replaces `snapshot`; kernelSnapshot.ts) */
+  kernel?: KernelSeatSnapshot;
   rev: number;
   /** Latest lobby (seats / decks) while the host is on its setup screen. */
   lobby?: LobbyMessage;
@@ -120,6 +123,7 @@ export type GuestAction =
   | { type: "stream_lost" }
   | { type: "welcome"; seatId: string; roomCode: string }
   | { type: "snapshot"; rev: number; snapshot: MpSnapshot }
+  | { type: "kernel"; rev: number; snapshot: KernelSeatSnapshot }
   | { type: "lobby"; message: LobbyMessage }
   | { type: "room_closed" }
   | { type: "error"; message: string; fatal?: boolean };
@@ -131,19 +135,22 @@ export function guestReducer(state: GuestState, action: GuestAction): GuestState
     case "connecting":
       return { ...state, status: "connecting" };
     case "stream_open":
-      return state.status === "reconnecting" || state.status === "connecting" ? { ...state, status: state.snapshot ? "live" : "waiting" } : state;
+      return state.status === "reconnecting" || state.status === "connecting" ? { ...state, status: state.snapshot || state.kernel ? "live" : "waiting" } : state;
     case "stream_lost":
       return state.status === "closed" || state.status === "error" || state.status === "idle" ? state : { ...state, status: "reconnecting" };
     case "welcome":
-      return { ...state, seatId: action.seatId, roomCode: action.roomCode, status: state.snapshot ? "live" : "waiting" };
+      return { ...state, seatId: action.seatId, roomCode: action.roomCode, status: state.snapshot || state.kernel ? "live" : "waiting" };
     case "snapshot":
       // Replays after a reconnect and out-of-order deliveries must never move the table backwards.
       if (action.rev < state.rev) return state;
-      return { ...state, snapshot: action.snapshot, rev: action.rev, status: "live", error: undefined };
+      return { ...state, snapshot: action.snapshot, kernel: undefined, rev: action.rev, status: "live", error: undefined };
+    case "kernel":
+      if (action.rev < state.rev) return state;
+      return { ...state, kernel: action.snapshot, snapshot: undefined, rev: action.rev, status: "live", error: undefined };
     case "lobby":
       if (state.lobby && action.message.rev < state.lobby.rev) return state;
       // Lobby messages are only sent while the host is on its setup screen, so any old table is stale: show the lobby again.
-      return { ...state, lobby: action.message, snapshot: undefined, rev: 0, status: state.status === "connecting" || state.status === "reconnecting" ? state.status : "waiting" };
+      return { ...state, lobby: action.message, snapshot: undefined, kernel: undefined, rev: 0, status: state.status === "connecting" || state.status === "reconnecting" ? state.status : "waiting" };
     case "room_closed":
       return { ...state, status: "closed" };
     case "error":

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+      "steps": [
+        {
+          "kind": "surveil",
+          "amount": 1,
+          "src": 0
+        }
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "spell_effect",
+      "text": "Draw a card.",
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "amount": 1,
+          "who": "you"
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

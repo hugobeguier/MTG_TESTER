@@ -1762,6 +1762,12 @@ function queueTrigger(r: Run, src: ObjId, ab: Ability, controller: PlayerId, ctx
     return;
   }
   for (const c of ab.conditions ?? []) if (c.when === "static" && !evalPredicate(r, c.if, q)) return; // "as long as this Class is level 2 or higher" (the level abilities of a Class)
+  // "This ability triggers only once each turn" / "Do this only once each turn" (Twilight Diviner, Ondu Spiritdancer): counted when it triggers, like an activation limit
+  if (ab.timing?.limit) {
+    const lk = `${ab.timing.limit.per === "game" ? "g:" : "t:"}trig:${src}:${ab.id}`;
+    if ((r.s.activations[lk] ?? 0) >= ab.timing.limit.count) return;
+    r.s.activations[lk] = (r.s.activations[lk] ?? 0) + 1;
+  }
   // Roaming Throne: a triggered ability of ANOTHER creature you control of the chosen type triggers an additional time (once per such permanent)
   let times = 1;
   if (entering && tryObj(r, src)?.zone === "battlefield") {

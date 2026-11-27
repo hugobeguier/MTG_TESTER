@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "replacement",
+      "optional": true,
+      "text": "You may have this enchantment enter as a copy of any enchantment on the battlefield.",
+      "replacement": {
+        "event": "would_enter",
+        "subject": "you",
+        "optional": true,
+        "result": {
+          "mode": "instead",
+          "steps": [
+            {
+              "kind": "copy",
+              "what": {
+                "anyOf": [
+                  {
+                    "types": [
+                      "enchantment"
+                    ]
+                  }
+                ],
+                "zone": "battlefield"
+              },
+              "asEnters": true,
+              "src": 0
+            }
+          ]
+        },
+        "prompt": {
+          "title": "Copy Enchantment: optional",
+          "instruction": "Do you want to apply this replacement?",
+          "source": {
+            "card": "Copy Enchantment",
+            "ability": "a1"
+          }
+        }
+      },
+      "srcs": [
+        0
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

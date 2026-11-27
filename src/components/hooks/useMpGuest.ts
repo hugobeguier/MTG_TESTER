@@ -6,6 +6,7 @@ import { POLL_INTERVAL_MS, STREAM_OPEN_TIMEOUT_MS, chooseTransport, diagnosticsR
 import type { GuestEvent } from "@/lib/multiplayer/protocol";
 import { isLobbyMessage } from "@/lib/multiplayer/lobby";
 import { isMpSnapshot } from "@/lib/multiplayer/snapshot";
+import { isKernelSnapshot } from "@/lib/multiplayer/kernelSnapshot";
 
 const storageKey = (code: string) => `mtg-mp-seat:${code}`;
 
@@ -76,6 +77,7 @@ export function useMpGuest(): MpGuestApi {
       diagDispatch({ type: "event", now: Date.now() });
       if (event.type === "welcome") dispatch({ type: "welcome", seatId: event.seatId, roomCode: event.roomCode });
       else if (event.type === "snapshot" && isLobbyMessage(event.snapshot)) dispatch({ type: "lobby", message: event.snapshot });
+      else if (event.type === "snapshot" && isKernelSnapshot(event.snapshot)) dispatch({ type: "kernel", rev: event.rev, snapshot: event.snapshot });
       else if (event.type === "snapshot" && isMpSnapshot(event.snapshot)) dispatch({ type: "snapshot", rev: event.rev, snapshot: event.snapshot });
       else if (event.type === "room_closed") {
         stop();
