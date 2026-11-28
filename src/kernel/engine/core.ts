@@ -197,8 +197,14 @@ export function faceMeta(def: CardDef, o: GameObject): { manaCost?: string; type
   if (cur === undefined || cur === names[0]) return def;
   return def.faces?.[cur] ?? def;
 }
+const tokenAbilityCache = new WeakMap<TokenDef, { kw: string[]; ab: Ability[] | undefined; n: number; out: Ability[] }>();
+/** the abilities of a token / copy definition; cached per definition object (a board of hundreds of identical tokens asks for them on every characteristics pass): treat the list as read-only */
 export function tokenAbilities(t: TokenDef): Ability[] {
-  return withKeywordExtras(tokenAbilitiesRaw(t));
+  const hit = tokenAbilityCache.get(t);
+  if (hit && hit.kw === t.keywords && hit.ab === t.abilities && hit.n === t.keywords.length + (t.abilities?.length ?? 0)) return hit.out;
+  const out = withKeywordExtras(tokenAbilitiesRaw(t));
+  tokenAbilityCache.set(t, { kw: t.keywords, ab: t.abilities, n: t.keywords.length + (t.abilities?.length ?? 0), out });
+  return out;
 }
 function tokenAbilitiesRaw(t: TokenDef): Ability[] {
   const kw = t.keywords.map((k): Ability => ({ id: "k:" + k.toLowerCase(), kind: "keyword", text: k, keyword: { name: k.toLowerCase() } }));
@@ -268,6 +274,15 @@ export function parseManaCost(cost: string | undefined): ParsedCost {
   return out;
 }
 
+/** parseManaCost for READ-ONLY use on the hot path (characteristics are recomputed constantly): the result is shared, never mutate it */
+const parsedCosts = new Map<string, ParsedCost>();
+function parsedCost(cost: string | undefined): ParsedCost {
+  if (!cost) return parseManaCost(cost);
+  let p = parsedCosts.get(cost);
+  if (!p) { p = parseManaCost(cost); if (parsedCosts.size < 5000) parsedCosts.set(cost, p); }
+  return p;
+}
+
 // ---------------------------------------------------------------- effective characteristics (layer-ready)
 
 export interface Chars {
@@ -294,7 +309,7 @@ export function baseChars(r: Run, o: GameObject): Chars {
   if (o.faceDown && o.zone === "battlefield") return { name: "", types: ["creature"], subtypes: [], supertypes: [], colors: [], mv: 0, power: 2, toughness: 2, keywords: [], abilities: [] };
   if (o.token || o.copyDef) {
     const t = (o.copyDef ?? o.token)!;
-    return { name: t.name, types: lc(t.types), subtypes: [...t.subtypes], supertypes: lc(t.supertypes), colors: [...t.colors], mv: parseManaCost(t.manaCost).mv, power: t.power, toughness: t.toughness, keywords: lc(t.keywords), abilities: tokenAbilities(t) };
+    return { name: t.name, types: lc(t.types), subtypes: [...t.subtypes], supertypes: lc(t.supertypes), colors: [...t.colors], mv: parsedCost(t.manaCost).mv, power: t.power, toughness: t.toughness, keywords: lc(t.keywords), abilities: tokenAbilities(t) };
   }
   const d = defOf(r, o)!;
   if (isRoomOnBattlefield(d, o)) return roomChars(r, o, d);
@@ -305,7 +320,7 @@ export function baseChars(r: Run, o: GameObject): Chars {
     const enchant: Ability = { id: "bestow:enchant", kind: "keyword", text: "Enchant creature", keyword: { name: "enchant" }, targets: [BESTOW_TARGET] };
     return { name: currentFace(d, o) ?? d.name, types: lc(m.types).filter((t) => t !== "creature"), subtypes: ["Aura"], supertypes: lc(m.supertypes), colors: [...new Set(pcb.symbolColors ?? [])].filter((c) => c !== "C"), mv: pcb.mv, power: undefined, toughness: undefined, keywords: ["enchant"], abilities: [...abilities.filter((a) => a.kind !== "keyword" || a.keyword?.name.toLowerCase() !== "bestow"), enchant] };
   }
-  const pc = parseManaCost(m.manaCost);
+  const pc = parsedCost(m.manaCost);
   const colors = m.colors ?? [...new Set(pc.symbolColors ?? [])].filter((c) => c !== "C");
   const keywords = abilities.filter((a) => a.kind === "keyword" && a.keyword).map((a) => a.keyword!.name.toLowerCase().replace(/_/g, " "));
   return { name: currentFace(d, o) ?? d.name, types: lc(m.types), subtypes: [...(m.subtypes ?? [])], supertypes: lc(m.supertypes), colors: [...colors], mv: backFaceMv(d, o) ?? pc.mv, power: m.power, toughness: m.toughness, keywords, abilities };

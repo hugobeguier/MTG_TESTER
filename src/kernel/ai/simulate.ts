@@ -161,8 +161,31 @@ export function candidates(p: PendingView, state: GameState, ctx: EngineContext,
   }
 }
 
+/**
+ * What one simulated engine step costs in the planner's work budget (`Work.cap` counts steps). A step's real cost grows with the table (every resolve clones the state and
+ * re-reads every permanent; a stack item that stands for a batch of N identical triggers does N rounds), so on a huge board the same step budget would run for minutes
+ * (seed 2006: ~1250 Scute Swarm tokens, 331 s for one decision). Up to 120 objects a step costs 1 (ordinary games plan exactly as before); beyond that the weight grows with the square of the excess (a step is ~O(size) and more steps are needed to see anything on a bigger table): 14 at 450 objects, 157 at 1250.
+ * Deterministic (a function of the position, never of the clock), so replays and self-play stay reproducible.
+ */
+export function workWeight(s: GameState): number {
+  let size = s.battlefield.length;
+  for (const it of s.stack) size += Math.max(0, (it.count ?? 1) - 1);
+  return size <= 120 ? 1 : 1 + Math.floor(((size - 120) ** 2) / 8000);
+}
+
+/**
+ * True when resolving the stack from here is too expensive to simulate: a batch of N identical triggers runs N rounds, each of which reads every permanent
+ * (N x battlefield engine work: one 800-trigger Scute Swarm batch on a 1250-permanent board is ~20 s). The planner stops there and treats the line as unsettled,
+ * which it already ignores (never preferred), instead of playing it out.
+ */
+export function tooHeavyToResolve(s: GameState): boolean {
+  let rounds = 1;
+  for (const it of s.stack) rounds = Math.max(rounds, it.count ?? 1);
+  return rounds > 1 && s.battlefield.length * rounds > 25000;
+}
+
 function step(s: GameState, a: Action, ctx: EngineContext, work: Work): GameState | undefined {
-  work.n++;
+  work.n += workWeight(s);
   try { const r = resolve(s, a, ctx); return r.error ? undefined : r.state; } catch { return undefined; }
 }
 
@@ -209,7 +232,7 @@ export function explore(state: GameState, action: Action, ctx: EngineContext, se
         continue;
       }
       if (s.gameOver || s.combat?.expect || s.stack.length === 0) { leaves.push({ state: s, script, settled: true }); return; }
-      if (!s.priority) { leaves.push({ state: s, script, settled: false }); return; }
+      if (!s.priority || tooHeavyToResolve(s)) { leaves.push({ state: s, script, settled: false }); return; }
       const r = step(s, { type: "passPriority", player: s.priority, fastForward: true }, ctx, work);
       if (!r) { leaves.push({ state: s, script, settled: false }); return; }
       s = r;

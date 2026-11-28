@@ -8,7 +8,7 @@ import { withCardDb } from "./carddb";
 import { matchSimple, SIMPLE_EVENTS } from "./triggers6";
 import { promptForMay, promptForModes, promptForTarget, promptForX } from "../prompts";
 import {
-  abilitiesOf, alive, faceNames, printedAbilities, apnap, chars, defOf, drawCards, emit, label, LoopDetected, makeLki, moveObject, NeedAsk, nextPlayer, obj, opponentsOf,
+  abilitiesOf, alive, faceNames, printedAbilities, rawPrintedAbilities, apnap, chars, defOf, drawCards, emit, label, LoopDetected, makeLki, moveObject, NeedAsk, nextPlayer, obj, opponentsOf,
   parseManaCost, player, randInt, Reject, tick, tryObj, Unsupported, isSummoningSick, continuing, type Run
   , untapObject, morphCostOf, newObject, targetHooks, BESTOW_TARGET
 } from "./core";
@@ -36,7 +36,7 @@ import { clearRegenShields, regenerates } from "./regen";
 import { ofOpponent, opponentIds, slotUsesX, targetBounds, totalMax } from "./targets7";
 import { addDurable, expiryFor, consumePermission, expireDurable, hasFlag, permissionIdOf, permissionOptions, permissionsFor, delayeds } from "./durable";
 import { isTopCard, mayPlayLandsFromGraveyard, refreshTopLookers, topPerms } from "./topcast";
-import { cantCastCard, flashGrantCovers, playerCantCast, playerHas, withCharsEpoch } from "./layers";
+import { abilityGrantsActive, cantCastCard, flashGrantCovers, playerCantCast, playerHas, withCharsEpoch } from "./layers";
 import { castableFaces, isAdventureSpell, playableFaces } from "./faces";
 import { leaveGame } from "./leave";
 import { isSandboxAction, runSandbox } from "./sandbox";
@@ -1767,10 +1767,15 @@ function sba(r: Run): boolean {
     if (applyLegendRule(r)) changed = true; // 704.5j
     // creatures that die TOGETHER all still see each other's replacement effects (Kalitas exiles what dies in the same combat as Kalitas): the holders of a replacement ability are checked last
     const holdsReplacement = (id: ObjId): boolean => abilitiesOf(r, r.s.objects[id]).some((a) => a.kind === "replacement");
-    const sbaOrder = withCharsEpoch(r, () => r.s.battlefield.map((id) => ({ id, k: Number(holdsReplacement(id)) }))).sort((x, y) => x.k - y.k).map((x) => x.id); // keys computed once (a sort comparator re-derived the abilities of two permanents per comparison); the sort is stable, so the order is unchanged
+    const sweep = withCharsEpoch(r, () => { // both reads in ONE shared memo: the replacement keys and the characteristics below cost one chars() per permanent together
+    const order = r.s.battlefield.map((id) => ({ id, k: Number(holdsReplacement(id)) })).sort((x, y) => x.k - y.k).map((x) => x.id);
+    return { order, pre: new Map(order.map((id) => [id, chars(r, id)] as const)) };
+    });
+    const sbaOrder = sweep.order;
+    void 0; // keys computed once (a sort comparator re-derived the abilities of two permanents per comparison); the sort is stable, so the order is unchanged
     // characteristics of every permanent in ONE shared pass (the memo makes a whole-battlefield pass cost about one chars() per permanent); valid until the first change below, then read live
     const changedBefore = changed; changed = false;
-    const pre = withCharsEpoch(r, () => new Map(sbaOrder.map((id) => [id, chars(r, id)] as const)));
+    const pre = sweep.pre;
     for (const id of sbaOrder) {
       const o = r.s.objects[id];
       if (!o || o.zone !== "battlefield") continue;
@@ -1990,10 +1995,15 @@ function scanTriggers(r: Run): void {
       const sid = ev.source as string;
       if (!holders.some((h) => h.id === sid) && r.s.objects[sid]?.zone !== "battlefield" && r.s.objects[sid]) holders.push({ id: sid, controller: r.s.lki[sid]?.controller ?? r.s.objects[sid].controller, lki: true });
     }
-    for (const h of holders) {
+    // every holder's effective abilities in ONE shared characteristics memo (nothing changes between these reads): with N permanents this is N layer passes, not N x (a nested static's own scan)
+    // a permanent whose PRINTED abilities have no trigger for this event cannot have one after layer 6 either unless something in play grants abilities: skip its layer pass
+    const mayGrant = abilityGrantsActive(r);
+    const printedReacts = (ho: GameObject): boolean => rawPrintedAbilities(r, ho).some((a) => a.kind === "triggered" && !!a.trigger && triggerAlternatives(a.trigger).some((tr) => names.includes(tr.event)));
+    const holderAbilities = withCharsEpoch(r, () => holders.map((h) => { const ho = r.s.objects[h.id]; if (!ho) return undefined; if (!mayGrant && !h.lki && ho.zone === "battlefield" && !ho.faceDown && !ho.mutateStack && !printedReacts(ho)) return []; return abilitiesOf(r, ho); }));
+    for (const [hi, h] of holders.entries()) {
       const o = r.s.objects[h.id];
       if (!o) continue;
-      for (const ab of abilitiesOf(r, o)) {
+      for (const ab of holderAbilities[hi] ?? []) {
         if (ab.kind !== "triggered" || !ab.trigger) continue;
         if (h.lki && o.leftLost?.includes(ab.id)) continue; // it had lost this ability on the battlefield (Utter Insignificance): no look-back trigger
         if (ab.scripted?.handler === "tapped_for_mana" && !ev.forMana) continue; // Treasure Nabber: only a tap made to pay a MANA ability counts
@@ -2138,9 +2148,13 @@ function scanTriggers(r: Run): void {
  * the condition becomes true and not again while the ability is already waiting or on the stack (603.8).
  */
 function queueStateTriggers(r: Run): void {
-  for (const id of r.s.battlefield) {
+  // abilities read in one shared memo first (queueing a trigger changes nothing a characteristics pass reads); a permanent with no printed state trigger has none unless something grants abilities
+  const mayGrant = abilityGrantsActive(r);
+  const isState = (a: Ability): boolean => a.kind === "triggered" && !!a.trigger && a.trigger.event === "unspecified" && !!a.trigger.interveningIf;
+  const abil = withCharsEpoch(r, () => r.s.battlefield.map((id) => { const o = r.s.objects[id]; return !mayGrant && !o.faceDown && !o.mutateStack && !rawPrintedAbilities(r, o).some(isState) ? [] : abilitiesOf(r, o); }));
+  for (const [bi, id] of r.s.battlefield.entries()) {
     const o = r.s.objects[id];
-    for (const ab of abilitiesOf(r, o)) {
+    for (const ab of abil[bi]) {
       const tr = ab.trigger;
       if (ab.kind !== "triggered" || !tr || tr.event !== "unspecified" || !tr.interveningIf || !(tr.subject === undefined || tr.subject === "self")) continue;
       if (r.s.triggerQueue.some((t) => t.sourceId === id && t.abilityId === ab.id) || r.s.stack.some((i) => i.sourceId === id && i.abilityId === ab.id)) continue;

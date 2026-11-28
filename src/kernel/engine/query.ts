@@ -4,7 +4,7 @@
 import type { Cmp, ObjectFilter, Predicate, Quantity, PlayerRef, Zone } from "../schema";
 import { linkedObjs } from "./links";
 import { alive, apnap, attackerEntry, chars, defenderPlayer, isAttacking, isBlocking, isSummoningSick, manaCostOf, obj, opponentsOf, player, tryObj, Unsupported, type Run } from "./core";
-import { hostOf } from "./layers";
+import { hostOf, withCharsEpoch } from "./layers";
 import { isAttachedToCreature, isEnchanted } from "./enchanted";
 import { lookedLive, resultOf, savedObjs } from "./saved";
 import type { CastInfo, LogEntry, ObjId, PlayerId } from "./types";
@@ -62,6 +62,13 @@ export function matchesFilter(r: Run, id: string, f: ObjectFilter, q: QCtx): boo
   // last-known information: a permanent that left the battlefield (a token no longer exists) is judged on what it had ("if it had counters on it")
   if ((!o || o.zone !== "battlefield") && r.s.lki[id] && Object.keys(f).length === 1 && f.hasCounter) return countersLeft(r.s.lki[id].counters, f.hasCounter) > 0;
   if (!o) return false;
+  // plain-field rejections first (they are repeated below): a sweep over a huge board then runs the layer pass only for the permanents that can still match
+  if (f.zone && f.zone !== "any" && o.zone !== f.zone) return false;
+  if (f.controller === "you" && o.controller !== q.controller) return false;
+  if (f.controller === "opponent" && o.controller === q.controller) return false;
+  if (f.owner === "you" && o.owner !== q.controller) return false;
+  if (f.owner === "opponent" && o.owner === q.controller) return false;
+  if (f.token !== undefined && !!o.token !== f.token) return false;
   const c = chars(r, id);
   const lcAll = (a: string[]) => a.map((x) => x.toLowerCase());
   if (f.zone && f.zone !== "any" && o.zone !== f.zone) return false;
@@ -168,7 +175,9 @@ export function objectsMatching(r: Run, f: ObjectFilter, q: QCtx, zoneDefault: Z
   else if (zone === "battlefield") pool = r.s.battlefield;
   else if (zone === "stack") pool = r.s.stack.map((i) => i.objectId).filter((x): x is string => !!x);
   else pool = r.s.players.flatMap((p) => p[zone as "hand" | "library" | "graveyard" | "exile" | "command"]);
-  return pool.filter((id) => matchesFilter(r, id, { ...f, zone: f.zone === "any" ? undefined : zone }, q));
+  // one shared characteristics memo for the whole sweep: with N objects on the table each matchesFilter would otherwise open its own epoch (and a nested static such as "+1/+1 for each enchantment" would re-read all N objects every time: N x N)
+  const ff = { ...f, zone: f.zone === "any" ? undefined : zone };
+  return withCharsEpoch(r, () => pool.filter((id) => matchesFilter(r, id, ff, q)));
 }
 
 // ---------------------------------------------------------------- references

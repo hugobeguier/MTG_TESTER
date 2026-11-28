@@ -58,7 +58,8 @@ export function checkInvariants(s: GameState, opts: InvariantOptions = {}): Viol
     if (o.mergedInto) continue;
     if (!players.has(o.owner)) add("no_owner", `${name(id)} (${id}) is owned by ${o.owner}, who is not a player`, name(id));
     if (!players.has(o.controller) && o.zone === "battlefield") add("no_controller", `${name(id)} (${id}) is controlled by ${o.controller}, who is not a player`, name(id));
-    if (!home.has(id) && !(o.zone === "stack" && s.pending)) { // a spell being cast sits in the stack zone until its decisions (targets, mutate, ...) are answered and the item is pushed
+    const inertToken = !!o.token && o.zone !== "battlefield" && o.zone !== "stack"; // a token with its own dies / leaves / enters trigger stays as an inert record (in no zone list) so that trigger can find its source (core.ts moveObject)
+    if (!home.has(id) && !inertToken && !(o.zone === "stack" && s.pending)) { // a spell being cast sits in the stack zone until its decisions (targets, mutate, ...) are answered and the item is pushed
       // a copy of a spell on the stack is listed by its stack item; anything else must be in a list
       add("orphan_object", `${name(id)} (${id}) says it is in ${o.zone} but no zone list holds it`, name(id));
     }

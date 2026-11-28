@@ -11,18 +11,21 @@ import type { ObjId } from "./types";
 /** Returns true when something was put into a graveyard. */
 export function applyLegendRule(r: Run): boolean {
   let changed = false;
+  // one pass over the battlefield for every player (pure reads, one shared characteristics memo): a pass per player cost one chars() per permanent each
+  const perPlayer = new Map<string, Map<string, ObjId[]>>(r.s.players.map((p) => [p.id, new Map()]));
+  withCharsEpoch(r, () => {
+    for (const id of r.s.battlefield) {
+      const o = r.s.objects[id];
+      const names = o && o.zone === "battlefield" ? perPlayer.get(o.controller) : undefined;
+      if (!names) continue;
+      const c = chars(r, id);
+      if (!c.name || !c.supertypes.some((s) => s.toLowerCase() === "legendary")) continue;
+      const k = c.name.toLowerCase();
+      names.set(k, [...(names.get(k) ?? []), id]);
+    }
+  });
   for (const p of r.s.players) {
-    const byName = new Map<string, ObjId[]>();
-    withCharsEpoch(r, () => { // pure reads: one shared characteristics memo for the whole pass
-      for (const id of r.s.battlefield) {
-        const o = r.s.objects[id];
-        if (!o || o.zone !== "battlefield" || o.controller !== p.id) continue;
-        const c = chars(r, id);
-        if (!c.name || !c.supertypes.some((s) => s.toLowerCase() === "legendary")) continue;
-        const k = c.name.toLowerCase();
-        byName.set(k, [...(byName.get(k) ?? []), id]);
-      }
-    });
+    const byName = perPlayer.get(p.id)!;
     for (const ids of byName.values()) {
       if (ids.length < 2) continue;
       const name = label(r, ids[0]);

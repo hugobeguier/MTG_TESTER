@@ -4,7 +4,7 @@
 // matter (endStepLive) and spends the same engine-step budget (Work) as everything else, with its own small clamp, so it never loops.
 import { resolve } from "../engine/resolve";
 import type { EngineContext, GameState, PlayerId } from "../engine/types";
-import { policyAnswer, type Work } from "./simulate";
+import { policyAnswer, tooHeavyToResolve, workWeight, type Work } from "./simulate";
 import { shapeOf } from "./shape";
 import type { DeckProfile } from "./profile";
 
@@ -35,7 +35,7 @@ export function extendToEndStep(state: GameState, ctx: EngineContext, seat: Play
     if (work.n >= work.cap || s.gameOver || s.turn.number !== startTurn) return undefined;
     if (s.pending) {
       const p = s.pending;
-      work.n++;
+      work.n += workWeight(s);
       let r;
       try { r = resolve(s, { type: "answerDecision", player: p.player, decisionId: p.id, choice: policyAnswer({ ...p }, s, ctx, p.player) }, ctx); } catch { return undefined; }
       if (r.error) return undefined;
@@ -44,8 +44,8 @@ export function extendToEndStep(state: GameState, ctx: EngineContext, seat: Play
     }
     if (s.turn.phase === "end_step") reachedEnd = true;
     if (s.stack.length) {
-      if (!s.priority) return undefined;
-      work.n++;
+      if (!s.priority || tooHeavyToResolve(s)) return undefined;
+      work.n += workWeight(s);
       let r;
       try { r = resolve(s, { type: "passPriority", player: s.priority, fastForward: true }, ctx); } catch { return undefined; }
       if (r.error) return undefined;
@@ -53,7 +53,7 @@ export function extendToEndStep(state: GameState, ctx: EngineContext, seat: Play
       continue;
     }
     if (reachedEnd) return s; // at the end step with the stack empty: the triggers have run
-    work.n++;
+    work.n += workWeight(s);
     let r;
     try { r = resolve(s, { type: "advancePhase", player: seat }, ctx); } catch { return undefined; }
     if (r.error) return undefined;

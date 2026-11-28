@@ -64,13 +64,15 @@ export function invalidateIndex(r: Run): void { r.idx = undefined; }
 export function effectiveRepls(r: Run): ReplSrc[] {
   const idx = getIndex(r);
   if (!layerSixActive(r)) return idx.repls;
-  const out = idx.repls.filter((s) => { const so = tryObj(r, s.id); return !!so && (so.zone !== "battlefield" || abilitiesIncludes(r, s.id, s.ability)); });
-  for (const id of r.s.battlefield) {
-    const o = r.s.objects[id];
-    if (!o) continue;
-    for (const a of computeChars(r, id).abilities) if (a.kind === "replacement" && a.replacement && /^(ga|g):/.test(a.id) && !out.some((x) => x.id === id && x.ability.id === a.id)) out.push({ id, ability: a, ts: o.timestamp, controller: o.controller });
-  }
-  return out;
+  return withCharsEpoch(r, () => { // pure reads of every permanent: one shared memo
+    const out = idx.repls.filter((s) => { const so = tryObj(r, s.id); return !!so && (so.zone !== "battlefield" || abilitiesIncludes(r, s.id, s.ability)); });
+    for (const id of r.s.battlefield) {
+      const o = r.s.objects[id];
+      if (!o) continue;
+      for (const a of computeChars(r, id).abilities) if (a.kind === "replacement" && a.replacement && /^(ga|g):/.test(a.id) && !out.some((x) => x.id === id && x.ability.id === a.id)) out.push({ id, ability: a, ts: o.timestamp, controller: o.controller });
+    }
+    return out;
+  });
 }
 
 /**
@@ -94,6 +96,18 @@ export function grantedEnterAbilities(r: Run, o: GameObject): Ability[] {
 /** True when some effect can change abilities (so battlefield abilities must be read through chars()). */
 export function layerSixActive(r: Run): boolean {
   return getIndex(r).l6 || r.s.effects.some((e) => e.grant !== undefined || e.lose !== undefined || e.addTypes !== undefined || e.setTypes !== undefined || e.ability !== undefined);
+}
+
+/**
+ * True when some continuous effect in play can GIVE a permanent an ability that its printed text lacks (a granted ability, or a granted keyword that carries extra
+ * abilities such as prowess / ward). When it is false, a permanent's effective abilities are always a subset of its printed ones (layer 6 can only take away), so a caller
+ * that wants "the abilities that could react to X" may skip permanents whose printed abilities cannot.
+ */
+export function abilityGrantsActive(r: Run): boolean {
+  const idx = getIndex(r);
+  const grants = (m: Modify | ContinuousEffect): boolean => ("grantAbility" in m && !!m.grantAbility) || ("grant" in m && typeof m.grant === "string" && keywordExtras(m.grant).length > 0);
+  for (const s of idx.statics) for (const m of s.spec.modify) if (grants(m)) return true;
+  return r.s.effects.some((e) => e.ability !== undefined || (e.grant !== undefined && keywordExtras(e.grant).length > 0));
 }
 
 // ---------------------------------------------------------------- attachment
@@ -183,7 +197,15 @@ interface Item { layer: number; ts: number; seq: number; run: () => void }
 const L = { types: 4, colors: 5, abilities: 6, cda: 7.1, base: 7.2, pump: 7.3 };
 
 /** Which layer one StaticSpec modifier belongs to (null = not a characteristic: handled by other queries). */
+const layerMemo = new WeakMap<object, number | null>();
 function layerOf(m: Modify, spec: StaticSpec): number | null {
+  const hit = layerMemo.get(m);
+  if (hit !== undefined) return hit;
+  const v = layerOf0(m, spec);
+  layerMemo.set(m, v);
+  return v;
+}
+function layerOf0(m: Modify, spec: StaticSpec): number | null {
   if ("addTypes" in m || "setTypes" in m || "copySubtypesOf" in m || "addChosenType" in m) return L.types;
   if ("setColors" in m) return L.colors;
   if ("lose" in m && losesType(m.lose)) return L.types;
@@ -251,6 +273,7 @@ function applyLayers(r: Run, o: GameObject, c: Chars, idx: Idx, effects: Continu
   const memo = (r.epoch?.whiles ?? new Map()) as Map<StaticSrc, boolean>;
   const items: Item[] = [];
   for (const s of idx.statics) {
+    if (typeof s.spec.affects === "string" && !affectsObject(r, s, o.id)) continue; // "self" / "enchanted" / player statics: decided without reading anything, so most permanents build no item at all (the relative order of the others is unchanged)
     for (const m of s.spec.modify) {
       const layer = layerOf(m, s.spec);
       if (layer === null) continue;
