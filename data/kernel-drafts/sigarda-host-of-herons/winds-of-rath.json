@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Destroy all creatures that aren't enchanted. They can't be regenerated.",
+      "steps": [
+        {
+          "kind": "destroy_all",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "without": [
+              "enchanted"
+            ]
+          },
+          "noRegenerate": true,
+          "srcs": [
+            0,
+            1
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "filter:without",
+        "field:destroy_all.filter",
+        "field:destroy_all.noRegenerate",
+        "field:destroy_all.srcs"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

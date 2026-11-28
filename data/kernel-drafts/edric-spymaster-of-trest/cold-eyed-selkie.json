@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Islandwalk",
+      "keyword": {
+        "name": "landwalk",
+        "param": "Island"
+      },
+      "implementation": "needed",
+      "needs": [
+        "keyword:landwalk"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever this creature deals combat damage to a player, you may draw that many cards.",
+      "trigger": {
+        "event": "deals_combat_damage_to_player",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": {
+            "ref": "event_amount"
+          },
+          "optional": true,
+          "src": 0,
+          "prompt": {
+            "title": "Cold-Eyed Selkie: optional",
+            "instruction": "Do you want to draw that many cards?",
+            "source": {
+              "card": "Cold-Eyed Selkie",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "quantity:event_amount"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

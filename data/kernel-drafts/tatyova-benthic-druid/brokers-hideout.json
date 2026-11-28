@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this land enters, sacrifice it. When you do, search your library for a basic Forest, Plains, or Island card, put it onto the battlefield tapped, then shuffle and you gain 1 life.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "sacrifice_permanent",
+          "target": "self",
+          "id": "sac",
+          "src": 0,
+          "prompt": {
+            "title": "Brokers Hideout: sacrifice",
+            "instruction": "Choose a permanent to sacrifice.",
+            "source": {
+              "card": "Brokers Hideout",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "search_library",
+          "who": "you",
+          "reflexive": true,
+          "filter": {
+            "types": [
+              "land"
+            ],
+            "supertypes": [
+              "basic"
+            ],
+            "anyOf": [
+              {
+                "subtypes": [
+                  "Forest"
+                ]
+              },
+              {
+                "subtypes": [
+                  "Plains"
+                ]
+              },
+              {
+                "subtypes": [
+                  "Island"
+                ]
+              }
+            ]
+          },
+          "count": 1,
+          "to": "battlefield",
+          "tapped": true,
+          "shuffle": true,
+          "src": 1,
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "step_done",
+              "step": "sac"
+            },
+            "src": 1
+          },
+          "prompt": {
+            "title": "Brokers Hideout: search",
+            "instruction": "Choose a Forest, Plains, or Island from the library.",
+            "source": {
+              "card": "Brokers Hideout",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "life_change",
+          "who": "you",
+          "lifeDelta": 1,
+          "src": 1
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "step:search_library",
+        "field:search_library.count",
+        "field:search_library.filter",
+        "field:search_library.reflexive",
+        "field:search_library.shuffle",
+        "field:search_library.tapped",
+        "field:search_library.to",
+        "predicate:step_done"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

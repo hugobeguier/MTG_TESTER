@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Counter target spell unless its controller pays {2}.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "spell"
+            ],
+            "zone": "stack"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Miscalculation: choose a target",
+            "instruction": "Choose target spell.",
+            "source": {
+              "card": "Miscalculation",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "counter_spell",
+          "target": "t1",
+          "unlessPay": {
+            "payer": "controller_of_target",
+            "cost": [
+              {
+                "mana": "{2}"
+              }
+            ],
+            "prompt": {
+              "title": "Miscalculation: pay or not",
+              "instruction": "Do you want to pay {2}? If you don't, counter target spell.",
+              "source": {
+                "card": "Miscalculation",
+                "ability": "a1"
+              }
+            }
+          },
+          "src": 0
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:counter_spell",
+        "step:unless_pay"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "zone": "hand",
+      "text": "Cycling {2} ({2}, Discard this card: Draw a card.)",
+      "keyword": {
+        "name": "cycling",
+        "param": "{2}"
+      },
+      "costs": [
+        {
+          "mana": "{2}"
+        },
+        {
+          "discard": "self",
+          "count": 1
+        }
+      ],
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "amount": 1,
+          "who": "you",
+          "src": 0
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "zone:hand",
+        "cost:discard"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

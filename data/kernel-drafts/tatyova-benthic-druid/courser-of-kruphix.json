@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "scripted",
+      "text": "Play with the top card of your library revealed.",
+      "scripted": {
+        "handler": "play_with_top_card_revealed"
+      },
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "scripted:play_with_top_card_revealed"
+      ]
+    },
+    {
+      "kind": "scripted",
+      "text": "You may play lands from the top of your library.",
+      "optional": true,
+      "scripted": {
+        "handler": "play_lands_from_top_of_library"
+      },
+      "id": "a2",
+      "prompt": {
+        "title": "Courser of Kruphix: optional",
+        "instruction": "Do you want to use this ability?",
+        "source": {
+          "card": "Courser of Kruphix",
+          "ability": "a2"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "scripted:play_lands_from_top_of_library"
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "Landfall — Whenever a land you control enters, you gain 1 life.",
+      "trigger": {
+        "event": "etb",
+        "subject": {
+          "types": [
+            "land"
+          ],
+          "controller": "you"
+        }
+      },
+      "steps": [
+        {
+          "kind": "life_change",
+          "who": "you",
+          "lifeDelta": 1
+        }
+      ],
+      "id": "a3",
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

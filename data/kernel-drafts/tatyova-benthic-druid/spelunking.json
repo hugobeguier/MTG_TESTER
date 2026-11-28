@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this enchantment enters, draw a card, then you may put a land card from your hand onto the battlefield. If you put a Cave onto the battlefield this way, you gain 4 life.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1,
+          "src": 0
+        },
+        {
+          "kind": "choose",
+          "from": {
+            "types": [
+              "land"
+            ],
+            "zone": "hand",
+            "owner": "you"
+          },
+          "count": 1,
+          "saveAs": "chosen",
+          "optional": true,
+          "src": 0,
+          "prompt": {
+            "title": "Spelunking: optional",
+            "instruction": "Do you want to choose a land card in your hand?",
+            "source": {
+              "card": "Spelunking",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "chosen",
+          "from": "hand",
+          "moveTo": "battlefield",
+          "who": "you",
+          "src": 0
+        },
+        {
+          "kind": "life_change",
+          "who": "you",
+          "lifeDelta": 4,
+          "src": 1,
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "matches",
+              "obj": "chosen",
+              "filter": {
+                "subtypes": [
+                  "Cave"
+                ]
+              }
+            },
+            "src": 1
+          }
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "step:choose",
+        "field:choose.count",
+        "field:choose.from",
+        "field:choose.saveAs",
+        "field:move_card_zone.from",
+        "field:move_card_zone.what",
+        "predicate:matches"
+      ]
+    },
+    {
+      "kind": "replacement",
+      "text": "Lands you control enter untapped.",
+      "replacement": {
+        "event": "would_enter",
+        "subject": {
+          "types": [
+            "land"
+          ],
+          "controller": "you"
+        },
+        "result": {
+          "mode": "modify",
+          "set": {
+            "tapped": false
+          }
+        }
+      },
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_enter"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

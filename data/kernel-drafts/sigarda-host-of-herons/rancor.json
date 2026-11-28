@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Enchant creature",
+      "keyword": {
+        "name": "enchant"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Rancor: choose a target",
+            "instruction": "Choose target creature.",
+            "source": {
+              "card": "Rancor",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "keyword:enchant"
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature gets +2/+0 and has trample.",
+      "static": {
+        "affects": "enchanted",
+        "modify": [
+          {
+            "pt": {
+              "power": 2,
+              "toughness": 0
+            }
+          },
+          {
+            "grant": "trample"
+          }
+        ]
+      },
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When this Aura is put into a graveyard from the battlefield, return it to its owner's hand.",
+      "trigger": {
+        "event": "leaves",
+        "subject": "self",
+        "fromZone": "battlefield",
+        "toZone": "graveyard"
+      },
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "self",
+          "from": "graveyard",
+          "moveTo": "hand"
+        }
+      ],
+      "id": "a3",
+      "implementation": "needed",
+      "needs": [
+        "trigger:leaves",
+        "trigger:zones",
+        "field:move_card_zone.from"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

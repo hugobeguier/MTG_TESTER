@@ -1,0 +1,334 @@
+{
+  "deck": "Tatyova, Benthic Druid",
+  "cards": [
+    {
+      "slug": "tatyova-benthic-druid",
+      "name": "Tatyova, Benthic Druid"
+    },
+    {
+      "slug": "aesi-tyrant-of-gyre-strait",
+      "name": "Aesi, Tyrant of Gyre Strait"
+    },
+    {
+      "slug": "an-offer-you-can-t-refuse",
+      "name": "An Offer You Can't Refuse"
+    },
+    {
+      "slug": "ancient-greenwarden",
+      "name": "Ancient Greenwarden"
+    },
+    {
+      "slug": "arcane-denial",
+      "name": "Arcane Denial"
+    },
+    {
+      "slug": "arcane-signet",
+      "name": "Arcane Signet"
+    },
+    {
+      "slug": "ashaya-soul-of-the-wild",
+      "name": "Ashaya, Soul of the Wild"
+    },
+    {
+      "slug": "avenger-of-zendikar",
+      "name": "Avenger of Zendikar"
+    },
+    {
+      "slug": "azusa-lost-but-seeking",
+      "name": "Azusa, Lost but Seeking"
+    },
+    {
+      "slug": "breeding-pool",
+      "name": "Breeding Pool"
+    },
+    {
+      "slug": "broken-bond",
+      "name": "Broken Bond"
+    },
+    {
+      "slug": "brokers-hideout",
+      "name": "Brokers Hideout"
+    },
+    {
+      "slug": "burgeoning",
+      "name": "Burgeoning"
+    },
+    {
+      "slug": "command-tower",
+      "name": "Command Tower"
+    },
+    {
+      "slug": "conduit-of-worlds",
+      "name": "Conduit of Worlds"
+    },
+    {
+      "slug": "counterspell",
+      "name": "Counterspell"
+    },
+    {
+      "slug": "courser-of-kruphix",
+      "name": "Courser of Kruphix"
+    },
+    {
+      "slug": "crop-rotation",
+      "name": "Crop Rotation"
+    },
+    {
+      "slug": "crucible-of-worlds",
+      "name": "Crucible of Worlds"
+    },
+    {
+      "slug": "cultivate",
+      "name": "Cultivate"
+    },
+    {
+      "slug": "cultivator-colossus",
+      "name": "Cultivator Colossus"
+    },
+    {
+      "slug": "cyclonic-rift",
+      "name": "Cyclonic Rift"
+    },
+    {
+      "slug": "dreamroot-cascade",
+      "name": "Dreamroot Cascade"
+    },
+    {
+      "slug": "druid-class",
+      "name": "Druid Class"
+    },
+    {
+      "slug": "dryad-of-the-ilysian-grove",
+      "name": "Dryad of the Ilysian Grove"
+    },
+    {
+      "slug": "entish-restoration",
+      "name": "Entish Restoration"
+    },
+    {
+      "slug": "eternal-witness",
+      "name": "Eternal Witness"
+    },
+    {
+      "slug": "evolving-wilds",
+      "name": "Evolving Wilds"
+    },
+    {
+      "slug": "exploration",
+      "name": "Exploration"
+    },
+    {
+      "slug": "explore",
+      "name": "Explore"
+    },
+    {
+      "slug": "fabled-passage",
+      "name": "Fabled Passage"
+    },
+    {
+      "slug": "farseek",
+      "name": "Farseek"
+    },
+    {
+      "slug": "flooded-grove",
+      "name": "Flooded Grove"
+    },
+    {
+      "slug": "forest",
+      "name": "Forest"
+    },
+    {
+      "slug": "growth-spiral",
+      "name": "Growth Spiral"
+    },
+    {
+      "slug": "harrow",
+      "name": "Harrow"
+    },
+    {
+      "slug": "heroic-intervention",
+      "name": "Heroic Intervention"
+    },
+    {
+      "slug": "hinterland-harbor",
+      "name": "Hinterland Harbor"
+    },
+    {
+      "slug": "beast-within",
+      "name": "Beast Within"
+    },
+    {
+      "slug": "icetill-explorer",
+      "name": "Icetill Explorer"
+    },
+    {
+      "slug": "island",
+      "name": "Island"
+    },
+    {
+      "slug": "kodama-s-reach",
+      "name": "Kodama's Reach"
+    },
+    {
+      "slug": "llanowar-scout",
+      "name": "Llanowar Scout"
+    },
+    {
+      "slug": "loot-exuberant-explorer",
+      "name": "Loot, Exuberant Explorer"
+    },
+    {
+      "slug": "lotus-cobra",
+      "name": "Lotus Cobra"
+    },
+    {
+      "slug": "misty-rainforest",
+      "name": "Misty Rainforest"
+    },
+    {
+      "slug": "mossborn-hydra",
+      "name": "Mossborn Hydra"
+    },
+    {
+      "slug": "myriad-landscape",
+      "name": "Myriad Landscape"
+    },
+    {
+      "slug": "mystic-sanctuary",
+      "name": "Mystic Sanctuary"
+    },
+    {
+      "slug": "nature-s-lore",
+      "name": "Nature's Lore"
+    },
+    {
+      "slug": "negate",
+      "name": "Negate"
+    },
+    {
+      "slug": "nissa-who-shakes-the-world",
+      "name": "Nissa, Who Shakes the World"
+    },
+    {
+      "slug": "oracle-of-mul-daya",
+      "name": "Oracle of Mul Daya"
+    },
+    {
+      "slug": "planar-engineering",
+      "name": "Planar Engineering"
+    },
+    {
+      "slug": "pongify",
+      "name": "Pongify"
+    },
+    {
+      "slug": "rampaging-baloths",
+      "name": "Rampaging Baloths"
+    },
+    {
+      "slug": "rampant-growth",
+      "name": "Rampant Growth"
+    },
+    {
+      "slug": "ramunap-excavator",
+      "name": "Ramunap Excavator"
+    },
+    {
+      "slug": "rejuvenating-springs",
+      "name": "Rejuvenating Springs"
+    },
+    {
+      "slug": "reliquary-tower",
+      "name": "Reliquary Tower"
+    },
+    {
+      "slug": "retreat-to-coralhelm",
+      "name": "Retreat to Coralhelm"
+    },
+    {
+      "slug": "roiling-regrowth",
+      "name": "Roiling Regrowth"
+    },
+    {
+      "slug": "sakura-tribe-elder",
+      "name": "Sakura-Tribe Elder"
+    },
+    {
+      "slug": "sakura-tribe-scout",
+      "name": "Sakura-Tribe Scout"
+    },
+    {
+      "slug": "scute-swarm",
+      "name": "Scute Swarm"
+    },
+    {
+      "slug": "simic-growth-chamber",
+      "name": "Simic Growth Chamber"
+    },
+    {
+      "slug": "skyshroud-claim",
+      "name": "Skyshroud Claim"
+    },
+    {
+      "slug": "sol-ring",
+      "name": "Sol Ring"
+    },
+    {
+      "slug": "spelunking",
+      "name": "Spelunking"
+    },
+    {
+      "slug": "splendid-reclamation",
+      "name": "Splendid Reclamation"
+    },
+    {
+      "slug": "springbloom-druid",
+      "name": "Springbloom Druid"
+    },
+    {
+      "slug": "springheart-nantuko",
+      "name": "Springheart Nantuko"
+    },
+    {
+      "slug": "temple-of-mystery",
+      "name": "Temple of Mystery"
+    },
+    {
+      "slug": "terramorphic-expanse",
+      "name": "Terramorphic Expanse"
+    },
+    {
+      "slug": "three-visits",
+      "name": "Three Visits"
+    },
+    {
+      "slug": "tireless-provisioner",
+      "name": "Tireless Provisioner"
+    },
+    {
+      "slug": "traveling-chocobo",
+      "name": "Traveling Chocobo"
+    },
+    {
+      "slug": "wayward-swordtooth",
+      "name": "Wayward Swordtooth"
+    },
+    {
+      "slug": "yavimaya-coast",
+      "name": "Yavimaya Coast"
+    },
+    {
+      "slug": "yavimaya-cradle-of-growth",
+      "name": "Yavimaya, Cradle of Growth"
+    },
+    {
+      "slug": "zendikar-s-roil",
+      "name": "Zendikar's Roil"
+    }
+  ],
+  "decisions": [
+    "I Hate Mondays is the Secret Lair flavor name of Beast Within (oracle text from the Scryfall API: 'Destroy target permanent. Its controller creates a 3/3 green Beast creature token.'). The deck lists the flavor name; the kernel resolves it to Beast Within (FLAVOR_NAMES in src/kernel/observer/draftLookup.ts) and the pack uses the Beast Within draft.",
+    "New kernel pieces for this deck: class_level trigger event (chapters:[3]), bestow (cast option id 'bestow', GameObject.bestowed), ascend / city's blessing (stat city_blessing), play_with_top_card_revealed + play_lands_from_top_of_library, extra_etb_trigger params {land, subtypes}, tapped_for_mana_bonus (Nissa), player flags extra_land_drop and cant_cast (Explore, Conduit of Worlds), static abilities granted by effects (Druid Class level 3).",
+    "Springheart Nantuko: the 'may pay {1}{G} if attached to a creature you control' is the copy step's optionalCost + its matches-enchanted condition; the Insect is made when no token copy was created."
+  ]
+}

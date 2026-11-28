@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Enchant creature",
+      "keyword": {
+        "name": "enchant"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Bear Umbra: choose a target",
+            "instruction": "Choose target creature.",
+            "source": {
+              "card": "Bear Umbra",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "keyword:enchant"
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature gets +2/+2 and has \"Whenever this creature attacks, untap all lands you control.\"",
+      "static": {
+        "affects": "enchanted",
+        "modify": [
+          {
+            "pt": {
+              "power": 2,
+              "toughness": 2
+            }
+          },
+          {
+            "grantAbility": {
+              "kind": "triggered",
+              "text": "Whenever this creature attacks, untap all lands you control.",
+              "trigger": {
+                "event": "attack",
+                "subject": "self"
+              },
+              "steps": [
+                {
+                  "kind": "untap_target",
+                  "all": true,
+                  "filter": {
+                    "types": [
+                      "land"
+                    ],
+                    "controller": "you"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "kind": "keyword",
+      "text": "Umbra armor (If enchanted creature would be destroyed, instead remove all damage from it and destroy this Aura.)",
+      "keyword": {
+        "name": "umbra armor"
+      },
+      "id": "a3",
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

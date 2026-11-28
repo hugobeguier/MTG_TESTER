@@ -1,0 +1,353 @@
+{
+  "deck": "Edric, Spymaster of Trest",
+  "cards": [
+    {
+      "slug": "alchemist-s-refuge",
+      "name": "Alchemist's Refuge"
+    },
+    {
+      "slug": "an-offer-you-can-t-refuse",
+      "name": "An Offer You Can't Refuse"
+    },
+    {
+      "slug": "arcane-denial",
+      "name": "Arcane Denial"
+    },
+    {
+      "slug": "arcane-signet",
+      "name": "Arcane Signet"
+    },
+    {
+      "slug": "beast-within",
+      "name": "Beast Within"
+    },
+    {
+      "slug": "bident-of-thassa",
+      "name": "Bident of Thassa"
+    },
+    {
+      "slug": "boseiju-who-endures",
+      "name": "Boseiju, Who Endures"
+    },
+    {
+      "slug": "botanical-sanctum",
+      "name": "Botanical Sanctum"
+    },
+    {
+      "slug": "brainstorm",
+      "name": "Brainstorm"
+    },
+    {
+      "slug": "brazen-borrower-petty-theft",
+      "name": "Brazen Borrower // Petty Theft"
+    },
+    {
+      "slug": "breeding-pool",
+      "name": "Breeding Pool"
+    },
+    {
+      "slug": "castle-vantress",
+      "name": "Castle Vantress"
+    },
+    {
+      "slug": "coastal-piracy",
+      "name": "Coastal Piracy"
+    },
+    {
+      "slug": "cold-eyed-selkie",
+      "name": "Cold-Eyed Selkie"
+    },
+    {
+      "slug": "command-tower",
+      "name": "Command Tower"
+    },
+    {
+      "slug": "counterspell",
+      "name": "Counterspell"
+    },
+    {
+      "slug": "craterhoof-behemoth",
+      "name": "Craterhoof Behemoth"
+    },
+    {
+      "slug": "cryptic-command",
+      "name": "Cryptic Command"
+    },
+    {
+      "slug": "cyclonic-rift",
+      "name": "Cyclonic Rift"
+    },
+    {
+      "slug": "delighted-halfling",
+      "name": "Delighted Halfling"
+    },
+    {
+      "slug": "dreamroot-cascade",
+      "name": "Dreamroot Cascade"
+    },
+    {
+      "slug": "dryad-arbor",
+      "name": "Dryad Arbor"
+    },
+    {
+      "slug": "edric-spymaster-of-trest",
+      "name": "Edric, Spymaster of Trest"
+    },
+    {
+      "slug": "elvish-mystic",
+      "name": "Elvish Mystic"
+    },
+    {
+      "slug": "fabled-passage",
+      "name": "Fabled Passage"
+    },
+    {
+      "slug": "faerie-mastermind",
+      "name": "Faerie Mastermind"
+    },
+    {
+      "slug": "faerie-seer",
+      "name": "Faerie Seer"
+    },
+    {
+      "slug": "fierce-guardianship",
+      "name": "Fierce Guardianship"
+    },
+    {
+      "slug": "flooded-grove",
+      "name": "Flooded Grove"
+    },
+    {
+      "slug": "fyndhorn-elves",
+      "name": "Fyndhorn Elves"
+    },
+    {
+      "slug": "hedge-maze",
+      "name": "Hedge Maze"
+    },
+    {
+      "slug": "heroic-intervention",
+      "name": "Heroic Intervention"
+    },
+    {
+      "slug": "hinterland-harbor",
+      "name": "Hinterland Harbor"
+    },
+    {
+      "slug": "imprisoned-in-the-moon",
+      "name": "Imprisoned in the Moon"
+    },
+    {
+      "slug": "invisible-stalker",
+      "name": "Invisible Stalker"
+    },
+    {
+      "slug": "irma-part-time-mutant",
+      "name": "Irma, Part-Time Mutant"
+    },
+    {
+      "slug": "llanowar-elves",
+      "name": "Llanowar Elves"
+    },
+    {
+      "slug": "malcolm-alluring-scoundrel",
+      "name": "Malcolm, Alluring Scoundrel"
+    },
+    {
+      "slug": "mana-drain",
+      "name": "Mana Drain"
+    },
+    {
+      "slug": "mana-leak",
+      "name": "Mana Leak"
+    },
+    {
+      "slug": "mind-stone",
+      "name": "Mind Stone"
+    },
+    {
+      "slug": "miscalculation",
+      "name": "Miscalculation"
+    },
+    {
+      "slug": "mist-cloaked-herald",
+      "name": "Mist-Cloaked Herald"
+    },
+    {
+      "slug": "misty-rainforest",
+      "name": "Misty Rainforest"
+    },
+    {
+      "slug": "mystic-confluence",
+      "name": "Mystic Confluence"
+    },
+    {
+      "slug": "mystic-remora",
+      "name": "Mystic Remora"
+    },
+    {
+      "slug": "mystic-snake",
+      "name": "Mystic Snake"
+    },
+    {
+      "slug": "narset-parter-of-veils",
+      "name": "Narset, Parter of Veils"
+    },
+    {
+      "slug": "nature-s-claim",
+      "name": "Nature's Claim"
+    },
+    {
+      "slug": "ninja-of-the-deep-hours",
+      "name": "Ninja of the Deep Hours"
+    },
+    {
+      "slug": "ohran-frostfang",
+      "name": "Ohran Frostfang"
+    },
+    {
+      "slug": "otawara-soaring-city",
+      "name": "Otawara, Soaring City"
+    },
+    {
+      "slug": "polluted-delta",
+      "name": "Polluted Delta"
+    },
+    {
+      "slug": "ponder",
+      "name": "Ponder"
+    },
+    {
+      "slug": "pongify",
+      "name": "Pongify"
+    },
+    {
+      "slug": "preordain",
+      "name": "Preordain"
+    },
+    {
+      "slug": "psychic-impetus",
+      "name": "Psychic Impetus"
+    },
+    {
+      "slug": "rapid-hybridization",
+      "name": "Rapid Hybridization"
+    },
+    {
+      "slug": "reconnaissance-mission",
+      "name": "Reconnaissance Mission"
+    },
+    {
+      "slug": "rejuvenating-springs",
+      "name": "Rejuvenating Springs"
+    },
+    {
+      "slug": "return-of-the-wildspeaker",
+      "name": "Return of the Wildspeaker"
+    },
+    {
+      "slug": "rogue-s-passage",
+      "name": "Rogue's Passage"
+    },
+    {
+      "slug": "sea-dasher-octopus",
+      "name": "Sea-Dasher Octopus"
+    },
+    {
+      "slug": "siren-stormtamer",
+      "name": "Siren Stormtamer"
+    },
+    {
+      "slug": "skullclamp",
+      "name": "Skullclamp"
+    },
+    {
+      "slug": "slither-blade",
+      "name": "Slither Blade"
+    },
+    {
+      "slug": "snakeskin-veil",
+      "name": "Snakeskin Veil"
+    },
+    {
+      "slug": "snap",
+      "name": "Snap"
+    },
+    {
+      "slug": "sol-ring",
+      "name": "Sol Ring"
+    },
+    {
+      "slug": "spectral-sailor",
+      "name": "Spectral Sailor"
+    },
+    {
+      "slug": "spellstutter-sprite",
+      "name": "Spellstutter Sprite"
+    },
+    {
+      "slug": "swan-song",
+      "name": "Swan Song"
+    },
+    {
+      "slug": "swiftfoot-boots",
+      "name": "Swiftfoot Boots"
+    },
+    {
+      "slug": "sylvan-library",
+      "name": "Sylvan Library"
+    },
+    {
+      "slug": "talisman-of-curiosity",
+      "name": "Talisman of Curiosity"
+    },
+    {
+      "slug": "tamiyo-s-safekeeping",
+      "name": "Tamiyo's Safekeeping"
+    },
+    {
+      "slug": "tetsuko-umezawa-fugitive",
+      "name": "Tetsuko Umezawa, Fugitive"
+    },
+    {
+      "slug": "thieving-skydiver",
+      "name": "Thieving Skydiver"
+    },
+    {
+      "slug": "tishana-s-tidebinder",
+      "name": "Tishana's Tidebinder"
+    },
+    {
+      "slug": "toski-bearer-of-secrets",
+      "name": "Toski, Bearer of Secrets"
+    },
+    {
+      "slug": "triumph-of-the-hordes",
+      "name": "Triumph of the Hordes"
+    },
+    {
+      "slug": "utopia-sprawl",
+      "name": "Utopia Sprawl"
+    },
+    {
+      "slug": "verdant-catacombs",
+      "name": "Verdant Catacombs"
+    },
+    {
+      "slug": "vineglimmer-snarl",
+      "name": "Vineglimmer Snarl"
+    },
+    {
+      "slug": "waterlogged-grove",
+      "name": "Waterlogged Grove"
+    },
+    {
+      "slug": "wilderness-reclamation",
+      "name": "Wilderness Reclamation"
+    },
+    {
+      "slug": "yavimaya-coast",
+      "name": "Yavimaya Coast"
+    }
+  ]
+}

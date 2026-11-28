@@ -179,3 +179,30 @@ for friends is unchanged and ends in the same `kernelStartRef` call.
 `enteredTurn` / `enteredFrom` (agent "cast this turn" heuristics), `phasedOut`, `initiativeSeatId`, token art, restricted mana (`manaUnits`) in the mana pool display, the legacy
 `PendingRuleChoice` prompt shapes (replaced by `TableState.decision`), the per-card `playable` flags that phase 4 adds (`legalActions` has the data), and hover data derived from
 the legacy oracle-text parsers for activated abilities of cards the PACK does not know (they fall back to `displayFromDef`: ability texts joined).
+
+## 6. Soak test: `npm run kernel:soak` (unattended AI-vs-AI batches, zero LLM calls)
+
+```
+npm run kernel:soak -- [--games 6] [--seed 1000] [--turns 40] [--decks "Tatyova, Benthic Druid;Sigarda, Host of Herons;Edric, Spymaster of Trest"]
+                       [--fourth ["The Ur Dragon"]] [--watchdog-ms 300000] [--jobs 2] [--out data/soak/<timestamp>]
+```
+
+Default pod: the three newest decks, 3 seats (`--fourth` adds a 4th seat, bare flag = The Ur Dragon). Game i uses seed S+i and rotates the seating; every game runs in
+its own child process under a wall-clock watchdog (a hang or crash becomes a finding, not a stuck batch); `--jobs` games run in parallel (about 6 s of start-up each).
+**Read `<out>/digest.md` only**; per game, `<out>/g<NN>-s<seed>/` holds `replay.json` (`npm run kernel:replay -- <file>`), `stacklog.txt`, `game.log.txt` (every action
+plus its events), `summary.json`, `findings.json`, `coverage.json`. `data/soak/` is git-ignored.
+
+Code: `scripts/kernel-soak.ts` (runner, game loop), `src/kernel/soak/` (`invariants.ts` state checks, `triggerAudit.ts`, `findings.ts` collector, `digest.ts` grouping
+and markdown, `soak.test.ts`).
+
+Detectors (severity error / suspicious / info):
+- `exception`, `stall`, `hang`, `crash`, `action_cap`: the engine threw (degraded session), the AI threw, nobody to act, a decision answer was refused, more than 400 steps in a turn, wall-clock watchdog.
+- `unresolved`: every distinct `UnresolvedBridge` record (the kernel could not resolve part of a card); `no_effect`: a stack item resolved with "No visible effect".
+- `invariant` (checked after EVERY action): object in two zones / listed twice, id missing, zone list vs object zone, object in no list, card owned by nobody, negative counters / mana / damage, token or spell copy outside battlefield / stack, attachment to something missing or off the battlefield, stack item without source, duplicate stack ids, life not an integer, a player at 0 life who has not lost, lethal commander damage ignored, card count per owner changed, nextId behind.
+- `noop_cast`: the AI's own evaluation signature did not change after a cast / activation (heuristic); `cast_zone`: a spell resolved but the card is stuck on the stack, an instant / sorcery sits on the battlefield, or a permanent spell ended elsewhere (info); `legal_refused`: an action from `legalActions` was refused when dispatched.
+- `trigger_audit` (HEURISTIC, simple triggers only: etb / dies / cast / draw / gain_life / token_created / discard / sacrifice with a subject of self, a player, or a filter of controller + types + another + token): condition events seen in the log vs `trigger_on_stack` events. "met but never triggered" is suspicious (could also be an intervening-if or a prevention effect); "triggered without a matching event" is info. Anything else is not audited.
+- Coverage: per deck, cards never cast / entered / activated / triggered over the batch, split into "drawn but never used" (interesting) and "never drawn".
+
+Digest: header (run settings, games/min), findings grouped BY CARD (oracle text, issue lines with games count and first seed, log excerpt of the first occurrence), sorted by
+severity then number of games; top 40 cards, 4 issue types per card, 12-line excerpts for the first 3 non-info issues of a card (a "Truncated" section says what was cut);
+zero-use coverage; one line per game with the replay command. A known AI limitation is not a finding: only add detectors whose hits are engine / card-data problems.

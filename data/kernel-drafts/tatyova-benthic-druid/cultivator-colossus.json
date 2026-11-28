@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Trample",
+      "keyword": {
+        "name": "trample"
+      },
+      "id": "a1",
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "kind": "static",
+      "text": "Cultivator Colossus's power and toughness are each equal to the number of lands you control.",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "setBasePT": {
+              "power": {
+                "ref": "count",
+                "of": {
+                  "types": [
+                    "land"
+                  ],
+                  "controller": "you"
+                }
+              },
+              "toughness": {
+                "ref": "count",
+                "of": {
+                  "types": [
+                    "land"
+                  ],
+                  "controller": "you"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "static:setBasePT"
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, you may put a land card from your hand onto the battlefield tapped. If you do, draw a card and repeat this process.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "repeat_process",
+          "repeatIf": {
+            "check": "compare",
+            "left": {
+              "ref": "saved_count",
+              "list": "chosen",
+              "zone": "battlefield"
+            },
+            "cmp": {
+              "op": ">=",
+              "value": 1
+            }
+          },
+          "src": 1,
+          "steps": [
+            {
+              "kind": "choose",
+              "from": {
+                "types": [
+                  "land"
+                ],
+                "zone": "hand",
+                "owner": "you"
+              },
+              "count": 1,
+              "saveAs": "chosen",
+              "optional": true,
+              "src": 0,
+              "prompt": {
+                "title": "Cultivator Colossus: optional",
+                "instruction": "Do you want to choose a land card in your hand?",
+                "source": {
+                  "card": "Cultivator Colossus",
+                  "ability": "a3"
+                }
+              }
+            },
+            {
+              "kind": "move_card_zone",
+              "id": "mv",
+              "what": "chosen",
+              "from": "hand",
+              "moveTo": "battlefield",
+              "tapped": true,
+              "who": "you",
+              "src": 0
+            },
+            {
+              "kind": "draw_cards",
+              "who": "you",
+              "amount": 1,
+              "src": 1,
+              "condition": {
+                "when": "on_resolution",
+                "if": {
+                  "check": "compare",
+                  "left": {
+                    "ref": "saved_count",
+                    "list": "chosen",
+                    "zone": "battlefield"
+                  },
+                  "cmp": {
+                    "op": ">=",
+                    "value": 1
+                  }
+                },
+                "src": 1
+              }
+            }
+          ]
+        }
+      ],
+      "id": "a3",
+      "implementation": "needed",
+      "needs": [
+        "step:repeat_process",
+        "field:repeat_process.repeatIf",
+        "field:repeat_process.steps",
+        "step:choose",
+        "field:choose.count",
+        "field:choose.from",
+        "field:choose.saveAs",
+        "field:move_card_zone.from",
+        "field:move_card_zone.tapped",
+        "field:move_card_zone.what",
+        "predicate:compare"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

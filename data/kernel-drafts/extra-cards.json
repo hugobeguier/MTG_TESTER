@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Yavimaya Hollow",
+    "typeLine": "Legendary Land",
+    "oracleText": "{T}: Add {C}.\n{G}, {T}: Regenerate target creature.",
+    "source": "Scryfall API api.scryfall.com/cards/named?exact=Yavimaya Hollow (card absent from data/cards.db)"
+  },
+  {
+    "name": "Triumph of the Hordes",
+    "typeLine": "Sorcery",
+    "manaCost": "{2}{G}{G}",
+    "colors": ["G"],
+    "oracleText": "Until end of turn, creatures you control get +1/+1 and gain trample and infect. (Creatures with infect deal damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
+    "source": "Scryfall API api.scryfall.com/cards/named?exact=Triumph of the Hordes (card absent from data/cards.db)"
+  }
+]

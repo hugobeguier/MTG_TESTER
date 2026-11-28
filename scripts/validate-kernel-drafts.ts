@@ -13,6 +13,7 @@ import { computeImplementation } from "../src/kernel/capabilities";
 import { complexityOf } from "../src/kernel/deckAudit";
 import { describeCost, describeCostReduction, describeFilter, describeManaSpec, setRenderCardName, describeReplacement, describeStatic, describeStep, describeTarget, describeTrigger, generatePrompts } from "../src/kernel/prompts";
 import type { Ability, Card, Step, TargetSpec } from "../src/kernel/schema";
+import { extraCardRows } from "../src/kernel/engine/testdb";
 import { renderForApproval, validateCard } from "../src/kernel/validator";
 
 const args = process.argv.slice(2);
@@ -38,7 +39,8 @@ const onDisk = new Set(readdirSync(dir).filter((f) => f.endsWith(".json") && !f.
 
 for (const entry of index.cards) {
   onDisk.delete(entry.slug);
-  const found = stmt.get(entry.name, entry.name, entry.name) as { oracle_text: string; type_line: string } | undefined;
+  const extra = extraCardRows().find((c) => c.name.toLowerCase() === entry.name.toLowerCase());
+  const found = (stmt.get(entry.name, entry.name, entry.name) as { oracle_text: string; type_line: string } | undefined) ?? (extra ? { oracle_text: extra.oracleText, type_line: extra.typeLine } : undefined);
   const file = path.join(dir, `${entry.slug}.json`);
   let raw: unknown;
   try { raw = JSON.parse(readFileSync(file, "utf8")); } catch (e) {

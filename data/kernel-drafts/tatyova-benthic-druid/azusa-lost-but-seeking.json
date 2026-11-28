@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "static",
+      "text": "You may play two additional lands on each of your turns.",
+      "static": {
+        "affects": "you",
+        "modify": [
+          {
+            "extraLandDrops": 2
+          }
+        ]
+      },
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "static:extraLandDrops"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

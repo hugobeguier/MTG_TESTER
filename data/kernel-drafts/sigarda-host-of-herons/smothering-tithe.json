@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "text": "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+      "kind": "triggered",
+      "trigger": {
+        "event": "draw",
+        "subject": "opponent"
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenName": "Treasure",
+          "tokenCount": 1,
+          "unlessPay": {
+            "payer": "that_player",
+            "cost": [
+              {
+                "mana": "{2}"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "may",
+        "reason": "the opponent's \"may pay {2}\" is the step's unlessPay (payer that_player); the controller makes no choice, so the step is not optional"
+      }
+    ]
+  }
+}

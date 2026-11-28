@@ -18,6 +18,7 @@
     "test": "vitest run",
     "kernel:validate-drafts": "vite-node -c vitest.config.ts scripts/validate-kernel-drafts.ts --",
     "kernel:check-copies": "vite-node -c vitest.config.ts scripts/check-kernel-copies.ts",
+    "kernel:soak": "vite-node -c vitest.config.ts scripts/kernel-soak.ts --",
     "kernel:ai-selfplay": "vite-node -c vitest.config.ts scripts/kernel-ai-selfplay.ts --",
     "kernel:spec": "vite-node -c vitest.config.ts scripts/kernel-spec.ts --",
     "kernel:replay": "vite-node -c vitest.config.ts scripts/kernel-replay.ts --",

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "spell_effect",
+      "text": "Counter target noncreature spell. Its controller creates two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "spell"
+            ],
+            "notTypes": [
+              "creature"
+            ],
+            "zone": "stack"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "An Offer You Can't Refuse: choose a target",
+            "instruction": "Choose target noncreature spell.",
+            "source": {
+              "card": "An Offer You Can't Refuse",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "counter_spell",
+          "target": "t1",
+          "src": 0
+        },
+        {
+          "kind": "create_tokens",
+          "tokenCount": 2,
+          "tokenName": "Treasure",
+          "tokenColors": [
+            "colorless"
+          ],
+          "tokenTypeLine": "Artifact — Treasure",
+          "who": "controller_of_target",
+          "src": 1
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "step:counter_spell",
+        "field:create_tokens.who"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

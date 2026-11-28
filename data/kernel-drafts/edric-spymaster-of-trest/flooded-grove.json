@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "mana",
+      "text": "{T}: Add {C}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{C}"
+          }
+        ]
+      },
+      "id": "a1",
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "kind": "mana",
+      "text": "{G/U}, {T}: Add {G}{G}, {G}{U}, or {U}{U}.",
+      "costs": [
+        {
+          "mana": "{G/U}"
+        },
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{G}{G}"
+          },
+          {
+            "colors": "{G}{U}"
+          },
+          {
+            "colors": "{U}{U}"
+          }
+        ]
+      },
+      "id": "a2",
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

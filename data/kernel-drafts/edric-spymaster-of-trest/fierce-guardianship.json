@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "cast_option",
+      "text": "If you control a commander, you may cast this spell without paying its mana cost.",
+      "implementation": "needed",
+      "needs": [
+        "cast_option"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "spell_effect",
+      "text": "Counter target noncreature spell.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "spell"
+            ],
+            "zone": "stack",
+            "notTypes": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Fierce Guardianship: choose a target",
+            "instruction": "Choose target noncreature spell.",
+            "source": {
+              "card": "Fierce Guardianship",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "counter_spell",
+          "target": "t1"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:counter_spell"
+      ]
+    }
+  ],
+  "castOptions": [
+    {
+      "id": "c1",
+      "kind": "alternative",
+      "from": "hand",
+      "cost": [],
+      "replacesManaCost": true,
+      "optional": true,
+      "condition": {
+        "check": "controls",
+        "filter": {
+          "isCommander": true,
+          "controller": "you"
+        }
+      },
+      "prompt": {
+        "title": "Fierce Guardianship: alternative option",
+        "instruction": "Do you want to cast it using its alternative cost?",
+        "source": {
+          "card": "Fierce Guardianship",
+          "ability": "c1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "cast_option:alternative",
+        "cast_option:conditional"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

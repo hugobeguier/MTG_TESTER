@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever a creature you control deals combat damage to an opponent, you may draw a card.",
+      "trigger": {
+        "event": "deals_combat_damage_to_player",
+        "subject": {
+          "types": [
+            "creature"
+          ],
+          "controller": "you"
+        },
+        "toPlayer": "opponent"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1,
+          "optional": true,
+          "src": 0,
+          "prompt": {
+            "title": "Coastal Piracy: optional",
+            "instruction": "Do you want to draw a card?",
+            "source": {
+              "card": "Coastal Piracy",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

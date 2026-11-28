@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Search your library for an Aura or Equipment card, reveal it, put it into your hand, then shuffle.",
+      "steps": [
+        {
+          "kind": "search_library",
+          "who": "you",
+          "filter": {
+            "anyOf": [
+              {
+                "subtypes": [
+                  "Aura"
+                ]
+              },
+              {
+                "subtypes": [
+                  "Equipment"
+                ]
+              }
+            ]
+          },
+          "count": 1,
+          "to": "hand",
+          "reveal": true,
+          "shuffle": true,
+          "prompt": {
+            "title": "Open the Armory: search",
+            "instruction": "Choose a Aura or Equipment from the library.",
+            "source": {
+              "card": "Open the Armory",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:search_library",
+        "field:search_library.count",
+        "field:search_library.filter",
+        "field:search_library.reveal",
+        "field:search_library.shuffle",
+        "field:search_library.to"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

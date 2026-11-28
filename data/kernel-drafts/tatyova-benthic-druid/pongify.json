@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "spell_effect",
+      "text": "Destroy target creature. It can't be regenerated. Its controller creates a 3/3 green Ape creature token.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Pongify: choose a target",
+            "instruction": "Choose target creature.",
+            "source": {
+              "card": "Pongify",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "srcs": [
+        1
+      ],
+      "steps": [
+        {
+          "kind": "destroy_target",
+          "target": "t1",
+          "noRegenerate": true,
+          "src": 0
+        },
+        {
+          "kind": "create_tokens",
+          "tokenCount": 1,
+          "tokenName": "Ape",
+          "tokenPower": 3,
+          "tokenToughness": 3,
+          "tokenColors": [
+            "green"
+          ],
+          "tokenTypeLine": "Creature — Ape",
+          "who": "controller_of_target",
+          "src": 2
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "field:destroy_target.noRegenerate",
+        "field:create_tokens.who"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

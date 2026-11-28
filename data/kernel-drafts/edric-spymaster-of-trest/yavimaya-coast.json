@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "mana",
+      "text": "{T}: Add {C}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{C}"
+          }
+        ]
+      },
+      "id": "a1",
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "kind": "mana",
+      "text": "{T}: Add {G} or {U}. This land deals 1 damage to you.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{G}"
+          },
+          {
+            "colors": "{U}"
+          }
+        ]
+      },
+      "srcs": [
+        0
+      ],
+      "steps": [
+        {
+          "kind": "damage_target",
+          "who": "you",
+          "amount": 1,
+          "source": "self",
+          "src": 1
+        }
+      ],
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "field:damage_target.source"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

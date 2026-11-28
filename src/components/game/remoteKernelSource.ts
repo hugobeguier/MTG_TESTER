@@ -8,11 +8,13 @@ import { KERNEL_INTENT_NAMES, kernelIntentArity } from "@/lib/multiplayer/kernel
 import type { KernelSeatSnapshot } from "@/lib/multiplayer/kernelSnapshot";
 import { relabelForGuest } from "@/lib/multiplayer/view";
 import type { Choice } from "@/kernel/engine/types";
+import { canConfirm, confirmLabel, selectionHint } from "./kernelDecisionView";
 import type { TableState } from "@/kernel/integration/tableState";
 import type { VisibleCard } from "@/lib/types";
 import type { CardAction, KernelTableSource } from "./kernelTableSource";
 
-export type KernelIntentSend = (name: string, args: unknown[]) => void;
+/** may return a Promise resolving to an error text when the intent could not be delivered to the host; the table toasts it instead of swallowing the click */
+export type KernelIntentSend = (name: string, args: unknown[]) => unknown;
 
 const idOf = (value: unknown): unknown => (typeof value === "object" && value !== null ? (value as { id?: unknown }).id : value);
 
@@ -28,8 +30,11 @@ export class RemoteKernelSource implements KernelTableSource {
 
   /** the host published a newer snapshot (or the sender changed): show it */
   apply(snapshot: KernelSeatSnapshot): void {
+    const keepPick = this.pickOverlay && (this.pickInFlight > 0 || snapshot.ack?.seq === this.pickOverlay.ackAtClick);
     this.snap = snapshot;
     this.overlay = {};
+    if (!keepPick) this.dropOverlay();
+    if (this.localRefusal && snapshot.ack && snapshot.ack.seq > 0) this.localRefusal = undefined; // a newer host answer replaces a delivery failure
     this.ver++;
     for (const l of [...this.listeners]) l();
   }
@@ -39,7 +44,17 @@ export class RemoteKernelSource implements KernelTableSource {
   getVersion = (): number => this.ver;
 
   private get ui() { return this.snap.ui; }
-  private emit(name: string, args: unknown[]): void { if (this.spectator) return; this.send(name, Array.from({ length: kernelIntentArity(name) }, (_, i) => args[i])); }
+  private localRefusal?: { id: number; message: string };
+  private failures = 0;
+  private emit(name: string, args: unknown[], done?: () => void): void {
+    if (this.spectator) { done?.(); return; }
+    const failed = (why: string | undefined): void => { if (!why) return; this.localRefusal = { id: -(++this.failures), message: `Not sent to the host: ${why}` }; this.touch(); };
+    try {
+      const out = this.send(name, Array.from({ length: kernelIntentArity(name) }, (_, i) => args[i]));
+      if (out && typeof (out as Promise<unknown>).then === "function") void (out as Promise<string | undefined>).then((why) => { done?.(); failed(why); }, () => { done?.(); failed("the connection failed"); });
+      else done?.();
+    } catch { done?.(); failed("the connection failed"); }
+  }
 
   get human(): string { return this.ui?.human ?? this.snap.view.table.session.seats[0]?.id ?? ""; }
   /** a spectator is not seated: nothing they click is sent */
@@ -48,7 +63,7 @@ export class RemoteKernelSource implements KernelTableSource {
   set selectedCardId(v: string | undefined) { this.overlay.selected = { v }; }
   get inspectedCard(): VisibleCard | undefined { return this.overlay.inspected ? this.overlay.inspected.v : this.ui?.inspectedCard; }
   set inspectedCard(v: VisibleCard | undefined) { this.overlay.inspected = { v }; }
-  get refusal(): { id: number; message: string } | undefined { return this.snap.ack?.error ? { id: this.snap.ack.seq, message: this.snap.ack.error } : this.ui?.refusal; }
+  get refusal(): { id: number; message: string } | undefined { return this.localRefusal ?? (this.snap.ack?.error ? { id: this.snap.ack.seq, message: this.snap.ack.error } : this.ui?.refusal); }
 
   private shown?: { snap: KernelSeatSnapshot; table: TableState };
   /** the table UI treats the first human seat as "me": relabel so that is this friend's seat (a spectator watches from the first human's chair, hand hidden), as the legacy guest does */
@@ -78,19 +93,52 @@ export class RemoteKernelSource implements KernelTableSource {
   isPacing = (): boolean => false;
   skipPacing = (): void => undefined;
 
+  // Optimistic board pick: a click shows at once (selection, "Selected n (choose k)", Confirm enabled) and is cleared when the host's snapshot that carries its answer arrives.
+  // The overlay survives snapshots that were published before the host ran the click (their ack is still the one seen at click time) and times out if the host never answers.
+  private pickOverlay?: { decisionKey: string; cards: string[]; seats: string[]; ackAtClick: number | undefined; timer?: ReturnType<typeof setTimeout> };
+  private pickInFlight = 0;
+  private dropOverlay(): void { if (this.pickOverlay?.timer) clearTimeout(this.pickOverlay.timer); this.pickOverlay = undefined; }
+  private pickKey(p: { legalCardIds: string[]; legalSeatIds: string[]; title: string }): string { return `${this.snap.view.table.decision?.id ?? ""}|${p.title}|${p.legalCardIds.join(",")}|${p.legalSeatIds.join(",")}`; }
+
   boardPick = (): KernelBoardPick | undefined => {
     const p = this.ui?.boardPick;
     if (!p) return undefined;
     const { hasCancel, hasList, ...data } = p;
+    const key = this.pickKey(p);
+    const ov = this.pickOverlay?.decisionKey === key ? this.pickOverlay : undefined;
+    const local = ov && data.max !== undefined && data.min !== undefined;
+    const cards = local ? ov!.cards : data.selectedCardIds, seats = local ? ov!.seats : data.selectedSeatIds;
+    const n = cards.length + seats.length;
+    const range = { min: data.min ?? 0, max: data.max ?? 0, repeatable: false };
+    const shown = local ? { selectedCardIds: cards, selectedSeatIds: seats, summary: selectionHint(range, new Array(n).fill("")), canConfirm: canConfirm(range, new Array(n).fill("")), confirmLabel: confirmLabel(range, new Array(n).fill("")) } : {};
+    const toggle = (kind: "cards" | "seats", id: string, legal: string[]): void => {
+      if (data.max === undefined || data.min === undefined || !legal.includes(id)) return;
+      // a token STACK is one card on the table: each click adds one more member (the host knows which), so it cannot be toggled locally; wait for the host's answer
+      if (kind === "cards" && this.table().session.seats.some((seat) => seat.board.battlefield.some((c) => c.id === id && (c.stackCount ?? 1) > 1))) { this.dropOverlay(); return; }
+      const cur = this.pickOverlay?.decisionKey === key ? this.pickOverlay : { decisionKey: key, cards: [...data.selectedCardIds], seats: [...data.selectedSeatIds], ackAtClick: this.snap.ack?.seq };
+      const all = [...cur.cards.map((c) => ["cards", c] as const), ...cur.seats.map((c) => ["seats", c] as const)];
+      const has = all.some(([k, x]) => k === kind && x === id);
+      let next = all;
+      if (has) next = all.filter(([k, x]) => !(k === kind && x === id));
+      else if (data.max === 1) next = [[kind, id]];
+      else if (all.length < data.max) next = [...all, [kind, id]];
+      if (cur.timer) clearTimeout(cur.timer);
+      this.pickOverlay = { decisionKey: key, cards: next.filter(([k]) => k === "cards").map(([, x]) => x), seats: next.filter(([k]) => k === "seats").map(([, x]) => x), ackAtClick: cur.ackAtClick, timer: setTimeout(() => { this.dropOverlay(); this.touch(); }, 4000) };
+      this.touch();
+    };
     return {
-      ...data,
-      onToggleCard: (cardId) => this.emit("pickToggleCard", [cardId]),
-      onToggleSeat: (seatId) => this.emit("pickToggleSeat", [seatId]),
-      onConfirm: () => this.emit("pickConfirm", []),
+      ...data, ...shown,
+      onToggleCard: (cardId) => { toggle("cards", cardId, data.legalCardIds); this.emitPick("pickToggleCard", [cardId]); },
+      onToggleSeat: (seatId) => { toggle("seats", seatId, data.legalSeatIds); this.emitPick("pickToggleSeat", [seatId]); },
+      onConfirm: () => { if (!(local ? canConfirm(range, new Array(n).fill("")) : data.canConfirm)) return; this.emit("pickConfirm", []); }, // the button is disabled then; Enter must not send either
       ...(hasCancel ? { onCancel: () => this.emit("pickCancel", []) } : {}),
       ...(hasList ? { onList: () => this.emit("pickList", []) } : {})
     };
   };
+  private emitPick(name: string, args: unknown[]): void {
+    this.pickInFlight++;
+    this.emit(name, args, () => { this.pickInFlight = Math.max(0, this.pickInFlight - 1); });
+  }
 
   combatProps = (): Record<string, unknown> => {
     const combat = { ...(this.ui?.combat ?? {}) };

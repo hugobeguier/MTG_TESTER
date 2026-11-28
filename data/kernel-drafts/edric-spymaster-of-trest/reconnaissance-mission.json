@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever a creature you control deals combat damage to a player, you may draw a card.",
+      "optional": true,
+      "trigger": {
+        "event": "deals_combat_damage_to_player",
+        "subject": {
+          "types": [
+            "creature"
+          ],
+          "controller": "you"
+        }
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1
+        }
+      ],
+      "prompt": {
+        "title": "Reconnaissance Mission: optional",
+        "instruction": "Do you want to draw a card?",
+        "source": {
+          "card": "Reconnaissance Mission",
+          "ability": "a1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "Cycling {2} ({2}, Discard this card: Draw a card.)",
+      "zone": "hand",
+      "keyword": {
+        "name": "cycling",
+        "param": "{2}"
+      },
+      "costs": [
+        {
+          "mana": "{2}"
+        },
+        {
+          "discard": "self",
+          "count": 1
+        }
+      ],
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "zone:hand",
+        "cost:discard"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

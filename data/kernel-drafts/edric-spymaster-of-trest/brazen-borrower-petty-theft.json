@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Brazen Borrower: Flash",
+      "keyword": {
+        "name": "flash"
+      },
+      "face": "Brazen Borrower",
+      "implementation": "needed",
+      "needs": [
+        "face"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      },
+      "face": "Brazen Borrower",
+      "implementation": "needed",
+      "needs": [
+        "face"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "static",
+      "text": "This creature can block only creatures with flying.",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "blockOnly": {
+              "with": [
+                "flying"
+              ]
+            }
+          }
+        ]
+      },
+      "face": "Brazen Borrower",
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "static:blockOnly",
+        "face"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "spell_effect",
+      "text": "Return target nonland permanent an opponent controls to its owner's hand.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "permanent"
+            ],
+            "notTypes": [
+              "land"
+            ],
+            "controller": "opponent"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Brazen Borrower // Petty Theft: choose a target",
+            "instruction": "Choose target nonland permanent an opponent controls.",
+            "source": {
+              "card": "Brazen Borrower // Petty Theft",
+              "ability": "a4"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "bounce_target",
+          "target": "t1",
+          "src": 0
+        }
+      ],
+      "face": "Petty Theft",
+      "implementation": "needed",
+      "needs": [
+        "face"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "only",
+        "reason": "can block only creatures with flying is the static blockOnly modifier (a restriction on which attackers it may block), not a timing or mana restriction"
+      }
+    ]
+  }
+}

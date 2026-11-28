@@ -23,7 +23,7 @@ import { lookTopStep, revealStep, searchPickStep, searchStep } from "./library";
 import { repeatStep } from "./repeat";
 import { unlessDiscardHandler, unlessHandler, unlessPaySupported, type UnlessPay } from "./unlesspay";
 import { addMana } from "./mana";
-import { cantBeCountered, invalidateIndex } from "./layers";
+import { cantBeCountered, invalidateIndex, sacrificeBlockedFor } from "./layers";
 import { attachStep } from "./attach";
 import { checkCounterAnswer, counterSpec } from "./counters7";
 import { copyStep } from "./copy";
@@ -31,9 +31,11 @@ import { transformStep } from "./faces";
 import { delayedStep, grantToPlayers, isDurablePermission, permissionStep } from "./durablesteps";
 import { saveList, setResult } from "./saved";
 import { regenerates } from "./regen";
+import { umbraArmor } from "./umbra";
 import { addCommanderDamage, isCommanderObj } from "./commander";
 import { INTERNAL7, STEPS7, steps7 } from "./steps7";
 import { INTERNAL11, STEPS11 } from "./step11";
+import { INTERNAL_MUTATE } from "./mutate";
 import { addDurable, expiryFor, hasFlag, SUPPORTED_DURABLE_DURATIONS } from "./durable";
 import { countersTransferSteps, INTERNAL6, STEPS6, wrapRevealStep } from "./steps6";
 
@@ -85,6 +87,7 @@ export function dealDamage(r: Run, env: Env | undefined, source: string | undefi
   const ev = applyReplacements(r, { kind: "damage", source, target, amount, combat });
   if (ev.cancelled || ev.kind !== "damage" || ev.amount <= 0) { emit(r, { type: "damage_prevented", source, target, amount }); runAfter(r, ev); return 0; }
   amount = ev.amount;
+  if (ev.target !== target) { const redirected = dealDamage(r, env, source, ev.target, amount, combat); runAfter(r, ev); return redirected; } // redirected (Pariah): the new recipient's own replacements / protection apply
   if (isObjId(target) && protectedFrom(r, target, source)) { emit(r, { type: "damage_prevented", source, target, amount }); return 0; } // protection (protection.ts)
   let dealt = 0;
   const srcLive = source ? tryObj(r, source) : undefined;
@@ -119,9 +122,18 @@ export function destroyObject(r: Run, id: ObjId, noRegen = false): boolean {
   if (!o || o.zone !== "battlefield") return false;
   if (hasKeyword(r, id, "indestructible")) { emit(r, { type: "destroy_prevented", id }); return false; }
   if (!noRegen && regenerates(r, id)) return false;
+  if (umbraArmor(r, id)) return false;
   emit(r, { type: "destroyed", id });
   moveObject(r, id, "graveyard");
   return true;
+}
+
+/** The cards a discard step just discarded, readable by later steps of the same ability as the ref "discarded" ("you may cast the discarded card"). Does not touch what "chosen" means. */
+function noteDiscarded(r: Run, env: Env, ids: ObjId[]): void {
+  const live = ids.filter((id) => tryObj(r, id)?.zone === "graveyard");
+  env.chosen.discarded = [...(env.chosen.discarded ?? []), ...live];
+  const ts = (env.savedTs ??= {});
+  for (const id of live) ts[id] = tryObj(r, id)!.timestamp;
 }
 
 export function discardCard(r: Run, pid: PlayerId, id: ObjId): void {
@@ -319,9 +331,9 @@ const STEPS: Record<string, StepSpec> = {
     run: (r, ex, step) => ({ push: players(r, ex.env, step).map((p) => ({ kind: "__discard" as never, player: p, n: qty(r, ex.env, step), prompt: step.prompt, stepId: step.id }) as Step) })
   },
   tap_target: {
-    fields: ["target"],
+    fields: ["target", "all", "filter"],
     run: (r, ex, step) => {
-      for (const t of refs(r, ex.env, step)) {
+      for (const t of (step.all ? objectsMatching(r, (step.filter ?? {}) as ObjectFilter, ex.env) : refs(r, ex.env, step))) { // all + filter = a group ("tap all creatures your opponents control")
         if (r.entering?.id === t) { r.entering.tapped = true; continue; } // "enters tapped" decided while it is entering
         const o = tryObj(r, t);
         if (o && o.zone === "battlefield" && !o.tapped) { o.tapped = true; emit(r, { type: "tap", id: t }); }
@@ -381,9 +393,18 @@ const STEPS: Record<string, StepSpec> = {
           return "done";
         }
       }
+      if (step.duration === "while_source_on_battlefield") { // "loses all abilities for as long as this creature remains on the battlefield" (Tishana's Tidebinder): the effect ends when the source leaves
+        const ms = (step.modify ?? []) as Array<Record<string, unknown>>;
+        const src = tryObj(r, ex.env.source);
+        if (!step.target || ms.length !== 1 || !("lose" in ms[0])) throw new Unsupported("duration:while_source_on_battlefield");
+        if (!src || src.zone !== "battlefield" || (ex.env.item.trigger?.sourceTs !== undefined && ex.env.item.trigger.sourceTs !== src.timestamp)) return "done"; // the source already left: nothing to hold the effect up
+        for (const id0 of refs(r, ex.env, step)) { const cs = ex.env.counteredSources?.[id0]; const id = cs ? cs.id : id0; const o = tryObj(r, id); if (!o || o.zone !== "battlefield" || (cs && cs.ts !== o.timestamp)) continue; r.s.effects.push({ id: `e${r.s.effects.length}_${r.s.clock}`, timestamp: tick(r), objectId: id, objectTimestamp: o.timestamp, lose: String(ms[0].lose), until: "leaves", whileSource: { id: src.id, ts: src.timestamp } }); emit(r, { type: "effect_added", id, lose: String(ms[0].lose) }); }
+        invalidateIndex(r);
+        return "done";
+      }
       requireEot(step);
       // mass form ("creatures you control gain indestructible until end of turn"): the filter picks the permanents, `who` is only whose perspective it is
-      const mods = ((step.modify ?? []) as Array<Record<string, unknown>>).map((m) => (m.cant === "be_blocked" && Object.keys(m).length === 1 ? { grant: "unblockable" } : m)); // "it can't be blocked this turn" = unblockable for the turn
+      const mods = ((step.modify ?? []) as Array<Record<string, unknown>>).map((m) => (m.cant === "be_blocked" && Object.keys(m).length === 1 ? { grant: "unblockable" } : m.mustAttack === true && Object.keys(m).length === 1 ? { grant: "attacks each combat if able" } : m)); // "it can't be blocked this turn" = unblockable for the turn
       const GRANTABLE = ["grant", "lose", "setBasePT", "addTypes", "setTypes", "setColors", "addColors", "pt"];
       for (const m of mods) if (Object.keys(m).length !== 1 || !GRANTABLE.includes(Object.keys(m)[0])) throw new Unsupported(`field:grant_effect.modify.${Object.keys(m)[0]}`);
       const until = step.duration === undefined ? "leaves" as const : "end_of_turn" as const; // no duration in the text = the effect lasts as long as the object stays that permanent (Zur: "becomes a creature"; Memnarch: "lasts indefinitely")
@@ -473,17 +494,17 @@ const STEPS: Record<string, StepSpec> = {
       const env = ex.env;
       if (step.all) { // "each player sacrifices all ...": every matching permanent each listed player controls
         const keep = step.except ? refs(r, env, { ...step, target: step.except } as Step) : []; // "sacrifices the rest" (Promise of Loyalty)
-        for (const p of players(r, env, step)) for (const id of objectsMatching(r, (step.filter ?? {}) as ObjectFilter, env)) if (tryObj(r, id)?.controller === p && !keep.includes(id)) sacrificeObject(r, id);
+        for (const p of players(r, env, step)) for (const id of objectsMatching(r, (step.filter ?? {}) as ObjectFilter, env)) if (tryObj(r, id)?.controller === p && !keep.includes(id) && !sacrificeBlockedFor(r, p, env.controller)) sacrificeObject(r, id);
         return "done";
       }
       if (step.target) {
         // an explicit object ("chosen": Disciple of Bolas): sacrifice it, later steps read what it was as `sacrificed` (last-known information)
-        const ids = refs(r, env, step);
+        const ids = refs(r, env, step).filter((id) => { const c = tryObj(r, id)?.controller; return !(c && sacrificeBlockedFor(r, c, env.controller)); }); // Sigarda
         for (const id of ids) sacrificeObject(r, id);
         if (step.target !== "self") env.sacrificed = ids;
         return "done";
       }
-      return { push: players(r, env, step).map((p) => ({ kind: "__sacrifice" as never, player: p, n: qty(r, env, step), filter: step.filter, greatestPower: step.greatestPower, prompt: step.prompt, stepId: step.id }) as Step) };
+      return { push: players(r, env, step).filter((p) => !sacrificeBlockedFor(r, p, env.controller)).map((p) => ({ kind: "__sacrifice" as never, player: p, n: qty(r, env, step), filter: step.filter, greatestPower: step.greatestPower, prompt: step.prompt, stepId: step.id }) as Step) };
     }
   },
   attach: attachStep,
@@ -508,7 +529,7 @@ const STEPS: Record<string, StepSpec> = {
     }
   },
   counter_spell: {
-    fields: ["target"],
+    fields: ["target", "sourceTypes"],
     run: (r, ex, step) => {
       for (const t of refs(r, ex.env, step)) {
         const i = r.s.stack.findIndex((it) => it.objectId === t || it.id === t); // a spell, or (ward) an ability on the stack
@@ -517,6 +538,13 @@ const STEPS: Record<string, StepSpec> = {
         const [item] = r.s.stack.splice(i, 1);
         emit(r, { type: "spell_countered", id: t, by: ex.env.source, controller: item.controller, item: item.id, left: r.s.stack.length, ...(item.objectId ? {} : { ability: true, source: item.sourceId }) });
         if (item.objectId) moveObject(r, t, "graveyard");
+        else if (step.sourceTypes) { // Tishana's Tidebinder: remember the permanent behind each countered ability (env.counteredSources, by stack item id); a later grant_effect on that target strips it
+          const types = (step.sourceTypes as string[]).map((x) => x.toLowerCase());
+          const victim = tryObj(r, item.sourceId);
+          if (victim && victim.zone === "battlefield" && chars(r, victim.id).types.some((x) => types.includes(x))) {
+            (ex.env.counteredSources ??= {})[item.id] = { id: victim.id, ts: victim.timestamp };
+          }
+        }
       }
       return "done";
     }
@@ -634,6 +662,7 @@ const INTERNAL: Record<string, Handler> = {
   ...INTERNAL6,
   ...INTERNAL7,
   ...INTERNAL11,
+  ...INTERNAL_MUTATE,
   __part: (_r, ex, step) => { ex.env.targets = ex.env.item.parts[Number(step.index)].targets; return "done"; },
   __torment_choice: (r, ex, step, answer) => {
     const pid = String(step.player);
@@ -724,11 +753,12 @@ const INTERNAL: Record<string, Handler> = {
     const n = Math.min(Number(step.n), hand.length);
     if (n <= 0) return "done"; // nothing to discard: "if you do" is false (the step only counts as done for the players that discarded)
     noteDone(ex.env, step, pid);
-    if (n === hand.length) { for (const id of [...hand]) discardCard(r, pid, id); return "done"; }
+    if (n === hand.length) { const all = [...hand]; for (const id of all) discardCard(r, pid, id); noteDiscarded(r, ex.env, all); return "done"; }
     const spec: AskSpec = { kind: "choose_cards", player: pid, prompt: (step.prompt as Prompt | undefined) ?? fallbackPrompt(r, ex.env, "discard", `Choose ${n} card${n === 1 ? "" : "s"} to discard.`), options: cardOptions(r, hand), min: n, max: n };
     const d = decide(spec, answer);
     if ("ask" in d) return d;
     for (const id of d.ids) discardCard(r, pid, id);
+    noteDiscarded(r, ex.env, d.ids);
     return "done";
   },
   __connive_discard: (r, ex, step, answer) => {

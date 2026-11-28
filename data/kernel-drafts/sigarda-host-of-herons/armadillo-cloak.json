@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Enchant creature",
+      "keyword": {
+        "name": "enchant"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Armadillo Cloak: choose a target",
+            "instruction": "Choose target creature.",
+            "source": {
+              "card": "Armadillo Cloak",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "keyword:enchant"
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature gets +2/+2 and has trample.",
+      "static": {
+        "affects": "enchanted",
+        "modify": [
+          {
+            "pt": {
+              "power": 2,
+              "toughness": 2
+            }
+          },
+          {
+            "grant": "trample"
+          }
+        ]
+      },
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "Whenever enchanted creature deals damage, you gain that much life.",
+      "trigger": {
+        "event": "deals_damage",
+        "subject": "enchanted"
+      },
+      "steps": [
+        {
+          "kind": "life_change",
+          "who": "you",
+          "amount": {
+            "ref": "event_amount"
+          }
+        }
+      ],
+      "id": "a3",
+      "implementation": "needed",
+      "needs": [
+        "trigger:deals_damage",
+        "trigger:subject",
+        "quantity:event_amount",
+        "field:life_change.amount"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

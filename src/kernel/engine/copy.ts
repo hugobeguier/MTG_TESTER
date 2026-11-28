@@ -19,7 +19,7 @@ import { applyReplacements, runAfter } from "./replacements";
 import { createToken, decide, type StepSpec } from "./steps";
 import type { GameObject, ObjId, PlayerId, StackItem, TokenDef } from "./types";
 
-export const COPY_FIELDS = ["what", "target", "count", "token", "controller", "notLegendary", "gainKeywords", "exceptAddTypes", "exileAt", "reflexive", "who", "of", "duration", "exceptGrant", "asEnters", "addAbility", "all", "filter", "becomes", "excludeChosen", "chooseNewTargets", "chooseOne", "exceptName", "forEach", "forPlayer", "tapped", "attacking", "setPower", "setToughness"];
+export const COPY_FIELDS = ["what", "target", "count", "token", "controller", "notLegendary", "gainKeywords", "exceptAddTypes", "exileAt", "reflexive", "who", "of", "duration", "exceptGrant", "asEnters", "addAbility", "all", "filter", "becomes", "excludeChosen", "chooseNewTargets", "chooseOne", "exceptName", "forEach", "forPlayer", "tapped", "attacking", "setPower", "setToughness", "keepOwnAbility"];
 
 /** The copiable values of an object as a token definition (exceptions are applied by the caller). */
 export function copiableDef(r: Run, o: GameObject): TokenDef {
@@ -89,6 +89,10 @@ function becomeStep(r: Run, ex: { env: import("./types").Env }, step: Step): "do
     ? objectsMatching(r, step.filter as never, env).filter((id) => !(step.excludeChosen && id === copied.id))
     : resolveObjs(r, String(step.target ?? "self"), env);
   const def = applyExceptions(copiableDef(r, copied), step);
+  if (step.keepOwnAbility) { // "...and she has this ability" (Irma): the copy keeps the ability that is resolving, under a stable id so it is not duplicated by later copies
+    const own = chars(r, env.source).abilities.find((a) => a.id === env.item.abilityId);
+    if (own) { const kept = { ...structuredClone(own), id: own.id.startsWith("keep:") ? own.id : `keep:${own.id}` }; if (!(def.abilities ?? []).some((a) => a.id === kept.id)) def.abilities = [...(def.abilities ?? []), kept]; } // renamed: the copied creature has its own "a1"
+  }
   for (const id of becomers) {
     const o = tryObj(r, id);
     if (!o) continue;

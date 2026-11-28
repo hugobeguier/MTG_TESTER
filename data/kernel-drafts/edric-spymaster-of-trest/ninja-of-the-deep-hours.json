@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "zone": "hand",
+      "text": "Ninjutsu {1}{U} ({1}{U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)",
+      "keyword": {
+        "name": "ninjutsu",
+        "param": "{1}{U}"
+      },
+      "costs": [
+        {
+          "mana": "{1}{U}"
+        },
+        {
+          "returnToHand": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you",
+            "attacking": true,
+            "unblocked": true
+          },
+          "count": 1,
+          "prompt": {
+            "title": "Ninja of the Deep Hours: choose what to return",
+            "instruction": "Choose 1 attacking creature that is unblocked you control to return to hand.",
+            "source": {
+              "card": "Ninja of the Deep Hours",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "self",
+          "moveFrom": "hand",
+          "moveTo": "battlefield",
+          "tapped": true,
+          "attackingAs": "returned_attacker"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "zone:hand",
+        "cost:returnToHand",
+        "field:move_card_zone.attackingAs",
+        "field:move_card_zone.tapped"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever this creature deals combat damage to a player, you may draw a card.",
+      "trigger": {
+        "event": "deals_combat_damage_to_player",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1,
+          "optional": true,
+          "src": 0,
+          "prompt": {
+            "title": "Ninja of the Deep Hours: optional",
+            "instruction": "Do you want to draw a card?",
+            "source": {
+              "card": "Ninja of the Deep Hours",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

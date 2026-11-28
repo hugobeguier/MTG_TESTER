@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever you cast an enchantment spell, you gain 1 life and draw a card.",
+      "trigger": {
+        "event": "cast",
+        "subject": {
+          "types": [
+            "enchantment"
+          ]
+        },
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "life_change",
+          "who": "you",
+          "lifeDelta": 1,
+          "src": 0
+        },
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1,
+          "src": 0
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

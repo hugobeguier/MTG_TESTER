@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "{T}: Add {C}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{C}"
+          }
+        ]
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "{G}{U}, {T}: You may cast spells this turn as though they had flash.",
+      "costs": [
+        {
+          "mana": "{G}{U}"
+        },
+        {
+          "tap": "self"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "grant_effect",
+          "who": "you",
+          "modify": [
+            {
+              "grant": "cast spells as though they had flash"
+            }
+          ],
+          "duration": "until_end_of_turn",
+          "optional": true,
+          "prompt": {
+            "title": "Alchemist's Refuge: optional",
+            "instruction": "Do you want to the target cast spells as though they had flash until end of turn?",
+            "source": {
+              "card": "Alchemist's Refuge",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:grant_effect",
+        "field:grant_effect.modify"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

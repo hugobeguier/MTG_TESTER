@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Landfall — Whenever a land you control enters, create a 1/1 green Insect creature token. If you control six or more lands, create a token that's a copy of this creature instead.",
+      "trigger": {
+        "event": "etb",
+        "subject": {
+          "types": [
+            "land"
+          ],
+          "controller": "you"
+        }
+      },
+      "steps": [
+        {
+          "kind": "if_else",
+          "if": {
+            "check": "controls",
+            "filter": {
+              "types": [
+                "land"
+              ],
+              "controller": "you"
+            },
+            "count": {
+              "op": ">=",
+              "value": 6
+            }
+          },
+          "then": [
+            {
+              "kind": "copy",
+              "what": "self",
+              "token": true,
+              "src": 1
+            }
+          ],
+          "else": [
+            {
+              "kind": "create_tokens",
+              "tokenCount": 1,
+              "tokenName": "Insect",
+              "tokenPower": 1,
+              "tokenToughness": 1,
+              "tokenColors": [
+                "green"
+              ],
+              "tokenTypeLine": "Creature — Insect",
+              "src": 0
+            }
+          ],
+          "src": 1
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject",
+        "step:if_else",
+        "field:if_else.else",
+        "field:if_else.if",
+        "field:if_else.then",
+        "step:copy",
+        "field:copy.token",
+        "field:copy.what"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

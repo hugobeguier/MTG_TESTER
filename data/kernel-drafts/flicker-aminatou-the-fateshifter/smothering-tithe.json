@@ -27,6 +27,12 @@
     }
   ],
   "review": {
-    "status": "draft"
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "may",
+        "reason": "the opponent's \"may pay {2}\" is the step's unlessPay (payer that_player); the controller makes no choice, so the step is not optional"
+      }
+    ]
   }
 }

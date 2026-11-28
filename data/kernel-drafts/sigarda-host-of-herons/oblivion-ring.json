@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "When this enchantment enters, exile another target nonland permanent.\nWhen this enchantment leaves the battlefield, return the exiled card to the battlefield under its owner's control.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "notTypes": [
+              "land"
+            ],
+            "another": true
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Oblivion Ring: choose a target",
+            "instruction": "Choose another target nonland permanent.",
+            "source": {
+              "card": "Oblivion Ring",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "exile_target",
+          "target": "t1",
+          "duration": "while_source_on_battlefield",
+          "src": 0
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "duration:while_source_on_battlefield"
+      ],
+      "srcs": [
+        1
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

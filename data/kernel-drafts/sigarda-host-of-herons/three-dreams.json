@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Search your library for up to three Aura cards with different names, reveal them, put them into your hand, then shuffle.",
+      "steps": [
+        {
+          "kind": "search_library",
+          "who": "you",
+          "filter": {
+            "subtypes": [
+              "Aura"
+            ]
+          },
+          "count": 3,
+          "upTo": true,
+          "min": 0,
+          "distinctNames": true,
+          "to": "hand",
+          "reveal": true,
+          "shuffle": true,
+          "prompt": {
+            "title": "Three Dreams: search",
+            "instruction": "Choose a Aura from the library.",
+            "source": {
+              "card": "Three Dreams",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:search_library",
+        "field:search_library.count",
+        "field:search_library.distinctNames",
+        "field:search_library.filter",
+        "field:search_library.min",
+        "field:search_library.reveal",
+        "field:search_library.shuffle",
+        "field:search_library.to",
+        "field:search_library.upTo"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "different",
+        "reason": "'different names' is the step field distinctNames"
+      }
+    ]
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "static",
+      "text": "This creature gets +2/+2 for each Aura attached to it.",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "pt": {
+              "power": {
+                "math": "*",
+                "args": [
+                  2,
+                  {
+                    "ref": "count",
+                    "of": {
+                      "subtypes": [
+                        "Aura"
+                      ],
+                      "attachedTo": "self"
+                    }
+                  }
+                ]
+              },
+              "toughness": {
+                "math": "*",
+                "args": [
+                  2,
+                  {
+                    "ref": "count",
+                    "of": {
+                      "subtypes": [
+                        "Aura"
+                      ],
+                      "attachedTo": "self"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "filter:attachedTo"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever you cast an Aura spell, you may draw a card.",
+      "trigger": {
+        "event": "cast",
+        "subject": {
+          "subtypes": [
+            "Aura"
+          ]
+        },
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1,
+          "src": 0,
+          "optional": true,
+          "prompt": {
+            "title": "Kor Spiritdancer: optional",
+            "instruction": "Do you want to draw a card?",
+            "source": {
+              "card": "Kor Spiritdancer",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

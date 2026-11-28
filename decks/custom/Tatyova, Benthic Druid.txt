@@ -1,0 +1,81 @@
+Commander: Tatyova, Benthic Druid
+1 Aesi, Tyrant of Gyre Strait (DSC) 210
+1 An Offer You Can't Refuse (FDN) 311
+1 Ancient Greenwarden (TRC) 457
+1 Arcane Denial (SLD) 2489
+1 Arcane Signet (SLD) 2538
+1 Ashaya, Soul of the Wild (ZNR) 179
+1 Avenger of Zendikar (SLD) 1900
+1 Azusa, Lost but Seeking (A25) 161
+1 Breeding Pool (TRK) 279
+1 Broken Bond (PLST) DOM-157
+1 Brokers Hideout (SNC) 248
+1 Burgeoning (CN2) 178
+1 Command Tower (SLD) 7064
+1 Conduit of Worlds (MSC) 171
+1 Counterspell (SLD) 7010
+1 Courser of Kruphix (PLST) A25-164
+1 Crop Rotation (SLD) 2809
+1 Crucible of Worlds (NAC) 365
+1 Cultivate (PLST) C18-138
+1 Cultivator Colossus (INR) 190
+1 Cyclonic Rift (RVR) 419
+1 Dreamroot Cascade (VOW) 262
+1 Druid Class (AFR) 180
+1 Dryad of the Ilysian Grove (CMM) 891
+1 Entish Restoration (LTR) 163
+1 Eternal Witness (PLST) UMA-163
+1 Evolving Wilds (PLST) C18-245
+1 Exploration (PRM) 82838
+1 Explore (PLST) DDO-45
+1 Fabled Passage (SLD) 471
+1 Farseek (TRC) 462
+1 Flooded Grove (2XM) 318
+12 Forest (SLD) 2544
+1 Growth Spiral (RNA) 178
+1 Harrow (C20) 174
+1 Heroic Intervention (MAR) 34
+1 Hinterland Harbor (DOM) 240
+1 I Hate Mondays (SLD) 2671
+1 Icetill Explorer (EOE) 362
+9 Island (SLD) 2541
+1 Kodama's Reach (UMA) 171
+1 Llanowar Scout (DOM) 170
+1 Loot, Exuberant Explorer (FDN) 336
+1 Lotus Cobra (PL25) 3
+1 Misty Rainforest (MH2) 250
+1 Mossborn Hydra (FDN) 107
+1 Myriad Landscape (ZNC) 135
+1 Mystic Sanctuary (ELD) 247
+1 Nature's Lore (MKC) 178
+1 Negate (STA) 18
+1 Nissa, Who Shakes the World (BLC) 84
+1 Oracle of Mul Daya (2X2) 154
+1 Planar Engineering (SOS) 158
+1 Pongify (SOA) 20
+1 Rampaging Baloths (C19) 176
+1 Rampant Growth (9ED) 263
+1 Ramunap Excavator (OTC) 202
+1 Rejuvenating Springs (MSC) 260
+1 Reliquary Tower (TRC) 551
+1 Retreat to Coralhelm (SLD) 407
+1 Roiling Regrowth (ZNR) 201
+1 Sakura-Tribe Elder (MKC) 183
+1 Sakura-Tribe Scout (SOK) 144
+1 Scute Swarm (TRC) 470
+1 Simic Growth Chamber (C19) 274
+1 Skyshroud Claim (BBD) 213
+1 Sol Ring (SLD) 2539
+1 Spelunking (LCI) 213
+1 Splendid Reclamation (EMN) 171
+1 Springbloom Druid (MH1) 181
+1 Springheart Nantuko (PMH3) 171p
+1 Temple of Mystery (M21) 254
+1 Terramorphic Expanse (CM2) 273
+1 Three Visits (CLB) 837
+1 Tireless Provisioner (MH2) 180
+1 Traveling Chocobo (FIN) 210
+1 Wayward Swordtooth (CMM) 331
+1 Yavimaya Coast (OTC) 342
+1 Yavimaya, Cradle of Growth (MH2) 261
+1 Zendikar's Roil (ORI) 209

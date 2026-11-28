@@ -1,0 +1,89 @@
+Commander: Edric, Spymaster of Trest
+1 Alchemist's Refuge (SOC) 360
+1 An Offer You Can't Refuse (PLST) SNC-51
+1 Arcane Denial (WOC) 84
+1 Arcane Signet (TMC) 57
+1 Beast Within (DSC) 80
+1 Bident of Thassa (M3C) 177
+1 Boseiju, Who Endures (PNEO) 266p
+1 Botanical Sanctum (KLD) 244
+1 Brainstorm (PLST) MKC-96
+1 Brazen Borrower / Petty Theft (SOC) 190
+1 Breeding Pool (TRK) 279
+1 Castle Vantress (M3C) 327
+1 Coastal Piracy (PLST) MMQ-68
+1 Cold-Eyed Selkie (C15) 241
+1 Command Tower (TMC) 63
+1 Counterspell (5ED) 77
+1 Craterhoof Behemoth (AVR) 172
+1 Cryptic Command (TRC) 435
+1 Cyclonic Rift (RTR) 35
+1 Delighted Halfling (LTR) 158
+1 Dreamroot Cascade (PSOS) 254p
+1 Dryad Arbor (MB2) 108
+1 Elvish Mystic (CMM) 284
+1 Fabled Passage (PLST) BLB-252
+1 Faerie Mastermind (PMOM) 58p
+1 Faerie Seer (PLST) MH1-51
+1 Fierce Guardianship (CMM) 94
+1 Flooded Grove (M3C) 342
+6 Forest (MID) 384
+1 Fyndhorn Elves (CMR) 228
+1 Hedge Maze (PMKM) 262p
+1 Heroic Intervention (PM21) 188p
+1 Hinterland Harbor (TRC) 537
+1 Imprisoned in the Moon (INR) 69
+1 Invisible Stalker (PLST) ZNC-27
+1 Irma, Part-Time Mutant (TMC) 12
+7 Island (5ED) 437
+1 Llanowar Elves (M12) 182
+1 Malcolm, Alluring Scoundrel (PLCI) 63p
+1 Mana Drain (OTP) 11
+1 Mana Leak (8ED) 89
+1 Mind Stone (KHC) 102
+1 Miscalculation (PLST) ULG-36
+1 Mist-Cloaked Herald (MSC) 760
+1 Misty Rainforest (ZEN) 220
+1 Mystic Confluence (NCC) 227
+1 Mystic Remora (ICE) 87
+1 Mystic Snake (MM2) 180
+1 Narset, Parter of Veils (MB2) 32
+1 Nature's Claim (CNS) 171
+1 Ninja of the Deep Hours (J25) 108
+1 Ohran Frostfang (OTC) 199
+1 Otawara, Soaring City (NEO) 271
+1 Polluted Delta (KTK) 239
+1 Ponder (M10) 68
+1 Pongify (PLC) 44
+1 Preordain (PLST) CMR-84
+1 Psychic Impetus (C20) 37
+1 Rapid Hybridization (PLST) CLU-93
+1 Reconnaissance Mission (MSC) 153
+1 Rejuvenating Springs (MSC) 260
+1 Return of the Wildspeaker (PELD) 172p
+1 Rogue's Passage (PLST) MIC-179
+1 Sea-Dasher Octopus (IKO) 66
+1 Siren Stormtamer (XLN) 79
+1 Skullclamp (DST) 140
+1 Slither Blade (AKH) 71
+1 Snakeskin Veil (FDN) 233
+1 Snap (PLST) ULG-43
+1 Sol Ring (MIC) 162
+1 Spectral Sailor (FDN) 164
+1 Spellstutter Sprite (LRW) 89
+1 Swan Song (THS) 65
+1 Swiftfoot Boots (PLST) A25-234
+1 Sylvan Library (CM1) 17
+1 Talisman of Curiosity (DRC) 140
+1 Tamiyo's Safekeeping (NEO) 211
+1 Tetsuko Umezawa, Fugitive (FRA) 221
+1 Thieving Skydiver (ZNR) 85
+1 Tishana's Tidebinder (PLCI) 81p
+1 Toski, Bearer of Secrets (PLST) BLC-244
+1 Triumph of the Hordes (SOA) 59
+1 Utopia Sprawl (PLST) DIS-99
+1 Verdant Catacombs (ZEN) 229
+1 Vineglimmer Snarl (TRC) 577
+1 Waterlogged Grove (WHO) 331
+1 Wilderness Reclamation (RNA) 149
+1 Yavimaya Coast (M3C) 410

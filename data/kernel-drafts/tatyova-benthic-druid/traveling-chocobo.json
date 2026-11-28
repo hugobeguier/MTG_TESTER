@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "scripted",
+      "text": "You may look at the top card of your library any time.",
+      "optional": true,
+      "scripted": {
+        "handler": "look_at_top_card_any_time"
+      },
+      "id": "a1",
+      "prompt": {
+        "title": "Traveling Chocobo: optional",
+        "instruction": "Do you want to use this ability?",
+        "source": {
+          "card": "Traveling Chocobo",
+          "ability": "a1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "scripted:look_at_top_card_any_time"
+      ]
+    },
+    {
+      "kind": "scripted",
+      "text": "You may play lands and cast Bird spells from the top of your library.",
+      "optional": true,
+      "scripted": {
+        "handler": "cast_from_top_of_library_permission",
+        "params": {
+          "spells": "Bird",
+          "lands": true
+        }
+      },
+      "id": "a2",
+      "prompt": {
+        "title": "Traveling Chocobo: optional",
+        "instruction": "Do you want to use this ability?",
+        "source": {
+          "card": "Traveling Chocobo",
+          "ability": "a2"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "scripted:cast_from_top_of_library_permission"
+      ]
+    },
+    {
+      "kind": "scripted",
+      "text": "If a land or Bird you control entering the battlefield causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+      "scripted": {
+        "handler": "extra_etb_trigger",
+        "params": {
+          "land": true,
+          "subtypes": [
+            "Bird"
+          ]
+        }
+      },
+      "id": "a3",
+      "implementation": "needed",
+      "needs": [
+        "scripted:extra_etb_trigger"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "if",
+        "reason": "engine-level replacement of trigger counts: the scripted marker extra_etb_trigger (params say which entering objects) implements the whole sentence, like Panharmonicon"
+      }
+    ]
+  }
+}

@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Whenever you tap a Forest for mana, add an additional {G}.",
+      "trigger": {
+        "event": "tap",
+        "subject": {
+          "subtypes": [
+            "Forest"
+          ],
+          "controller": "you"
+        }
+      },
+      "scripted": {
+        "handler": "tapped_for_mana_bonus",
+        "params": {
+          "subtype": "Forest",
+          "color": "G"
+        }
+      },
+      "steps": [
+        {
+          "kind": "add_mana",
+          "produces": [
+            {
+              "colors": "{G}"
+            }
+          ]
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "scripted:tapped_for_mana_bonus",
+        "trigger:tap",
+        "trigger:subject",
+        "step:add_mana",
+        "field:add_mana.produces"
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "+1: Put three +1/+1 counters on up to one target noncreature land you control. Untap it. It becomes a 0/0 Elemental creature with vigilance and haste that's still a land.",
+      "costs": [
+        {
+          "loyalty": 1
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "land"
+            ],
+            "notTypes": [
+              "creature"
+            ],
+            "controller": "you"
+          },
+          "count": {
+            "min": 0,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Nissa, Who Shakes the World: choose a target",
+            "instruction": "Choose up to one target noncreature land you control.",
+            "source": {
+              "card": "Nissa, Who Shakes the World",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "add_counters",
+          "on": "t1",
+          "counterKind": "+1/+1",
+          "amount": 3,
+          "src": 0
+        },
+        {
+          "kind": "untap_target",
+          "target": "t1",
+          "src": 1
+        },
+        {
+          "kind": "grant_effect",
+          "target": "t1",
+          "modify": [
+            {
+              "addTypes": [
+                "Creature",
+                "Elemental"
+              ]
+            },
+            {
+              "setBasePT": {
+                "power": 0,
+                "toughness": 0
+              }
+            },
+            {
+              "grant": "vigilance"
+            },
+            {
+              "grant": "haste"
+            }
+          ],
+          "src": 2
+        }
+      ],
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "targets:multi",
+        "step:add_counters",
+        "field:add_counters.on",
+        "step:grant_effect",
+        "field:grant_effect.modify"
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "−8: You get an emblem with \"Lands you control have indestructible.\" Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle.",
+      "costs": [
+        {
+          "loyalty": -8
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "create_emblem",
+          "who": "you",
+          "emblem": {
+            "abilities": [
+              {
+                "id": "em1",
+                "kind": "static",
+                "text": "Lands you control have indestructible.",
+                "static": {
+                  "affects": {
+                    "types": [
+                      "land"
+                    ],
+                    "controller": "you"
+                  },
+                  "modify": [
+                    {
+                      "grant": "indestructible"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "kind": "search_library",
+          "who": "you",
+          "filter": {
+            "subtypes": [
+              "Forest"
+            ]
+          },
+          "count": 1,
+          "anyNumber": true,
+          "upTo": true,
+          "tapped": true,
+          "src": 0,
+          "to": "battlefield",
+          "shuffle": true,
+          "prompt": {
+            "title": "Nissa, Who Shakes the World: search",
+            "instruction": "Choose a Forest from the library.",
+            "source": {
+              "card": "Nissa, Who Shakes the World",
+              "ability": "a3"
+            }
+          }
+        }
+      ],
+      "id": "a3",
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "step:create_emblem",
+        "field:create_emblem.emblem",
+        "step:search_library",
+        "field:search_library.anyNumber",
+        "field:search_library.count",
+        "field:search_library.filter",
+        "field:search_library.shuffle",
+        "field:search_library.tapped",
+        "field:search_library.to",
+        "field:search_library.upTo"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

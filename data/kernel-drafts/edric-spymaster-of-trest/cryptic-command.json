@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Choose two —\n• Counter target spell.\n• Return target permanent to its owner's hand.\n• Tap all creatures your opponents control.\n• Draw a card.",
+      "modes": {
+        "choose": {
+          "min": 2,
+          "max": 2
+        },
+        "distinct": true,
+        "options": [
+          {
+            "id": "m1",
+            "text": "Counter target spell.",
+            "targets": [
+              {
+                "id": "t1",
+                "what": "object",
+                "filter": {
+                  "types": [
+                    "spell"
+                  ],
+                  "zone": "stack"
+                },
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "prompt": {
+                  "title": "Cryptic Command: choose a target",
+                  "instruction": "Choose target spell.",
+                  "source": {
+                    "card": "Cryptic Command",
+                    "ability": "a1"
+                  }
+                }
+              }
+            ],
+            "steps": [
+              {
+                "kind": "counter_spell",
+                "target": "t1"
+              }
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Return target permanent to its owner's hand.",
+            "targets": [
+              {
+                "id": "t1",
+                "what": "object",
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "filter": {
+                  "types": [
+                    "permanent"
+                  ]
+                },
+                "prompt": {
+                  "title": "Cryptic Command: choose a target",
+                  "instruction": "Choose target permanent.",
+                  "source": {
+                    "card": "Cryptic Command",
+                    "ability": "a1"
+                  }
+                }
+              }
+            ],
+            "steps": [
+              {
+                "kind": "bounce_target",
+                "target": "t1"
+              }
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Tap all creatures your opponents control.",
+            "steps": [
+              {
+                "kind": "tap_target",
+                "all": true,
+                "filter": {
+                  "types": [
+                    "creature"
+                  ],
+                  "controller": "opponent"
+                }
+              }
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "Draw a card.",
+            "steps": [
+              {
+                "kind": "draw_cards",
+                "amount": 1,
+                "who": "you"
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "title": "Cryptic Command: choose modes",
+          "instruction": "Choose two modes (each different).",
+          "source": {
+            "card": "Cryptic Command",
+            "ability": "a1"
+          }
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "modes",
+        "modes:multiple",
+        "step:counter_spell",
+        "field:tap_target.all",
+        "field:tap_target.filter"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

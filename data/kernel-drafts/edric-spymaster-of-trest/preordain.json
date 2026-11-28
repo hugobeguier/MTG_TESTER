@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Scry 2, then draw a card.",
+      "steps": [
+        {
+          "kind": "scry",
+          "amount": 2,
+          "src": 0
+        },
+        {
+          "kind": "draw_cards",
+          "amount": 1,
+          "who": "you"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:scry"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

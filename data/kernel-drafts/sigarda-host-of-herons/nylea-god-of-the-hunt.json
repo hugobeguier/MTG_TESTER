@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Indestructible",
+      "keyword": {
+        "name": "indestructible"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "static",
+      "text": "As long as your devotion to green is less than five, Nylea isn't a creature. (Each {G} in the mana costs of permanents you control counts toward your devotion to green.)",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "lose": "creature"
+          }
+        ],
+        "while": {
+          "check": "compare",
+          "left": {
+            "ref": "devotion",
+            "color": [
+              "G"
+            ]
+          },
+          "cmp": {
+            "op": "<",
+            "value": 5
+          }
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "quantity:devotion_multi"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "static",
+      "text": "Other creatures you control have trample.",
+      "static": {
+        "affects": {
+          "types": [
+            "creature"
+          ],
+          "controller": "you",
+          "another": true
+        },
+        "modify": [
+          {
+            "grant": "trample"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "activated",
+      "text": "{3}{G}: Target creature gets +2/+2 until end of turn.",
+      "costs": [
+        {
+          "mana": "{3}{G}"
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Nylea, God of the Hunt: choose a target",
+            "instruction": "Choose target creature.",
+            "source": {
+              "card": "Nylea, God of the Hunt",
+              "ability": "a4"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "pump_target",
+          "target": "t1",
+          "power": 2,
+          "toughness": 2,
+          "duration": "until_end_of_turn",
+          "src": 0
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

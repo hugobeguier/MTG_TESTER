@@ -174,11 +174,13 @@ export class KernelSeatGroup {
   }
 
   /** start the friend seats' drivers and the 1 s timer loop; returns the stop function (the host table mounts it) */
-  startDrivers(): () => void {
-    const stops = [...this.seats.values()].map((c) => c.startDriver());
-    const id = setInterval(() => this.tick(), 1000);
+  startDrivers(timers: { setT: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>; clearT: (h: ReturnType<typeof setTimeout>) => void } = { setT: (fn, ms) => setTimeout(fn, ms), clearT: (h) => clearTimeout(h) }): () => void {
+    const stops = [...this.seats.values()].map((c) => c.startDriver(timers.setT, timers.clearT));
+    // the 1 s loop is a chain of timeouts on the given timers (the host passes background-safe ones: a hidden tab must not slow the decision timer)
+    let stopped = false; let id: ReturnType<typeof setTimeout> | undefined;
+    const loop = (): void => { if (stopped) return; this.tick(); id = timers.setT(loop, 1000); };
     const unsub = this.subscribe(() => { this.tick(); });
-    this.tick();
-    return () => { clearInterval(id); unsub(); for (const s of stops) s(); };
+    loop();
+    return () => { stopped = true; if (id !== undefined) timers.clearT(id); unsub(); for (const s of stops) s(); };
   }
 }

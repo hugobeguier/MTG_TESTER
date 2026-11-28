@@ -5,6 +5,7 @@ import type { Cmp, ObjectFilter, Predicate, Quantity, PlayerRef, Zone } from "..
 import { linkedObjs } from "./links";
 import { alive, apnap, attackerEntry, chars, defenderPlayer, isAttacking, isBlocking, isSummoningSick, manaCostOf, obj, opponentsOf, player, tryObj, Unsupported, type Run } from "./core";
 import { hostOf } from "./layers";
+import { isAttachedToCreature, isEnchanted } from "./enchanted";
 import { lookedLive, resultOf, savedObjs } from "./saved";
 import type { CastInfo, LogEntry, ObjId, PlayerId } from "./types";
 import { isObjId } from "./types";
@@ -44,7 +45,7 @@ export interface QCtx {
 export const SUPPORTED_FILTER_KEYS: ReadonlySet<string> = new Set([
   "types", "notTypes", "subtypes", "supertypes", "notSupertypes", "colors", "notColors", "controller", "owner", "zone", "colored",
   "another", "token", "tapped", "hasCounter", "mv", "mvParity", "power", "toughness", "named", "with", "anyOf", "notSubtypes", "without", "isCommander",
-  "attacking", "blocking", "attackingYou", "attackingOpponent", "chosenType", "hasBasicLandType", "enteredThisTurn", "chosenColor", "sameNameAs", "sharesCreatureTypeWith", "sameName", "controllerDealtDamageBy"
+  "attacking", "unblocked", "blocking", "attackingYou", "attackingOpponent", "chosenType", "hasBasicLandType", "enteredThisTurn", "chosenColor", "sameNameAs", "sharesCreatureTypeWith", "sameName", "controllerDealtDamageBy", "attachedToCreature", "drawnThisTurn", "attachedTo", "withAttached", "targetsYouOrYourCreatures"
 ]);
 
 export function cmp(a: number, c: Cmp, r: Run, q: QCtx): boolean {
@@ -119,6 +120,7 @@ export function matchesFilter(r: Run, id: string, f: ObjectFilter, q: QCtx): boo
   if (f.toughness && (c.toughness === undefined || !cmp(c.toughness, f.toughness, r, q))) return false;
   if (f.attacking !== undefined && isAttacking(r, id) !== f.attacking) return false;
   if (f.blocking !== undefined && isBlocking(r, id) !== f.blocking) return false;
+  if (f.unblocked !== undefined) { const at = attackerEntry(r, id); if (!at || (!at.blocked && at.blockers.length === 0 && r.s.turn.phase !== "declare_attackers") !== f.unblocked) return false; } // "unblocked attacker" (ninjutsu): attacking and never blocked
   if (f.attackingYou !== undefined || f.attackingOpponent !== undefined) {
     const dp = attackerEntry(r, id) ? defenderPlayer(r, attackerEntry(r, id)!.defender) : undefined;
     if (f.attackingYou !== undefined && (dp === q.controller) !== f.attackingYou) return false;
@@ -129,8 +131,12 @@ export function matchesFilter(r: Run, id: string, f: ObjectFilter, q: QCtx): boo
     const chosen = q.source ? tryObj(r, q.source)?.chosen?.type : undefined;
     if (!chosen || !lcAll(c.subtypes).includes(chosen.toLowerCase())) return false;
   }
-  if (f.with && !lcAll(f.with).every((k) => (k === "modified" ? isModified(r, id) : c.keywords.includes(k)))) return false;
-  if (f.without && lcAll(f.without).some((k) => (k === "modified" ? isModified(r, id) : c.keywords.includes(k)))) return false;
+  if (f.drawnThisTurn !== undefined && r.s.turnLog.some((e) => e.type === "draw" && e.id === id && (e.ts as number) >= o.timestamp) !== f.drawnThisTurn) return false; // still the same card object that was drawn (a later zone change gives it a newer timestamp)
+  if (f.attachedToCreature !== undefined && isAttachedToCreature(r, id) !== f.attachedToCreature) return false;
+  if (f.attachedTo !== undefined) { const me = tryObj(r, id); const h = me && hostOf(r, me); if (!h || !resolveObjs(r, f.attachedTo, q).includes(h.id)) return false; } // "Aura and Equipment attached to it"
+  if (f.withAttached) { const wa = f.withAttached; if (!r.s.battlefield.some((aid) => { const a = r.s.objects[aid]; const ah = a && hostOf(r, a); return !!ah && ah.id === id && !(wa.another && aid === q.source) && matchesFilter(r, aid, { ...wa, another: undefined }, q); })) return false; } // "creature with another Aura attached to it"
+  if (f.with && !lcAll(f.with).every((k) => (k === "modified" ? isModified(r, id) : k === "enchanted" ? isEnchanted(r, id) : c.keywords.includes(k)))) return false;
+  if (f.without && lcAll(f.without).some((k) => (k === "modified" ? isModified(r, id) : k === "enchanted" ? isEnchanted(r, id) : c.keywords.includes(k)))) return false;
   return true;
 }
 
@@ -187,7 +193,8 @@ export function resolvePlayers(r: Run, ref: PlayerRef | undefined, q: QCtx): Pla
     }
     case "controller_of_target":
     case "owner_of_target": {
-      const t = Object.values(q.targets ?? {}).flat().find((x) => isObjId(x));
+      // no target slot: an Aura's ability says "its controller" about the permanent it is attached to ("Whenever enchanted land is tapped for mana, its controller adds ...")
+      const t = Object.values(q.targets ?? {}).flat().find((x) => isObjId(x)) ?? (q.source ? tryObj(r, q.source)?.attachedTo : undefined) ?? q.eventObj; // no target and nothing attached: the object of the triggering event (Edric: "its controller may draw")
       if (!t) throw new Unsupported("player_ref:target_missing");
       const lk = r.s.lki[t];
       if (lk) return [ref === "controller_of_target" ? lk.controller : lk.owner];
@@ -364,7 +371,7 @@ export function evalPredicate(r: Run, p: Predicate, q: QCtx): boolean {
     case "kicked":
     case "paid_additional_cost":
     case "cast_with": {
-      if (!cast) throw new Unsupported(`predicate:${p.check}`, `${p.check} evaluated on something that was not cast`);
+      if (!cast) return false; // something that was not cast (a token copy, a reanimated creature) was not kicked / cast with anything: "if it was kicked" is false for it (Thieving Skydiver copied by Extravagant Replication)
       const paid = cast.paid ?? [];
       const opt = (p as { option?: string }).option;
       if (opt !== undefined) return paid.includes(opt);
@@ -406,6 +413,7 @@ export function evalPredicate(r: Run, p: Predicate, q: QCtx): boolean {
       if (!ids[0] || !tryObj(r, ids[0])) return false;
       { const m = /^([a-z]+)_counters$/.exec(p.stat); if (m) return cmp(tryObj(r, ids[0])!.counters[m[1]] ?? 0, p.cmp, r, q); }
       if (p.stat === "class_level") return cmp(tryObj(r, ids[0])!.classLevel ?? 1, p.cmp, r, q); // a Class's level (CR 716)
+      if (p.stat === "city_blessing") return cmp(r.s.players.find((x) => x.id === tryObj(r, ids[0])!.controller)?.citysBlessing ? 1 : 0, p.cmp, r, q); // "unless you have the city's blessing" (Wayward Swordtooth)
       if (p.stat === "monarch_exists") return cmp(r.s.monarch !== undefined ? 1 : 0, p.cmp, r, q); // "if there is no monarch" (Crown of Gondor)
       if (p.stat === "controller_is_monarch") return cmp(r.s.monarch !== undefined && r.s.monarch === tryObj(r, ids[0])!.controller ? 1 : 0, p.cmp, r, q);
       if (p.stat === "power" || p.stat === "toughness" || p.stat === "mana_value") return cmp(evalQuantity(r, { ref: "stat", of: p.of, stat: p.stat }, q), p.cmp, r, q);

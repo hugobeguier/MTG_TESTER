@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Enchant Forest",
+      "keyword": {
+        "name": "enchant"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "subtypes": [
+              "Forest"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Utopia Sprawl: choose a target",
+            "instruction": "Choose target Forest.",
+            "source": {
+              "card": "Utopia Sprawl",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "keyword:enchant"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "replacement",
+      "text": "As this Aura enters, choose a color.",
+      "replacement": {
+        "event": "would_enter",
+        "result": {
+          "mode": "also",
+          "steps": [
+            {
+              "kind": "choose",
+              "choice": "color",
+              "remember": true,
+              "prompt": {
+                "title": "Utopia Sprawl: choose",
+                "instruction": "Choose a color.",
+                "source": {
+                  "card": "Utopia Sprawl",
+                  "ability": "a2"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_enter",
+        "step:choose",
+        "field:choose.choice",
+        "field:choose.remember"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "triggered",
+      "text": "Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.",
+      "trigger": {
+        "event": "tap",
+        "subject": "enchanted"
+      },
+      "steps": [
+        {
+          "kind": "add_mana",
+          "who": "controller_of_target",
+          "produces": [
+            {
+              "chosenColor": 1
+            }
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "filter:chosenColor",
+        "trigger:tap",
+        "trigger:subject",
+        "step:add_mana",
+        "field:add_mana.produces",
+        "field:add_mana.who"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

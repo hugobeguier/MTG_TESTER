@@ -98,12 +98,20 @@ export interface GameObject {
   prepared?: boolean;
   /** an Aura that enchants a card that is not on the battlefield (Animate Dead: "enchant creature card in a graveyard"): that card, until the aura's ETB rewrites it (SBA 704.5m skips it) */
   auraTarget?: ObjId;
+  /** bestow (CR 702.103): this card is an Aura enchantment (on the stack, or on the battlefield while attached); it becomes a creature again when it is unattached */
+  bestowed?: boolean;
+  /** mutate (CR 702.140): the component cards of this merged permanent, TOP FIRST (the original card is `original`); core.baseChars combines them */
+  mutateStack?: Array<{ original?: true; cardName?: string; owner: PlayerId; key: string }>;
+  /** a mutate spell's card after it merged: an inert record, part of this permanent */
+  mergedInto?: ObjId;
   /** dealt damage by a deathtouch source this turn: destroyed by state-based actions (704.5h), cleared with the damage */
   dtHit?: boolean;
   /** flashback & co.: if this spell would leave the stack it is exiled instead (cleared whenever the object changes zone) */
   exileInstead?: boolean;
   /** an adventure spell resolved: the card waits in exile and its owner may cast the front face from there (CR 715.4); cleared when it changes zone */
   onAdventure?: boolean;
+  /** ninjutsu: whom the attacker returned as the cost was attacking (the ninja enters attacking the same player / planeswalker) */
+  ninjutsuDefender?: string;
   /** the face this object currently shows (double-faced cards: set by casting a chosen face, playing a land face, transform); undefined = front */
   face?: string;
   /** Rooms (CR 709): the doors (face names) that are unlocked while this Room is on the battlefield; undefined / empty = both locked */
@@ -144,6 +152,8 @@ export interface PlayerState {
   /** clock value when this player's most recent turn began (summoning sickness) */
   lastTurnStartTs: number;
   hasLost: boolean;
+  /** the city's blessing (CR 702.131, ascend): gained once and kept for the rest of the game */
+  citysBlessing?: boolean;
   drewFromEmpty: boolean;
   colorIdentity: string[];
   commanderCasts: Record<ObjId, number>;
@@ -246,6 +256,8 @@ export interface ContinuousEffect {
   /** an ability the object gained ("it gains a dies trigger"): a spell keeps it as the permanent it becomes (core.moveObject re-stamps it); it ends when the object leaves the battlefield */
   ability?: import("../schema").Ability;
   until: "end_of_turn" | "leaves";
+  /** the effect only applies while this object (same timestamp) is still on the battlefield (Tishana's Tidebinder) */
+  whileSource?: { id: ObjId; ts: number };
 }
 
 // ---------------------------------------------------------------- durable effects and delayed triggers (kernel step 5)
@@ -267,6 +279,8 @@ export interface DurableEffect {
   permission?: { objectId: ObjId; objectTs: number; zone: Zone; withoutPaying: boolean; allow: Array<"land" | "spell"> };
   replacement?: ReplacementSpec;
   flag?: string;
+  /** flag "cant_cast": the player may cast until this many spells were cast this turn ("you can't cast additional spells this turn") */
+  cap?: number;
   /** "exile ... until this leaves the battlefield": when the source (same object) leaves, the object returns to the battlefield under its owner's control */
   /** "the next spell you cast this turn has ..." grants (castgrants.ts) */
   nextSpell?: string[];
@@ -362,6 +376,8 @@ export interface GameState {
   lki: Record<ObjId, Lki>;
   /** players who may look at their own top card of library any time (Korlessa, Thundermane Dragon): view.ts shows it to them */
   topLookers?: PlayerId[];
+  /** players whose top library card everybody sees ("play with the top card of your library revealed") */
+  topRevealed?: PlayerId[];
   /** "choose one that hasn't been chosen this turn": "source:ability" -> the modes it chose in that turn */
   modeMemory?: Record<string, { turn: number; ids: string[] }>;
   turnLog: LogEntry[];
@@ -569,6 +585,8 @@ export interface Env {
   batchObjs?: ObjId[];
   /** cards this resolution exiled with a link (linkExile): "the exiled card" of the same resolution means these, not older cards still linked to the source (Mind's Dilation) */
   linkedNow?: ObjId[];
+  /** Tishana's Tidebinder: stack item id of a countered ability -> the permanent it came from (a later grant_effect on that target acts on the permanent) */
+  counteredSources?: Record<string, { id: ObjId; ts: number }>;
 }
 export interface Exec { frames: Frame[]; env: Env; partIndex: number }
 

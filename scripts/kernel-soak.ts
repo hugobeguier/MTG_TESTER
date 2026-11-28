@@ -1,0 +1,328 @@
+// Kernel soak test: many unattended kernel AI-vs-AI games (ZERO LLM calls), per-game logs + replay files, automatic detectors, one compact digest.
+//
+//   npm run kernel:soak -- [--games 6] [--seed 1000] [--turns 40] [--decks "Tatyova, Benthic Druid;Sigarda, Host of Herons;Edric, Spymaster of Trest"]
+//                          [--fourth ["The Ur Dragon"]] [--watchdog-ms 300000] [--jobs 2] [--out data/soak/<timestamp>]
+// Game i uses seed S + i and rotates the seating. Every game runs in its own child process under a wall-clock watchdog (like kernel:ai-selfplay).
+// Output (see src/kernel/integration/README.md): <out>/digest.md (read this), <out>/g<NN>-s<seed>/{replay.json, stacklog.txt, game.log.txt, summary.json, findings.json, coverage.json}.
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { KernelSession } from "../src/kernel/integration/kernelSession";
+import { ctx, deckNames } from "../src/kernel/integration/testgame";
+import { chooseAiAction, freshMemory, type AiMemory } from "../src/components/game/kernelAi";
+import { evaluate } from "../src/kernel/ai/evaluate";
+import { freshLedger, observeTable } from "../src/kernel/ai/table";
+import { buildReplayFile } from "../src/kernel/integration/replayFile";
+import { stackLogText } from "../src/kernel/integration/stackLog";
+import { formatEvent, type LogNames } from "../src/kernel/integration/eventLog";
+import { draftHash } from "../src/kernel/integration/draftHash";
+import { SPECTATOR } from "../src/kernel/integration/toSession";
+import { checkInvariants, countCards } from "../src/kernel/soak/invariants";
+import { FindingCollector, type Finding } from "../src/kernel/soak/findings";
+import { TriggerAudit } from "../src/kernel/soak/triggerAudit";
+import { renderDigest, type CardUse, type GameCoverage, type GameInfo } from "../src/kernel/soak/digest";
+import type { Action, GameEvent, GameState, PlayerId } from "../src/kernel/engine/types";
+
+const DEFAULT_DECKS = ["Tatyova, Benthic Druid", "Sigarda, Host of Herons", "Edric, Spymaster of Trest"];
+const DEFAULT_FOURTH = "The Ur Dragon";
+const EV = "@@res ";
+const MAX_ACTIONS = 40000;
+/** abilities whose resolution legitimately leaves no log line: they open a decision (scry, surveil, "you may") or say "up to N target" */
+const NOISE = /\bup to \w+ target|\bmay\b|\bscry\b|\bsurveil\b/i;
+
+function parseArgs(argv: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (let i = 0; i < argv.length; i++) if (argv[i].startsWith("--")) { const n = argv[i + 1]; if (n !== undefined && !n.startsWith("--")) { out[argv[i].slice(2)] = n; i++; } else out[argv[i].slice(2)] = "1"; }
+  return out;
+}
+const slugOf = (deck: string): string => deck.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+interface Spec { seed: number; decks: string[]; turns: number; dir: string }
+interface ChildResult { info: GameInfo }
+
+// ------------------------------------------------------------------------------------------------------------------------------ one game
+
+function playGame(spec: Spec): GameInfo {
+  const t0 = performance.now();
+  const players = spec.decks.map((d, i) => { const { cards, commander } = deckNames(d); return { id: `p${i + 1}`, name: d, deck: cards, ...(commander ? { commander } : {}), kind: "agent" as const }; });
+  const deckOf: Record<string, string> = Object.fromEntries(players.map((p) => [p.id, p.name]));
+  const cc = new FindingCollector(spec.seed);
+  const log: string[] = [];
+  const at = (): number => Math.max(0, log.length - 1);
+  const turnNo = (): number => ks.state.turn.number;
+  const seatOf = (id: string): string => id;
+
+  const ks: KernelSession = KernelSession.fromDecks({
+    ctx, decks: players, seed: spec.seed, startPhase: "precombat_main", gameId: `soak-${spec.seed}`, deckNames: spec.decks,
+    // the bridge: every distinct "could not resolve" occurrence of the engine
+    sink: (rec) => {
+      cc.add({ severity: rec.effect === "ignored" ? "suspicious" : "error", detector: "unresolved", card: rec.cardName, seat: rec.seat, turn: rec.turn, at: at(), message: `${rec.abilityKind}: ${rec.clause} [${rec.capability ?? "?"}, ${rec.effect ?? "?"}]` });
+    }
+  });
+  const god = (s: GameState): LogNames => ({ card: (id) => { const o = id ? s.objects[id] : undefined; return o ? (o.token?.name ?? o.cardName) : "a card"; }, player: (id) => s.players.find((p) => p.id === id)?.name ?? id ?? "someone", seatCount: s.players.length });
+  const nameOf = (id: string | undefined): string => { const o = id ? ks.state.objects[id] : undefined; return o ? (o.token?.name ?? o.cardName) : "(unknown)"; };
+
+  const mem: Record<string, AiMemory> = {}; let memTurn = -1;
+  const table = freshLedger();
+  const audit = new TriggerAudit(ctx);
+  const cardCounts = countCards(ks.state);
+  const cov: GameCoverage = {};
+  const useOf = (pid: string, card: string): CardUse | undefined => cov[deckOf[pid]]?.[card];
+  for (const p of players) {
+    const d = (cov[p.name] ??= {});
+    for (const c of [...p.deck, ...(p.commander ? [p.commander] : [])]) (d[c] ??= { copies: 0, seen: 0, cast: 0, resolved: 0, etb: 0, trig: 0, act: 0 }).copies++;
+  }
+  const seenSet = new Set<string>();
+  const markSeen = (): void => { for (const p of ks.state.players) for (const z of ["hand", "command", "battlefield"] as const) { const ids = z === "battlefield" ? ks.state.battlefield.filter((id) => ks.state.objects[id]?.owner === p.id) : p[z]; for (const id of ids) { const o = ks.state.objects[id]; if (!o || o.token) continue; const k = `${p.id}:${o.cardName}`; if (!seenSet.has(k)) { seenSet.add(k); const u = useOf(p.id, o.cardName); if (u) u.seen = 1; } } } };
+  markSeen();
+
+  let watch: { seat: PlayerId; id: string; sig: string; score: number; name: string; kind: string } | undefined;
+  let casts = 0, noopCasts = 0, activations = 0;
+  let turnSteps = 0, lastTurn = -1, total = 0, capHits = 0;
+  let reason = "";
+  const tm = { ai: 0, dispatch: 0, checks: 0 };
+  const recentLabels: string[] = [];
+  const scannedLines = new Set<string>();
+  const resolvingSource = new Map<string, { source: string; ability: string; kind: string }>();
+
+  const describe = (a: Action, acts: ReturnType<KernelSession["legal"]>): string => {
+    const hit = acts.find((x) => x.action === a);
+    if (hit) return hit.label;
+    if (a.type === "answerDecision") { const p = ks.state.pending; return `answer: ${p?.prompt?.title ?? p?.kind ?? "decision"}`; }
+    return a.type;
+  };
+  const actionCard = (a: Action): string => {
+    if (a.type === "castSpell") return nameOf(a.cardId);
+    if (a.type === "activateAbility") return nameOf(a.sourceId);
+    if (a.type === "playLand") return nameOf(a.cardId);
+    if (a.type === "answerDecision") { const src = ks.state.pending?.prompt?.source?.card; return src ?? "(decision)"; }
+    return "(engine)";
+  };
+
+  while (!ks.gameOver && total++ < MAX_ACTIONS) {
+    const s = ks.state;
+    if (s.turn.number > spec.turns) { reason = "turn cap"; break; }
+    if (s.turn.number !== lastTurn) { lastTurn = s.turn.number; turnSteps = 0; }
+    if (memTurn !== s.turn.number) { for (const k of Object.keys(mem)) mem[k] = freshMemory(mem[k]); memTurn = s.turn.number; }
+    if (watch && !s.pending && s.stack.length === 0) {
+      const ev = evaluate(s, ctx, watch.seat, watch.id);
+      if (ev.sig === watch.sig) {
+        noopCasts++;
+        cc.add({ severity: watch.kind === "cast" ? "suspicious" : "info", detector: "noop_cast", card: watch.name, seat: watch.seat, turn: s.turn.number, at: at(), message: `${watch.kind === "cast" ? "spell" : "ability"} changed nothing the AI's evaluation can see (heuristic: it may only have affected something the evaluation does not look at)`, key: watch.kind });
+      }
+      watch = undefined;
+    }
+    const actor = ks.actor;
+    if (!actor) { reason = "no actor"; cc.add({ severity: "error", detector: "stall", card: "(engine)", turn: s.turn.number, at: at(), message: "nobody is asked to act (no priority holder, decision or declaration) but the game is not over" }); break; }
+    mem[actor] ??= { banned: new Set() };
+    mem[actor].table = table;
+    observeTable(table, s);
+    const acts = ks.legal(actor);
+    let action: Action | undefined;
+    const tAi = performance.now();
+    try { action = chooseAiAction(acts, s, ctx, actor, mem[actor]); }
+    catch (e) {
+      reason = "ai exception";
+      cc.add({ severity: "error", detector: "exception", card: "(AI)", seat: actor, turn: s.turn.number, at: at(), message: `the AI threw while choosing: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}` });
+      break;
+    }
+    tm.ai += performance.now() - tAi;
+    if (!action) { reason = "no action"; cc.add({ severity: "error", detector: "stall", card: "(engine)", seat: actor, turn: s.turn.number, at: at(), message: `the AI found no action among ${acts.length} legal ones` }); break; }
+    if (++turnSteps > 400) {
+      capHits++;
+      if (capHits === 1) {
+        // blame the card whose event line repeats most in the recent log ("Scute Swarm enters the battlefield." x20), else the most repeated action label
+        const tally = (xs: string[]) => [...xs.reduce((m, l) => m.set(l, (m.get(l) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1])[0];
+        const topEv = tally(log.slice(-150).filter((l) => l.startsWith("    ")).map((l) => l.trim()));
+        const topAct = tally(recentLabels.slice(-30));
+        const who = topEv ? /^(.+?) (?:enters the battlefield|resolves|dies|creates)/.exec(topEv[0])?.[1] : undefined;
+        cc.add({ severity: "suspicious", detector: "action_cap", card: who ?? "(engine)", seat: actor, turn: s.turn.number, at: at(), message: `more than 400 AI steps in one turn (most repeated event: ${topEv ? `"${topEv[0]}" x${topEv[1]}` : "?"}; most repeated action: ${topAct ? `${topAct[0]} x${topAct[1]}` : "?"}); may be a legitimate token explosion`, key: "cap" });
+      }
+      const pass = acts.find((a) => a.kind === "passPriority")?.action;
+      if (pass && !s.pending) action = pass;
+      if (turnSteps > 1200) { reason = "action cap"; break; }
+    }
+    const label = describe(action, acts);
+    recentLabels.push(label);
+    log.push(`T${s.turn.number} ${s.turn.phase} ${actor}: ${label}`);
+    if (action.type === "castSpell" || action.type === "activateAbility") {
+      const a = acts.find((x) => x.action === action);
+      if (action.type === "castSpell") casts++; else activations++;
+      if (!watch) { const ev = evaluate(s, ctx, actor, a?.objectId); watch = { seat: actor, id: a?.objectId ?? "", sig: ev.sig, score: ev.score, name: actionCard(action), kind: action.type === "castSpell" ? "cast" : "activate" }; }
+    }
+    const legalOffered = acts.some((x) => x.action === action);
+    const before = s;
+    const tDis = performance.now();
+    const res = ks.dispatch(actor, action);
+    tm.dispatch += performance.now() - tDis;
+    const tChk = performance.now();
+    const events: GameEvent[] = res.events;
+    const after = ks.state;
+    if (events.length) {
+      const names = god(res.ok ? after : before);
+      for (const ev of events) { const f = formatEvent(ev, names); if (f) log.push(`    ${f.message}`); }
+    }
+    if (ks.degraded) {
+      reason = "degraded";
+      cc.add({ severity: "error", detector: "exception", card: actionCard(action), seat: actor, turn: s.turn.number, at: at(), message: `engine threw: ${ks.degraded.slice(0, 240)} (while: ${label})`, key: ks.degraded.slice(0, 60) });
+      break;
+    }
+    if (!res.ok) {
+      log.push(`    REFUSED ${res.error?.code}: ${res.error?.message}`);
+      if (legalOffered && !res.stale) cc.add({ severity: "suspicious", detector: "legal_refused", card: actionCard(action), seat: actor, turn: s.turn.number, at: at(), message: `offered as legal but refused when dispatched: "${label}" -> ${res.error?.code}: ${(res.error?.message ?? "").slice(0, 160)}`, key: `${action.type}|${res.error?.code}|${label}` });
+      const pass = acts.find((x) => x.kind === "passPriority")?.action ?? { type: "passPriority" as const, player: actor };
+      if (s.pending || ks.state.pending) { reason = `refused decision`; cc.add({ severity: "error", detector: "stall", card: actionCard(action), seat: actor, turn: s.turn.number, at: at(), message: `the AI's answer to a decision was refused (${res.error?.code}: ${res.error?.message})`, key: `decision|${res.error?.code}` }); break; }
+      ks.dispatch(actor, pass);
+      continue;
+    }
+
+    // ---- per accepted action: events -> coverage, spell zones, trigger audit, stack log scan, invariants
+    for (const ev of events) {
+      const id = typeof ev.id === "string" ? ev.id : undefined;
+      switch (ev.type) {
+        case "cast": { const o = id ? after.objects[id] : undefined; if (o && !ev.copy) { const u = useOf(o.owner, o.cardName); if (u) u.cast++; } break; }
+        case "spell_resolved": {
+          const o = id ? after.objects[id] : undefined;
+          if (!o) break;
+          const u = useOf(o.owner, o.cardName); if (u) u.resolved++;
+          const types = ctx.cards(o.cardName)?.types ?? [];
+          const permanent = types.some((t) => ["creature", "artifact", "enchantment", "planeswalker", "battle", "land"].includes(t));
+          if (o.zone === "stack" && !after.pending && !after.stack.some((it) => it.objectId === id)) cc.add({ severity: "error", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: "spell resolved but the card is still in the stack zone", key: "stuck" });
+          else if (permanent && !o.isCopy && o.zone !== "battlefield") cc.add({ severity: "info", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: `permanent spell resolved but is now in ${o.zone} (legit if it died / was bounced / replaced at once; otherwise a bug)`, key: `perm->${o.zone}` });
+          else if (!permanent && !o.isCopy && o.zone === "battlefield") cc.add({ severity: "suspicious", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: "instant / sorcery resolved and is on the battlefield", key: "spell->bf" });
+          break;
+        }
+        case "etb": { const o = id ? after.objects[id] : undefined; if (o && !o.token) { const u = useOf(o.owner, o.cardName); if (u) u.etb++; } break; }
+        case "trigger_on_stack": { const o = typeof ev.source === "string" ? after.objects[ev.source] : undefined; if (o && !o.token) { const u = useOf(o.owner, o.cardName); if (u) u.trig++; } break; }
+        case "ability_activated": { const o = typeof ev.source === "string" ? after.objects[ev.source] : undefined; if (o && !o.token) { const u = useOf(o.owner, o.cardName); if (u) u.act++; } break; }
+        case "resolving": if (typeof ev.item === "string") resolvingSource.set(ev.item, { source: String(ev.source ?? ""), ability: String(ev.ability ?? ""), kind: String(ev.kind ?? "") }); break;
+        default: break;
+      }
+    }
+    markSeen();
+    audit.observe(after, events, at());
+    // "No visible effect." lines of the stack log (a resolution that left no trace at all)
+    const groups = ks.stackLog(SPECTATOR).groups;
+    for (const g of groups.slice(-2)) for (const l of g.lines) {
+      if (!l.text.includes("No visible effect")) continue;
+      const k = `${g.id}:${l.id}`; if (scannedLines.has(k)) continue; scannedLines.add(k);
+      const r = l.item ? resolvingSource.get(l.item) : undefined;
+      const so = r ? after.objects[r.source] : undefined;
+      const card = so ? (so.token?.name ?? so.cardName) : "(unknown source)";
+      const ab = so ? ctx.cards(so.cardName)?.kernel?.abilities?.find((a) => a.id === r!.ability) : undefined;
+      // a trigger that opened a decision (scry, surveil, "you may", pick a land to return) shows no log line before it: not a finding; an "up to one target" / "may" ability with nothing to do is normal
+      const benign = after.pending?.prompt?.source?.card === card || before.pending?.prompt?.source?.card === card || NOISE.test(ab?.text ?? "");
+      cc.add({ severity: benign ? "info" : "suspicious", detector: benign ? "no_effect_decision" : "no_effect", card, seat: r ? after.objects[r.source]?.controller : undefined, turn: after.turn.number, at: at(), message: `${r?.kind ?? "ability"} resolved with "No visible effect": ${ab?.text ? ab.text.replace(/\s+/g, " ").slice(0, 140) : r?.ability ?? ""}`, key: `${r?.kind}|${ab?.text?.slice(0, 80) ?? r?.ability}` });
+    }
+    for (const v of checkInvariants(after, { cardCounts })) cc.add({ severity: v.severity, detector: "invariant", card: v.card, turn: after.turn.number, at: at(), message: `${v.code}: ${v.message}`, key: v.code });
+    tm.checks += performance.now() - tChk;
+  }
+  if (!ks.gameOver && !reason) reason = total >= MAX_ACTIONS ? "step cap" : "stopped";
+  if (reason === "step cap") cc.add({ severity: "error", detector: "stall", card: "(engine)", turn: turnNo(), at: at(), message: `game still running after ${MAX_ACTIONS} actions (turn ${turnNo()})`, key: "step cap" });
+
+  // ---- end of game: trigger audit
+  for (const r of audit.rows()) {
+    if (!r.audited) continue;
+    const idx = audit.firstMetAt(r.card, r.ability);
+    if (r.met > 0 && r.fired === 0) cc.add({ severity: "suspicious", detector: "trigger_audit", card: r.card, ...(idx !== undefined ? { at: idx } : {}), message: `HEURISTIC: condition met ${r.met}x per the event log but the trigger never went on the stack: "${r.text}"`, key: `never|${r.ability}` });
+    else if (r.fired > 0 && r.met === 0) cc.add({ severity: "info", detector: "trigger_audit", card: r.card, message: `HEURISTIC: triggered ${r.fired}x without a matching event in the audit's simplified model: "${r.text}"`, key: `spurious|${r.ability}` });
+  }
+
+  const ms = performance.now() - t0;
+  const info: GameInfo = {
+    seed: spec.seed, dir: path.basename(spec.dir), decks: spec.decks, finished: !!ks.gameOver, ...(ks.gameOver ? { winner: ks.gameOver.winner ? deckOf[ks.gameOver.winner] : "draw" } : {}),
+    reason: ks.gameOver ? ks.gameOver.reason : reason, turns: ks.state.turn.number, actions: ks.recording().steps.length, ms, findings: cc.size, casts, noopCasts, replay: "replay.json"
+  };
+  const findings: Finding[] = cc.finish(log);
+  info.findings = findings.length;
+  fs.mkdirSync(spec.dir, { recursive: true });
+  const w = (f: string, text: string): void => fs.writeFileSync(path.join(spec.dir, f), text, "utf8");
+  try {
+    const hashes: Record<string, string> = {};
+    for (const d of spec.decks) { try { hashes[slugOf(d)] = draftHash(slugOf(d)); } catch { /* deck folder has another name */ } }
+    w("replay.json", JSON.stringify(buildReplayFile(ks, { viewer: "p1", meta: { gameId: ks.gameId, decks: spec.decks, draftHashes: hashes, human: "p1" } })));
+  } catch (e) { info.replay = undefined; w("replay-error.txt", String(e)); }
+  w("stacklog.txt", stackLogText(ks.stackLog(SPECTATOR).groups));
+  w("game.log.txt", log.slice(0, 250000).join("\n") + "\n");
+  w("findings.json", JSON.stringify(findings, null, 1));
+  w("coverage.json", JSON.stringify(cov));
+  w("summary.json", JSON.stringify({ ...info, capHits, activations, aiMs: Math.round(tm.ai), dispatchMs: Math.round(tm.dispatch), detectorMs: Math.round(tm.checks), repro: `npm run kernel:soak -- --games 1 --seed ${spec.seed} --turns ${spec.turns} --decks "${spec.decks.join(";")}"` }, null, 1));
+  return info;
+}
+
+// ------------------------------------------------------------------------------------------------------------------------------ batch
+
+const args = parseArgs(process.argv.slice(2));
+if (args.child) {
+  const info = playGame(JSON.parse(args.child) as Spec);
+  process.stdout.write(EV + JSON.stringify({ info } satisfies ChildResult) + "\n");
+  process.exit(0);
+}
+
+function runChild(spec: Spec, watchdogMs: number): Promise<{ info: GameInfo; extra?: Finding }> {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join("node_modules", "vite-node", "vite-node.mjs"), "-c", "vitest.config.ts", "scripts/kernel-soak.ts", "--", "--child", JSON.stringify(spec)], { stdio: ["ignore", "pipe", "pipe"] });
+    let done = false, errTail = "";
+    const fail = (why: string): void => finish({ info: { seed: spec.seed, dir: path.basename(spec.dir), decks: spec.decks, finished: false, reason: why, turns: 0, actions: 0, ms: watchdogMs, findings: 1, casts: 0, noopCasts: 0 }, extra: { severity: "error", detector: why === "hang" ? "hang" : "crash", card: "(engine)", message: why === "hang" ? `game did not finish within ${watchdogMs} ms (hang or very slow); rerun it alone with the repro command` : `game process died: ${errTail.replace(/\s+/g, " ").slice(-300)}`, key: why, seed: spec.seed, count: 1 } });
+    const finish = (r: { info: GameInfo; extra?: Finding }): void => { if (done) return; done = true; clearTimeout(timer); resolve(r); };
+    const timer = setTimeout(() => { child.kill("SIGKILL"); fail("hang"); }, watchdogMs);
+    child.stderr!.on("data", (b: Buffer) => { errTail = (errTail + b.toString()).slice(-2000); });
+    createInterface({ input: child.stdout! }).on("line", (line) => { if (line.startsWith(EV)) finish({ info: (JSON.parse(line.slice(EV.length)) as ChildResult).info }); });
+    child.on("exit", () => setTimeout(() => fail("child exited"), 200));
+  });
+}
+
+async function main(): Promise<void> {
+  const games = Number(args.games ?? 6), seed = Number(args.seed ?? 1000), turns = Number(args.turns ?? 40), watchdog = Number(args["watchdog-ms"] ?? 300000);
+  const jobs = Math.max(1, Number(args.jobs ?? Math.min(2, Math.max(1, os.cpus().length - 1))));
+  const decks = (args.decks ?? DEFAULT_DECKS.join(";")).split(/[;]/).map((d) => d.trim()).filter(Boolean);
+  if (args.fourth) decks.push(args.fourth === "1" ? DEFAULT_FOURTH : args.fourth);
+  for (const d of decks) deckNames(d); // fails early on an unknown deck
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const out = path.resolve(args.out ?? path.join("data", "soak", stamp));
+  fs.mkdirSync(out, { recursive: true });
+  const wall0 = Date.now();
+  const infos: Array<GameInfo | undefined> = new Array(games).fill(undefined);
+  const all: Finding[] = [];
+  const covs: GameCoverage[] = [];
+  let next = 0, finished = 0;
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const i = next++;
+      if (i >= games) return;
+      const rot = i % decks.length;
+      const order = [...decks.slice(rot), ...decks.slice(0, rot)];
+      const dir = path.join(out, `g${String(i + 1).padStart(2, "0")}-s${seed + i}`);
+      const r = await runChild({ seed: seed + i, decks: order, turns, dir }, watchdog);
+      infos[i] = r.info;
+      try { all.push(...(JSON.parse(fs.readFileSync(path.join(dir, "findings.json"), "utf8")) as Finding[])); } catch { /* hang / crash: no file */ }
+      try { covs.push(JSON.parse(fs.readFileSync(path.join(dir, "coverage.json"), "utf8")) as GameCoverage); } catch { /* same */ }
+      if (r.extra) all.push(r.extra);
+      if (r.info.reason === "hang" || r.info.reason === "child exited") r.info.replay = undefined;
+      finished++;
+      process.stderr.write(`[${finished}/${games}] seed ${r.info.seed}: ${r.info.finished ? `won by ${r.info.winner}` : r.info.reason}, turn ${r.info.turns}, ${r.info.actions} actions, ${(r.info.ms / 1000).toFixed(1)}s, ${r.info.findings} findings\n`);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(jobs, games) }, worker));
+  const wallMs = Date.now() - wall0;
+  const list = infos.filter((x): x is GameInfo => !!x);
+  const gpm = games / (wallMs / 60000);
+  const { markdown, groups } = renderDigest(list, all, covs, {
+    header: [
+      `Run: ${new Date().toISOString()} | decks: ${decks.join(" | ")} | seeds ${seed}..${seed + games - 1} | turn cap ${turns} | jobs ${jobs} | wall ${(wallMs / 1000).toFixed(0)}s (${gpm.toFixed(1)} games/min)`,
+      `Out dir: ${path.relative(process.cwd(), out)} | rerun one seed: \`npm run kernel:soak -- --games 1 --seed <seed> --turns ${turns} --decks "${decks.join(";")}"\` (seating rotates with the game index, so game 1 of that run starts like game 1 here).`
+    ],
+    oracle: (c) => ctx.db?.card(c)?.oracle,
+    replayPath: (g) => (g.replay ? `npm run kernel:replay -- ${path.relative(process.cwd(), path.join(out, g.dir, g.replay)).replace(/\\/g, "/")}` : undefined)
+  });
+  fs.writeFileSync(path.join(out, "digest.md"), markdown, "utf8");
+  fs.writeFileSync(path.join(out, "batch.json"), JSON.stringify({ games: list, wallMs, decks, seed, turns }, null, 1), "utf8");
+  const c = (sev: string) => groups.reduce((n, g) => n + g.issues.filter((i) => i.severity === sev).length, 0);
+  console.log(`\nkernel:soak ${list.length} games in ${(wallMs / 1000).toFixed(0)}s (${gpm.toFixed(1)} games/min), ${list.filter((g) => g.finished).length} finished, ${list.filter((g) => g.reason === "hang").length} hung`);
+  console.log(`issues: ${c("error")} error, ${c("suspicious")} suspicious, ${c("info")} info; top cards: ${groups.slice(0, 6).map((g) => `${g.card} (${g.severity[0].toUpperCase()}${g.issues.length})`).join(", ") || "none"}`);
+  console.log(`digest: ${path.relative(process.cwd(), path.join(out, "digest.md"))} (${(markdown.length / 1024).toFixed(1)} KB)`);
+  process.exit(0);
+}
+if (!args.child) void main();

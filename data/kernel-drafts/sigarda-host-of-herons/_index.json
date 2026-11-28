@@ -1,0 +1,353 @@
+{
+  "deck": "Sigarda, Host of Herons",
+  "cards": [
+    {
+      "slug": "all-that-glitters",
+      "name": "All That Glitters"
+    },
+    {
+      "slug": "ancestral-mask",
+      "name": "Ancestral Mask"
+    },
+    {
+      "slug": "arcane-signet",
+      "name": "Arcane Signet"
+    },
+    {
+      "slug": "argothian-enchantress",
+      "name": "Argothian Enchantress"
+    },
+    {
+      "slug": "armadillo-cloak",
+      "name": "Armadillo Cloak"
+    },
+    {
+      "slug": "austere-command",
+      "name": "Austere Command"
+    },
+    {
+      "slug": "battle-mastery",
+      "name": "Battle Mastery"
+    },
+    {
+      "slug": "bear-umbra",
+      "name": "Bear Umbra"
+    },
+    {
+      "slug": "birds-of-paradise",
+      "name": "Birds of Paradise"
+    },
+    {
+      "slug": "boseiju-who-endures",
+      "name": "Boseiju, Who Endures"
+    },
+    {
+      "slug": "bountiful-promenade",
+      "name": "Bountiful Promenade"
+    },
+    {
+      "slug": "branchloft-pathway-boulderloft-pathway",
+      "name": "Branchloft Pathway // Boulderloft Pathway"
+    },
+    {
+      "slug": "brushland",
+      "name": "Brushland"
+    },
+    {
+      "slug": "canopy-vista",
+      "name": "Canopy Vista"
+    },
+    {
+      "slug": "command-tower",
+      "name": "Command Tower"
+    },
+    {
+      "slug": "cultivate",
+      "name": "Cultivate"
+    },
+    {
+      "slug": "darksteel-mutation",
+      "name": "Darksteel Mutation"
+    },
+    {
+      "slug": "daybreak-coronet",
+      "name": "Daybreak Coronet"
+    },
+    {
+      "slug": "destiny-spinner",
+      "name": "Destiny Spinner"
+    },
+    {
+      "slug": "eidolon-of-blossoms",
+      "name": "Eidolon of Blossoms"
+    },
+    {
+      "slug": "eiganjo-seat-of-the-empire",
+      "name": "Eiganjo, Seat of the Empire"
+    },
+    {
+      "slug": "enchantress-s-presence",
+      "name": "Enchantress's Presence"
+    },
+    {
+      "slug": "enlightened-tutor",
+      "name": "Enlightened Tutor"
+    },
+    {
+      "slug": "ethereal-armor",
+      "name": "Ethereal Armor"
+    },
+    {
+      "slug": "fertile-ground",
+      "name": "Fertile Ground"
+    },
+    {
+      "slug": "flawless-maneuver",
+      "name": "Flawless Maneuver"
+    },
+    {
+      "slug": "fortified-village",
+      "name": "Fortified Village"
+    },
+    {
+      "slug": "ghostly-prison",
+      "name": "Ghostly Prison"
+    },
+    {
+      "slug": "grasp-of-fate",
+      "name": "Grasp of Fate"
+    },
+    {
+      "slug": "hall-of-heliod-s-generosity",
+      "name": "Hall of Heliod's Generosity"
+    },
+    {
+      "slug": "heliod-god-of-the-sun",
+      "name": "Heliod, God of the Sun"
+    },
+    {
+      "slug": "helm-of-the-gods",
+      "name": "Helm of the Gods"
+    },
+    {
+      "slug": "heroic-intervention",
+      "name": "Heroic Intervention"
+    },
+    {
+      "slug": "hushwood-verge",
+      "name": "Hushwood Verge"
+    },
+    {
+      "slug": "idyllic-tutor",
+      "name": "Idyllic Tutor"
+    },
+    {
+      "slug": "jukai-naturalist",
+      "name": "Jukai Naturalist"
+    },
+    {
+      "slug": "kenrith-s-transformation",
+      "name": "Kenrith's Transformation"
+    },
+    {
+      "slug": "kor-spiritdancer",
+      "name": "Kor Spiritdancer"
+    },
+    {
+      "slug": "mantle-of-the-ancients",
+      "name": "Mantle of the Ancients"
+    },
+    {
+      "slug": "nature-s-lore",
+      "name": "Nature's Lore"
+    },
+    {
+      "slug": "nylea-god-of-the-hunt",
+      "name": "Nylea, God of the Hunt"
+    },
+    {
+      "slug": "oblivion-ring",
+      "name": "Oblivion Ring"
+    },
+    {
+      "slug": "open-the-armory",
+      "name": "Open the Armory"
+    },
+    {
+      "slug": "overgrown-farmland",
+      "name": "Overgrown Farmland"
+    },
+    {
+      "slug": "overgrowth",
+      "name": "Overgrowth"
+    },
+    {
+      "slug": "pariah",
+      "name": "Pariah"
+    },
+    {
+      "slug": "path-to-exile",
+      "name": "Path to Exile"
+    },
+    {
+      "slug": "pearl-ear-imperial-advisor",
+      "name": "Pearl-Ear, Imperial Advisor"
+    },
+    {
+      "slug": "rancor",
+      "name": "Rancor"
+    },
+    {
+      "slug": "reliquary-tower",
+      "name": "Reliquary Tower"
+    },
+    {
+      "slug": "rogue-s-passage",
+      "name": "Rogue's Passage"
+    },
+    {
+      "slug": "sage-s-reverie",
+      "name": "Sage's Reverie"
+    },
+    {
+      "slug": "sanctum-weaver",
+      "name": "Sanctum Weaver"
+    },
+    {
+      "slug": "satyr-enchanter",
+      "name": "Satyr Enchanter"
+    },
+    {
+      "slug": "setessan-champion",
+      "name": "Setessan Champion"
+    },
+    {
+      "slug": "sheltered-by-ghosts",
+      "name": "Sheltered by Ghosts"
+    },
+    {
+      "slug": "shield-of-the-oversoul",
+      "name": "Shield of the Oversoul"
+    },
+    {
+      "slug": "sigarda-host-of-herons",
+      "name": "Sigarda, Host of Herons"
+    },
+    {
+      "slug": "smothering-tithe",
+      "name": "Smothering Tithe"
+    },
+    {
+      "slug": "snake-umbra",
+      "name": "Snake Umbra"
+    },
+    {
+      "slug": "sol-ring",
+      "name": "Sol Ring"
+    },
+    {
+      "slug": "song-of-the-dryads",
+      "name": "Song of the Dryads"
+    },
+    {
+      "slug": "sphere-of-safety",
+      "name": "Sphere of Safety"
+    },
+    {
+      "slug": "sram-senior-edificer",
+      "name": "Sram, Senior Edificer"
+    },
+    {
+      "slug": "sterling-grove",
+      "name": "Sterling Grove"
+    },
+    {
+      "slug": "strength-of-the-harvest-haven-of-the-harvest",
+      "name": "Strength of the Harvest // Haven of the Harvest"
+    },
+    {
+      "slug": "strong-back",
+      "name": "Strong Back"
+    },
+    {
+      "slug": "sungrass-prairie",
+      "name": "Sungrass Prairie"
+    },
+    {
+      "slug": "sunpetal-grove",
+      "name": "Sunpetal Grove"
+    },
+    {
+      "slug": "swords-to-plowshares",
+      "name": "Swords to Plowshares"
+    },
+    {
+      "slug": "sylvan-library",
+      "name": "Sylvan Library"
+    },
+    {
+      "slug": "sythis-harvest-s-hand",
+      "name": "Sythis, Harvest's Hand"
+    },
+    {
+      "slug": "teferi-s-protection",
+      "name": "Teferi's Protection"
+    },
+    {
+      "slug": "temple-garden",
+      "name": "Temple Garden"
+    },
+    {
+      "slug": "three-dreams",
+      "name": "Three Dreams"
+    },
+    {
+      "slug": "three-visits",
+      "name": "Three Visits"
+    },
+    {
+      "slug": "timely-ward",
+      "name": "Timely Ward"
+    },
+    {
+      "slug": "twinblade-blessing",
+      "name": "Twinblade Blessing"
+    },
+    {
+      "slug": "unflinching-courage",
+      "name": "Unflinching Courage"
+    },
+    {
+      "slug": "utopia-sprawl",
+      "name": "Utopia Sprawl"
+    },
+    {
+      "slug": "valgavoth-s-lair",
+      "name": "Valgavoth's Lair"
+    },
+    {
+      "slug": "verduran-enchantress",
+      "name": "Verduran Enchantress"
+    },
+    {
+      "slug": "wild-growth",
+      "name": "Wild Growth"
+    },
+    {
+      "slug": "winds-of-rath",
+      "name": "Winds of Rath"
+    },
+    {
+      "slug": "windswept-heath",
+      "name": "Windswept Heath"
+    },
+    {
+      "slug": "wooded-bastion",
+      "name": "Wooded Bastion"
+    },
+    {
+      "slug": "yavimaya-hollow",
+      "name": "Yavimaya Hollow"
+    }
+  ]
+}

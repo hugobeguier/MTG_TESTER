@@ -457,7 +457,16 @@ export class StackLogBuilder {
         this.taxNote = `${this.P(ev.player)} paid the ${str(ev.what) || "attack"} tax ${str(ev.cost)}${why ? ` - ${why}` : ""}.`; // shown once the attack group opens (attackers_declared follows)
         return;
       }
-      case "becomes_target": case "tap": case "untap": case "mana_added": case "option_chosen": case "number_chosen": case "color_chosen": case "player_chosen": case "cards_chosen": case "begin_step_done": return;
+      case "regeneration_shield": return void this.result(undefined, `${this.C(ev.id)} gets a regeneration shield until end of turn.`);
+      case "regenerated": return void this.result(undefined, `${this.C(ev.id)} regenerates (tapped, removed from combat, damage removed).`);
+      case "class_level": return void this.result(undefined, `${this.C(ev.id)} becomes level ${num(ev.level)}.`);
+      case "mana_added": { // mana added by an ability that is resolving (Lotus Cobra, Nissa): say so (mana abilities tapped by hand are not stack items and stay silent)
+        const cols = Array.isArray(ev.colors) ? (ev.colors as string[]).map((c) => `{${c}}`).join("") : "";
+        if (this.resolving && cols) this.result(undefined, `${this.P(ev.player)} adds ${cols}.`);
+        return;
+      }
+      case "untap": if (this.resolving) this.result(undefined, `${this.C(ev.id)} untaps.`); return; // an ability that untaps permanents (Bear Umbra) says so
+      case "becomes_target": case "tap": case "option_chosen": case "number_chosen": case "color_chosen": case "player_chosen": case "cards_chosen": case "begin_step_done": return;
       default: break;
     }
     if (!g0) return;

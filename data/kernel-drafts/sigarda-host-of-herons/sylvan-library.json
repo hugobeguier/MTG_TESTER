@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "At the beginning of your draw step, you may draw two additional cards. If you do, choose two cards in your hand drawn this turn. For each of those cards, pay 4 life or put the card on top of your library.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "draw",
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 2,
+          "optional": true,
+          "src": 0,
+          "prompt": {
+            "title": "Sylvan Library: optional",
+            "instruction": "Do you want to draw 2 cards?",
+            "source": {
+              "card": "Sylvan Library",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "choose",
+          "who": "you",
+          "from": {
+            "zone": "hand",
+            "owner": "you",
+            "drawnThisTurn": true
+          },
+          "count": 2,
+          "saveAs": "kept",
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "step_done",
+              "step": "s1"
+            },
+            "src": 1
+          },
+          "src": 1,
+          "prompt": {
+            "title": "Sylvan Library: choose",
+            "instruction": "Choose 2 cards drawn this turn in your hand.",
+            "source": {
+              "card": "Sylvan Library",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "repeat_for_each",
+          "overSaved": "kept",
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "step_done",
+              "step": "s1"
+            },
+            "src": 2
+          },
+          "src": 2,
+          "steps": [
+            {
+              "kind": "move_card_zone",
+              "target": "iterated",
+              "moveTo": "library",
+              "position": "top",
+              "unlessPay": {
+                "payer": "you",
+                "cost": [
+                  {
+                    "life": 4
+                  }
+                ],
+                "prompt": {
+                  "title": "Sylvan Library: pay or not",
+                  "instruction": "Do you want to pay 4 life? If you don't, put that object on the top of its owner's library.",
+                  "source": {
+                    "card": "Sylvan Library",
+                    "ability": "a1"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "ref:iterated",
+        "trigger:begin_step:draw",
+        "step:choose",
+        "field:choose.count",
+        "field:choose.from",
+        "field:choose.saveAs",
+        "predicate:step_done",
+        "step:repeat_for_each",
+        "field:repeat_for_each.overSaved",
+        "field:repeat_for_each.steps",
+        "field:move_card_zone.position",
+        "step:unless_pay"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "each",
+        "reason": "'for each of those cards' is the repeat_for_each overSaved field"
+      },
+      {
+        "lexeme": "duration",
+        "reason": "\"drawn this turn\" is the filter drawnThisTurn"
+      }
+    ]
+  }
+}

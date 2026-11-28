@@ -72,7 +72,7 @@ describe("decision subjects", () => {
     expect(d.subjects![0].card.id).toBe(tide);
   });
   it("sweep: every drafted 'you may' step that names a card by reference uses a reference the generic subjects hook resolves (target, linked_exile, event_object, saved list, chosen)", () => {
-    const known = new Set(["linked_exile", "event_object", "self", "chosen", "choose"]);
+    const known = new Set(["linked_exile", "event_object", "self", "chosen", "choose", "enchanted", "discarded"]); // enchanted: the host is on the battlefield, so it never needs a subject card; discarded: the cards the discard step just discarded (env.chosen.discarded, a saved list resolveObjs reads)
     const odd: string[] = [];
     const walk = (o: unknown, file: string, saved: Set<string>): void => {
       if (Array.isArray(o)) { for (const x of o) walk(x, file, saved); return; }

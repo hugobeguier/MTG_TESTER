@@ -138,11 +138,11 @@ export function KernelGameTable({ controller, onBack, group, remote = false, tim
       <ThreeGameTable
         kernelHudExtras={(
           <div className="kernel-hud-extras">
+            {timer}
             <div data-testid="kernel-badge" className="kernel-badge">
               Kernel engine ({remote ? "multiplayer" : group ? "multiplayer host" : "dev"}){degraded ? ` - degraded: ${degraded}` : ""}
             </div>
             <PacingControls controller={controller} />
-            {timer}
             {stackLog ? <button type="button" className="kernel-small" data-testid="kernel-stack-log-toggle" aria-pressed={stackLogOpen} onClick={() => setStackLogOpen((o) => !o)} title="How spells and triggers resolved, step by step (L)">Stack log (L)</button> : null}
             {full && !group ? <KernelDebugToggle controller={full} /> : null}
             {full && !group ? <KernelDebugPanel controller={full} busy={!!table.decision || controller.paying()} /> : null}

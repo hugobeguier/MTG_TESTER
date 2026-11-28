@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "{T}: Add {G}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{G}"
+          }
+        ]
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "mana",
+      "text": "{T}: Add {W}. Activate only if you control a Forest or a Plains.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{W}"
+          }
+        ]
+      },
+      "timing": {
+        "only": [
+          {
+            "check": "controls",
+            "filter": {
+              "anyOf": [
+                {
+                  "subtypes": [
+                    "Forest"
+                  ]
+                },
+                {
+                  "subtypes": [
+                    "Plains"
+                  ]
+                }
+              ],
+              "controller": "you"
+            }
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "timing"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

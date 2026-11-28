@@ -95,7 +95,9 @@ const NEEDS_SPECIAL_SETUP: Record<string, string> = {
   "Eiganjo, Seat of the Empire": "channel: needs an attacking or blocking creature",
   "Journey to Eternity // Atzal, Cave of Eternity": "a5 belongs to the back face",
   "Susur Secundi, Void Altar": "level-up class ability: needs level counters",
-  "Idol of Oblivion": "needs a token created this turn"
+  "Idol of Oblivion": "needs a token created this turn",
+  "Ninja of the Deep Hours": "ninjutsu: needs an unblocked attacker (edricB2 plays it)",
+  "Siren Stormtamer": "needs a spell or ability on the stack that targets you or a creature you control (edricB5 plays it)"
 };
 describe("activated-ability sweep over all drafts", () => {
   it("every payable activated ability is listed, runs without refusal and without an unresolved step", () => {

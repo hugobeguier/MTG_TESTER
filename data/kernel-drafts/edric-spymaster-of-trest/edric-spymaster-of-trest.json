@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever a creature deals combat damage to one of your opponents, its controller may draw a card.",
+      "trigger": {
+        "event": "deals_combat_damage_to_player",
+        "subject": {
+          "types": [
+            "creature"
+          ]
+        },
+        "toPlayer": "opponent"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "controller_of_target",
+          "amount": 1,
+          "optional": true,
+          "src": 0,
+          "prompt": {
+            "title": "Edric, Spymaster of Trest: optional",
+            "instruction": "Do you want to its controller draws a card?",
+            "source": {
+              "card": "Edric, Spymaster of Trest",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject",
+        "field:draw_cards.who"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

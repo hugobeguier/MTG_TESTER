@@ -203,11 +203,16 @@ export function describeFilter(f: ObjectFilter, opts: FilterOptions = {}): strin
   if (f.with?.length) out += ` with ${list(f.with, "and")}`;
   if (f.without?.length) out += ` without ${list(f.without, "or")}`;
   if (f.chosenType) out += " of the chosen type";
+  if (f.unblocked) out += " that is unblocked";
   if (f.attackingYou) out += " attacking you";
   if (f.attackingOpponent) out += " attacking one of your opponents";
   if (f.sameNameAs) out += ` with the same name as ${refName(f.sameNameAs)}`;
   if (f.sharesCreatureTypeWith) out += ` that shares a creature type with ${refName(f.sharesCreatureTypeWith)}`;
   if (f.sameName) out += " with the same name";
+  if (f.drawnThisTurn) out += " drawn this turn";
+  if (f.attachedToCreature) out += " that is attached to a creature";
+  if (f.attachedTo) out += ` attached to ${refName(f.attachedTo)}`;
+  if (f.withAttached) out += ` with ${f.withAttached.another ? "another " : "a "}${describeFilter({ ...f.withAttached, another: undefined })} attached to it`;
   if (f.hasCounter) out += ` with ${f.hasCounter === "any" ? "a counter" : `a ${f.hasCounter} counter`} on it`;
   if (f.hasBasicLandType) out += " with a basic land type";
   for (const [label, cmp] of [["mana value", f.mv], ["power", f.power], ["toughness", f.toughness]] as const) {
@@ -709,6 +714,7 @@ function cantText(c: string): string {
     case "cast": return "cast spells";
     case "gain_life": return "gain life";
     case "search": return "search libraries";
+    case "be_made_to_sacrifice_by_opponents": return "be made to sacrifice permanents by spells and abilities opponents control";
     default: return c.replace(/_/g, " ");
   }
 }
@@ -755,6 +761,7 @@ function modifierPhrase(m: Modifier, isPlural: boolean, ctx: "static" | "step"):
   if (m.mustAttack) return `${isPlural ? "attack" : "attacks"} each combat if able`;
   if (m.copySubtypesOf) return `${isPlural ? "have" : "has"} the creature types of ${refName(String(m.copySubtypesOf))}`;
   if (m.attackTax) return `can't attack ${m.attackTax.protects === "you_and_planeswalkers" ? "you or planeswalkers you control" : "you"} unless their controller pays ${String(m.attackTax.cost)} for each creature they control that's attacking ${m.attackTax.protects === "you_and_planeswalkers" ? "a protected player or planeswalker" : "you"}`;
+  if (m.blockOnly) return `can block only ${describeFilter(m.blockOnly as ObjectFilter, { plural: true })}`;
   if (m.blockTax) return `can't block unless their controller pays ${String(m.blockTax.cost)} for each creature they control that's blocking`;
   if (m.addChosenType) return `${be} the chosen type in addition to ${isPlural ? "their" : "its"} other types`;
   if (m.setColors) return `${be} ${(m.setColors as string[]).map((c) => c.toLowerCase()).join(" and ")}`;
@@ -854,7 +861,7 @@ export function describeManaSpec(m: ManaSpec): string {
     return parts.length ? ` (spend only to ${parts.join(" or ")})` : "";
   };
   if ("colors" in m) return `${m.colors}${restr(m.restriction, m.abilitiesOf)}`;
-  if ("anyColor" in m) return `${m.anyColor === 1 ? "one mana" : `${numberWord(m.anyColor)} mana of a single color`} of any color${restr(m.restriction, m.abilitiesOf)}`.replace("mana of a single color of any color", "mana of any one color");
+  if ("anyColor" in m) return `${m.anyColor === 1 ? "one mana" : `${numberWordQ(m.anyColor)} mana of a single color`} of any color${restr(m.restriction, m.abilitiesOf)}`.replace("mana of a single color of any color", "mana of any one color");
   if ("perCount" in m) return `{${m.color}} for each ${describeFilter(m.perCount)}${restr(m.restriction, m.abilitiesOf)}`;
   if ("commanderIdentity" in m) return "one mana of any color in your commander's color identity";
   if ("anyColorAmount" in m) return `${describeQuantity(m.anyColorAmount)} mana in any combination of colors${restr(m.restriction, m.abilitiesOf)}`;
@@ -990,7 +997,7 @@ function describeTriggerSingle(tr: NonNullable<Ability["trigger"]>): string {
 }
 
 function withIf(base: string, tr: NonNullable<Ability["trigger"]>): string {
-  const quals = [tr.notFromZone ? `from anywhere other than ${ZONE_NAMES[tr.notFromZone] ?? tr.notFromZone}` : "", tr.damageSource ? `(damage source: ${withArticle(describeFilter(tr.damageSource))})` : ""].filter(Boolean).join(" ");
+  const quals = [tr.notFromZone ? `from anywhere other than ${ZONE_NAMES[tr.notFromZone] ?? tr.notFromZone}` : "", tr.damageSource ? `(damage source: ${withArticle(describeFilter(tr.damageSource))})` : "", tr.toPlayer ? "(only damage dealt to an opponent)" : ""].filter(Boolean).join(" ");
   const withQ = quals ? `${base} ${quals}` : base;
   return tr.interveningIf ? `${withQ}, if ${describePredicate(tr.interveningIf)}` : withQ;
 }

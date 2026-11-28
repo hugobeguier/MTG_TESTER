@@ -83,6 +83,9 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "token_created": { const nm = str(ev.name) || C(ev.id); return { seatId: seat(ev.player), message: ev.copy === true ? `${P(ev.player)} creates a token copy of ${nm}.` : `${P(ev.player)} creates ${nm}.` }; }
     case "dies": return { seatId: seat(ev.player), message: `${str((ev.lki as { name?: string } | undefined)?.name) || C(ev.id)} dies.` };
     case "destroyed": return { message: `${C(ev.id)} is destroyed.` };
+    case "attached": return { message: `${C(ev.id)} becomes attached to ${typeof ev.to === "string" && ev.to.startsWith("#") ? C(ev.to) : P(ev.to)}.` };
+    case "umbra_armor": return { message: `${C(ev.aura)}: umbra armor. ${C(ev.id)} is not destroyed, all damage is removed from it.` };
+    case "sba_aura_illegal": return { message: `${C(ev.id)} is put into the graveyard (what it enchants is no longer legal).` };
     case "exiled": return { message: `${C(ev.id)} is exiled.` };
     case "bounced": return { message: `${C(ev.id)} returns to its owner's hand.` };
     case "sacrificed": return { seatId: seat(ev.player), message: `${P(ev.player)} sacrifices ${C(ev.id)}.` };

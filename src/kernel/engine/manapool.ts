@@ -91,6 +91,10 @@ export function takeMana(r: Run, pid: PlayerId, color: ManaColor, ctx: SpendCtx 
 export function flushRiders(r: Run, pid: PlayerId, ctx: SpendCtx): void {
   for (const rd of ctx.riders ?? []) {
     if (rd.riderIf && !(ctx.spell && matchesFilter(r, ctx.spell, rd.riderIf, { controller: pid, source: rd.source ?? ctx.spell }))) continue;
+    // "that spell can't be countered" (Delighted Halfling) is part of the spell as it is cast: no trigger an opponent could respond to
+    if (ctx.spell && rd.steps.length === 1 && (rd.steps[0] as { kind: string }).kind === "grant_effect" && (rd.steps[0] as { target?: string }).target === "event_object" && ((rd.steps[0] as { modify?: Array<{ cant?: string }> }).modify ?? []).length === 1 && (rd.steps[0] as unknown as { modify: Array<{ cant?: string }> }).modify[0].cant === "be_countered") {
+      const so = tryObj(r, ctx.spell); if (so) { so.castGrants = [...new Set([...(so.castGrants ?? []), "cant:be_countered"])]; continue; }
+    }
     const q: QueuedTrigger = {
       id: `rd${r.s.nextId++}`, sourceId: rd.source ?? ctx.spell ?? "", abilityId: "__rider", controller: pid,
       ctx: { eventObj: ctx.spell ?? ctx.itemId }, label: "mana rider", delayed: { steps: rd.steps, targets: {} }

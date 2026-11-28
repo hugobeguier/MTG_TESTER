@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Indestructible",
+      "keyword": {
+        "name": "indestructible"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "static",
+      "text": "As long as your devotion to white is less than five, Heliod isn't a creature. (Each {W} in the mana costs of permanents you control counts toward your devotion to white.)",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "lose": "creature"
+          }
+        ],
+        "while": {
+          "check": "compare",
+          "left": {
+            "ref": "devotion",
+            "color": [
+              "W"
+            ]
+          },
+          "cmp": {
+            "op": "<",
+            "value": 5
+          }
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "quantity:devotion_multi"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "static",
+      "text": "Other creatures you control have vigilance.",
+      "static": {
+        "affects": {
+          "types": [
+            "creature"
+          ],
+          "controller": "you",
+          "another": true
+        },
+        "modify": [
+          {
+            "grant": "vigilance"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "activated",
+      "text": "{2}{W}{W}: Create a 2/1 white Cleric enchantment creature token.",
+      "costs": [
+        {
+          "mana": "{2}{W}{W}"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenCount": 1,
+          "tokenName": "Cleric",
+          "tokenPower": 2,
+          "tokenToughness": 1,
+          "tokenColors": [
+            "white"
+          ],
+          "tokenTypeLine": "Enchantment Creature — Cleric",
+          "src": 0
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

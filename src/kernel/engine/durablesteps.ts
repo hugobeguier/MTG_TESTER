@@ -114,6 +114,9 @@ export function grantToPlayers(r: Run, env: Env, step: Step): void {
   for (const m of mods) {
     if ("grant" in m && String(m.grant).toLowerCase() === "no maximum hand size") addDurable(r, { owner, source: env.source, expires, flag: "no_max_hand_size" });
     else if ("grant" in m && String(m.grant).toLowerCase() === "protection from everything") addDurable(r, { owner, source: env.source, expires, flag: "protection_everything" }); // Perch Protection: damage to the player is prevented, nothing can target the player
+    else if ("grant" in m && String(m.grant).toLowerCase() === "cast spells as though they had flash") addDurable(r, { owner, source: env.source, expires, flag: "cast_flash" }); // Alchemist's Refuge (layers.flashGrantCovers)
+    else if ("extraLandDrops" in m) { for (let i = 0; i < Number(m.extraLandDrops); i++) addDurable(r, { owner, source: env.source, expires, flag: "extra_land_drop" }); } // Explore: "you may play an additional land this turn" (layers.landDrops counts these)
+    else if (m.cant === "cast") addDurable(r, { owner, source: env.source, expires, flag: "cant_cast", cap: r.s.turnLog.filter((e) => e.type === "cast" && e.player === owner).length + 1 }); // Conduit of Worlds: "you can't cast additional spells this turn" (layers.playerCantCast)
     else throw new Unsupported(`field:grant_effect.modify.${Object.keys(m)[0]}`, "this player-scoped grant is not modelled");
   }
 }

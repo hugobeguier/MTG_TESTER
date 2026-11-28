@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "text": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.",
+      "costs": [
+        {
+          "tap": "self"
+        },
+        {
+          "life": 1
+        },
+        {
+          "sacrifice": "self",
+          "count": 1
+        }
+      ],
+      "steps": [
+        {
+          "kind": "search_library",
+          "filter": {
+            "anyOf": [
+              {
+                "subtypes": [
+                  "Forest"
+                ]
+              },
+              {
+                "subtypes": [
+                  "Plains"
+                ]
+              }
+            ]
+          },
+          "count": 1,
+          "to": "battlefield",
+          "shuffle": true,
+          "prompt": {
+            "title": "Windswept Heath: search",
+            "instruction": "Choose a Forest or Plains from the library.",
+            "source": {
+              "card": "Windswept Heath",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "cost:life",
+        "cost:sacrifice",
+        "step:search_library",
+        "field:search_library.count",
+        "field:search_library.filter",
+        "field:search_library.shuffle",
+        "field:search_library.to"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

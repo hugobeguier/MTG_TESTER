@@ -176,3 +176,18 @@ describe("KernelSeatGroup stack log (read-only copy in each snapshot)", () => {
     expect(group.host.stackLogView()).toBe(ks.stackLog("p1"));
   });
 });
+
+describe("decision timer for a CONNECTED friend in their own main phase", () => {
+  it("starts at 3:00 and warns at 2:30 while the friend sits in main 1", () => {
+    const { group, ks, advance } = game({ active: "p2" });
+    group.setConnectedSlots(["guest-1"]);
+    expect(ks.state.turn.phase).toBe("precombat_main");
+    group.tick(advance(0));
+    expect(group.timerWire()?.seat).toBe("p2");
+    group.tick(advance(149_000));
+    expect(group.timerWire()?.warning).toBe(false);
+    group.tick(advance(2_000));
+    expect(group.timerWire()?.warning).toBe(true);
+    expect(ks.state.turn.phase).toBe("precombat_main");
+  });
+});

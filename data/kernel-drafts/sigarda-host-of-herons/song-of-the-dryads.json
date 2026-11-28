@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Enchant permanent",
+      "keyword": {
+        "name": "enchant"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {},
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Song of the Dryads: choose a target",
+            "instruction": "Choose target permanent.",
+            "source": {
+              "card": "Song of the Dryads",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "keyword:enchant"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "static",
+      "text": "Enchanted permanent is a colorless Forest land.",
+      "static": {
+        "affects": "enchanted",
+        "modify": [
+          {
+            "setTypes": [
+              "Land",
+              "Forest"
+            ]
+          },
+          {
+            "setColors": []
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "static:setColors"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

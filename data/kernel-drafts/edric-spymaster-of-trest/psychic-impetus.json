@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Enchant creature",
+      "keyword": {
+        "name": "enchant"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "prompt": {
+            "title": "Psychic Impetus: choose a target",
+            "instruction": "Choose target creature.",
+            "source": {
+              "card": "Psychic Impetus",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "keyword:enchant"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "static",
+      "text": "Enchanted creature gets +2/+2 and is goaded. (It attacks each combat if able and attacks a player other than you if able.)",
+      "static": {
+        "affects": "enchanted",
+        "modify": [
+          {
+            "pt": {
+              "power": 2,
+              "toughness": 2
+            }
+          },
+          {
+            "grant": "goaded"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "triggered",
+      "text": "Whenever enchanted creature attacks, you scry 2.",
+      "trigger": {
+        "event": "attack",
+        "subject": "enchanted"
+      },
+      "steps": [
+        {
+          "kind": "scry",
+          "amount": 2,
+          "who": "you"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject",
+        "step:scry"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

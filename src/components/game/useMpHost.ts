@@ -8,6 +8,7 @@ import { PublishGate, hostReducer, initialHostState, connectedGuests, type HostS
 import { hostGameStore, hostStatusStore } from "@/lib/multiplayer/hostStatusStore";
 import type { HostEvent } from "@/lib/multiplayer/protocol";
 import { buildSnapshot, snapshotFingerprint, type SnapshotInput } from "@/lib/multiplayer/snapshot";
+import { backgroundTimers } from "@/lib/multiplayer/backgroundTimer";
 import { publishDelayMs } from "@/lib/multiplayer/publishTiming";
 import { seatForSlot } from "@/lib/multiplayer/seatMap";
 import { SPECTATOR_VIEWER } from "@/lib/multiplayer/view";
@@ -162,7 +163,9 @@ export function useMpHost(ctx: GameContext, config: MpHostConfig): HostState {
 
   function schedule() {
     if (timerRef.current) return; // a pending publish is never pushed back: it will read the newest game state when it fires
-    timerRef.current = setTimeout(() => {
+    const tm = backgroundTimers(); // a hidden host tab clamps setTimeout to 1/s (1/min later): the publish clock lives in a worker
+    if (typeof document !== "undefined" && document.hidden && !tm.background) { publishNow(); return; } // no worker: publish at once rather than on a clamped timer
+    timerRef.current = tm.setT(() => {
       timerRef.current = undefined;
       publishNow();
     }, publishDelayMs(Date.now(), lastPublishAtRef.current));
@@ -215,7 +218,7 @@ export function useMpHost(ctx: GameContext, config: MpHostConfig): HostState {
     return () => {
       cancelled = true;
       source?.close();
-      if (timerRef.current) clearTimeout(timerRef.current);
+      if (timerRef.current) backgroundTimers().clearT(timerRef.current);
       timerRef.current = undefined;
       const token = tokenRef.current;
       tokenRef.current = null;

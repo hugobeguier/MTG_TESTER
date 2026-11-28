@@ -19,6 +19,7 @@ import type { CardDef } from "./types";
 import { castOptionUnsupported } from "./castopts";
 import { SUPPORTED_DURABLE_DURATIONS } from "./durable";
 import { SIMPLE_TRIGGER_EVENTS } from "./triggers6";
+import { HOST_COST_HANDLERS } from "./hosttargetcost";
 
 const PASSIVE_KEYWORDS = new Set([
   "flying", "haste", "vigilance", "trample", "first strike", "double strike", "deathtouch", "lifelink", "reach", "menace",
@@ -26,9 +27,11 @@ const PASSIVE_KEYWORDS = new Set([
   // "enchant <filter>": the Aura's target is the spell's own target (resolve.ts attaches it on resolution, SBA 704.5m)
   "enchant",
   // label-only keywords: the faces / rules they name are modelled by the abilities themselves
-  "back_face", "back face", "improvise", "convoke", "dredge", "cumulative_upkeep", "cumulative upkeep", "morph", "choose_a_background", "choose a background", "class",
+  "back_face", "back face", "improvise", "convoke", "dredge", "cumulative_upkeep", "cumulative upkeep", "morph", "ascend", "bestow", "mutate", "choose_a_background", "choose a background", "class",
   // impending N: a printed label; the alternative cast option, the time counters and the not-a-creature static are separate abilities of the card
-  "impending"
+  "impending",
+  // umbra armor: the destruction replacement itself is engine/umbra.ts (destroyObject / destroyBySba)
+  "umbra armor"
 ]);
 /** Keywords a static ability may grant / remove: only the passive ones the engine reads from chars().keywords. */
 const isPassive = (k: string) => (PASSIVE_KEYWORDS.has(k.toLowerCase()) && k.toLowerCase() !== "enchant") || SYNTHESISED_KEYWORDS.has(k.toLowerCase().split(" ")[0]);
@@ -38,12 +41,12 @@ const SUPPORTED_PREDICATES = new Set([
   "turn_number", "attacked_defender", "attacked_opponent_has_more_life", "stat", "matches", "source_state", "step_done", "most_life", "kicked", "paid_additional_cost", "cast_with", "chosen_is", "mana_spent", "name_matches", "cast_same_name_before"
 ]);
 const SUPPORTED_QUANTITY_REFS = new Set(["X", "count", "stat", "counters", "life_lost_this_way", "event_amount", "life_total", "starting_life", "count_this_turn", "life_gained_this_turn", "greatest", "sum", "step_result", "players_count", "opponents_count", "commander_colors", "devotion", "saved_count", "damage_taken_this_turn"]);
-const SUPPORTED_REFS = new Set(["linked_exile", "self", "chosen", "event_object", "created", "iterated", "vote_winners", "enchanted", "sacrificed", "looked_cards", "rest_of_looked_cards"]);
+const SUPPORTED_REFS = new Set(["discarded", "linked_exile", "self", "chosen", "event_object", "created", "iterated", "vote_winners", "enchanted", "sacrificed", "looked_cards", "rest_of_looked_cards"]);
 const COMBAT_TRIGGER_EVENTS = new Set(["attack", "block", "deals_damage", "deals_combat_damage_to_player", "dealt_damage"]);
 export const SUPPORTED_TRIGGER_EVENTS = new Set(["etb", "dies", "cast", "begin_step", "cycle", "leaves", "becomes_target", "unspecified", ...COMBAT_TRIGGER_EVENTS, ...SIMPLE_TRIGGER_EVENTS]);
 const SUPPORTED_BEGIN_STEPS = new Set(["upkeep", "end_step", "draw", "beginning_of_combat", "declare_attackers", "declare_blockers", "end_of_combat", "precombat_main", "postcombat_main"]);
 /** Scripted markers the engine implements (resolve.ts). A scripted ability is otherwise reported as unsupported. */
-export const SCRIPTED_HANDLERS: ReadonlySet<string> = new Set(["roll_d20_result_is_X", "storm", "become_monarch", "crew", "can_be_your_commander", "next_spell_gains_keyword", "next_spell_this_turn_cant_be_countered", "improvise", "tapped_for_colorless_mana", "mana_colors_an_opponent_land_could_produce", "colors_lands_opponents_control_could_produce", "surveil_additional_cards", "win_the_game", "cast_without_paying_mana_cost", "attack_tax_per_enchantment", "cast_spells_as_though_flash", "types_lands_you_control_could_produce", "tapped_for_mana", "untap_during_each_other_players_untap_step", "mana_spent_on_creature_sharing_type_with_commander", "mana_rider_text", "free_cast_from_hand", "free_cast_once_per_turn", "myriad", "copy_spell_or_ability_when_mana_spent", "play_lands_from_graveyard", "x_cant_be_zero", "additional_cost_discard_or_life", "torment_of_hailfire", ...TOP_HANDLERS, ...STEP10_HANDLERS]);
+export const SCRIPTED_HANDLERS: ReadonlySet<string> = new Set(["roll_d20_result_is_X", "storm", "become_monarch", "crew", "can_be_your_commander", "next_spell_gains_keyword", "next_spell_this_turn_cant_be_countered", "improvise", "tapped_for_colorless_mana", "mana_colors_an_opponent_land_could_produce", "colors_lands_opponents_control_could_produce", "surveil_additional_cards", "win_the_game", "cast_without_paying_mana_cost", "attack_tax_per_enchantment", "cast_spells_as_though_flash", "types_lands_you_control_could_produce", "tapped_for_mana", "tapped_for_mana_bonus", "untap_during_each_other_players_untap_step", "mana_spent_on_creature_sharing_type_with_commander", "mana_rider_text", "free_cast_from_hand", "free_cast_once_per_turn", "myriad", "copy_spell_or_ability_when_mana_spent", "play_lands_from_graveyard", "x_cant_be_zero", "additional_cost_discard_or_life", "torment_of_hailfire", "mana_spent_on_legendary_spell_cant_be_countered", ...HOST_COST_HANDLERS, ...TOP_HANDLERS, ...STEP10_HANDLERS]);
 const PLAIN_COST = /^(\{(\d+|[WUBRGC])\})+$/;
 
 const add = (out: string[], v: string) => { if (!out.includes(v)) out.push(v); };
@@ -67,7 +70,7 @@ function checkQuantity(q: Quantity | undefined, out: string[]): void {
   if ("filter" in q) checkFilter(q.filter as object | undefined, out);
 }
 
-const SUPPORTED_PREDICATE_STATS: ReadonlySet<string> = new Set(["class_level", "monarch_exists", "controller_is_monarch", "power", "toughness", "mana_value", "card_types_in_your_graveyard", "was_cast", "entered_this_turn"]);
+const SUPPORTED_PREDICATE_STATS: ReadonlySet<string> = new Set(["class_level", "city_blessing", "monarch_exists", "controller_is_monarch", "power", "toughness", "mana_value", "card_types_in_your_graveyard", "was_cast", "entered_this_turn"]);
 function checkPredicate(p: Predicate | undefined, out: string[]): void {
   if (!p) return;
   if ("all" in p) return p.all.forEach((x) => checkPredicate(x, out));
@@ -142,6 +145,7 @@ function checkStep(s: Step, out: string[]): void {
   if (s.kind === "repeat_for_each") {
     if (s.repeatCount !== undefined && s.repeatCount !== "as_many_as_you_choose") add(out, `field:repeat_for_each.repeatCount=${String(s.repeatCount)}`); // steps7 runs only the player-chosen loop
     if (s.repeatCount === "as_many_as_you_choose" && !s.over) { /* repeat while the player says yes (steps7 __repeat_ask) */ }
+    else if (!s.over && typeof s.overSaved === "string") { /* the objects an earlier choose step saved */ }
     else if (typeof s.over === "string" ? !REPEAT_PLAYER_REFS.includes(s.over) : !s.over) add(out, `field:repeat_for_each.over`);
     if (s.over && typeof s.over === "object") checkFilter(s.over as object, out);
   }
@@ -149,7 +153,7 @@ function checkStep(s: Step, out: string[]): void {
     // player-scoped: a replacement shield or the "no maximum hand size" flag
     const mods = (s.modify ?? []) as Array<Record<string, unknown>>;
     if (s.replacement) checkReplacement({ id: "g", kind: "replacement", text: "", replacement: { ...(s.replacement as object), duration: undefined } } as unknown as Ability, out);
-    else if (s.appliesTo === "next_spell_cast") { /* handled below */ } else if (!(mods.length && mods.every((m) => "grant" in m && ["no maximum hand size", "protection from everything"].includes(String(m.grant).toLowerCase())))) add(out, "field:grant_effect.who");
+    else if (s.appliesTo === "next_spell_cast") { /* handled below */ } else if (!(mods.length && mods.every((m) => ("grant" in m && ["no maximum hand size", "protection from everything", "cast spells as though they had flash"].includes(String(m.grant).toLowerCase())) || "extraLandDrops" in m || m.cant === "cast"))) add(out, "field:grant_effect.who");
     if (s.appliesTo && s.appliesTo !== "next_spell_cast") add(out, "field:grant_effect.appliesTo");
     if (s.appliesTo === "next_spell_cast") for (const m of (s.modify ?? []) as Array<Record<string, unknown>>) if (!(typeof m.grant === "string" || m.cant === "be_countered")) add(out, "field:grant_effect.modify");
   }
@@ -157,11 +161,11 @@ function checkStep(s: Step, out: string[]): void {
     // steps.ts grant_effect: a grantAbility-only grant without duration is a permanent gain; otherwise every modify entry is one of GRANTABLE (+ "can't be blocked")
     const ms = (s.modify ?? []) as Array<Record<string, unknown>>;
     const permanent = (!s.duration || s.duration === "until_end_of_turn") && ms.length > 0 && ms.every((m) => "grantAbility" in m);
-    const cantAttack = ms.length === 1 && ms[0].cant === "attack"; // a durable ban on attacking (steps.ts grant_effect)
-    if (!permanent && !cantAttack) for (const m of ms) { const k = Object.keys(m); if (k[0] === "copyOf" && ms.length === 1 && typeof m.copyOf === "string" && (!s.duration || s.duration === "until_end_of_turn")) continue; if (!(k.length === 1 && (["grant", "lose", "setBasePT", "addTypes", "setTypes", "setColors", "addColors", "pt"].includes(k[0]) || (k[0] === "cant" && m.cant === "be_blocked")))) add(out, `field:grant_effect.modify.${k[0]}`); }
+    const cantAttack = ms.length === 1 && (ms[0].cant === "attack" || (ms[0].cant === "be_countered" && s.target === "event_object")); // (event_object + be_countered: Delighted Halfling mana rider, manapool.flushRiders) // a durable ban on attacking (steps.ts grant_effect)
+    if (!permanent && !cantAttack) for (const m of ms) { const k = Object.keys(m); if (k[0] === "copyOf" && ms.length === 1 && typeof m.copyOf === "string" && (!s.duration || s.duration === "until_end_of_turn")) continue; if (!(k.length === 1 && (["grant", "lose", "setBasePT", "addTypes", "setTypes", "setColors", "addColors", "pt"].includes(k[0]) || (k[0] === "cant" && m.cant === "be_blocked") || (k[0] === "mustAttack" && m.mustAttack === true)))) add(out, `field:grant_effect.modify.${k[0]}`); }
   }
   if (s.kind === "create_tokens" && typeof s.tokenTypeLine === "string") for (const sub of s.tokenTypeLine.split(/[—-]/).slice(1).join(" ").split(/\s+/)) if (["Map", "Powerstone", "Junk", "Gold", "Shard", "Incubator"].includes(sub) && !PREDEFINED_TOKEN_ABILITIES[sub]) add(out, `token:predefined_abilities:${sub}`);
-  if (s.kind === "grant_effect" && (s.target || s.filter)) for (const m of (s.modify ?? []) as Array<Record<string, unknown>>) if (m.cant !== undefined && m.cant !== "be_blocked" && !(m.cant === "attack" && (s.modify as unknown[]).length === 1)) add(out, `field:grant_effect.modify.cant=${String(m.cant)}`);
+  if (s.kind === "grant_effect" && (s.target || s.filter)) for (const m of (s.modify ?? []) as Array<Record<string, unknown>>) if (m.cant !== undefined && m.cant !== "be_blocked" && !(m.cant === "attack" && (s.modify as unknown[]).length === 1) && !(m.cant === "be_countered" && s.target === "event_object" && (s.modify as unknown[]).length === 1)) add(out, `field:grant_effect.modify.cant=${String(m.cant)}`);
   if (s.kind === "permission_to_play") {
     const ref = (s.what ?? s.target) as string | undefined;
     if (!ref) add(out, "field:permission_to_play.what");
@@ -175,7 +179,7 @@ function checkStep(s: Step, out: string[]): void {
     const d = s.duration;
     const playerGrant = s.kind === "grant_effect" && !s.target && !s.filter;
     const banDuration = s.kind === "grant_effect" && (s.target || s.filter) && (s.modify as Array<Record<string, unknown>> | undefined)?.length === 1 && (s.modify as Array<Record<string, unknown>>)[0].cant === "attack" && ((typeof d === "string" && SUPPORTED_DURABLE_DURATIONS.has(d)) || (typeof d === "object" && "forAsLongAs" in d));
-    const ok = (s.kind === "exile_target" && d === "while_source_on_battlefield") || (s.kind === "permission_to_play" && d === "instant") || ((s.kind === "permission_to_play" || s.kind === "gain_control") && typeof d === "string" && SUPPORTED_DURABLE_DURATIONS.has(d))
+    const ok = (s.kind === "exile_target" && d === "while_source_on_battlefield") || (s.kind === "grant_effect" && !!s.target && d === "while_source_on_battlefield") || (s.kind === "permission_to_play" && d === "instant") || ((s.kind === "permission_to_play" || s.kind === "gain_control") && typeof d === "string" && SUPPORTED_DURABLE_DURATIONS.has(d))
       || (playerGrant && typeof d === "string" && (SUPPORTED_DURABLE_DURATIONS.has(d) || d === "instant"))
       || (playerGrant && typeof d === "object" && "until" in d && String(d.until) === "unspecified");
     if (!ok && !banDuration) add(out, `duration:${typeof d === "string" ? d : Object.keys(d)[0]}`);
@@ -204,7 +208,7 @@ function checkStatic(a: Ability, out: string[]): void {
   if (!sp) return add(out, "static");
   const aff = sp.affects;
   const playerMods = sp.modify.every((m) => "costMod" in m || "extraLandDrops" in m);
-  const playerStatic = typeof aff === "string" && PLAYER_AFFECTS.has(aff) && sp.modify.every((m) => "costMod" in m || "extraLandDrops" in m || ("grant" in m && isPlayerGrant(m.grant)) || ("cant" in m && m.cant === "cast"));
+  const playerStatic = typeof aff === "string" && PLAYER_AFFECTS.has(aff) && sp.modify.every((m) => "costMod" in m || "extraLandDrops" in m || ("grant" in m && isPlayerGrant(m.grant)) || ("cant" in m && (m.cant === "cast" || m.cant === "be_made_to_sacrifice_by_opponents")));
   if (typeof aff === "string") {
     if (aff === "self" || aff === "enchanted" || aff === "equipped") { /* supported (attachedTo host) */ }
     else if (PLAYER_AFFECTS.has(aff) && (playerMods || playerStatic)) { /* costMod / extraLandDrops / player grants read the player */ }
@@ -230,6 +234,7 @@ function checkStatic(a: Ability, out: string[]): void {
     else if ("blockTax" in m) { if (!PLAIN_COST.test(m.blockTax.cost)) add(out, "static:blockTax.cost"); }
     else if ("costMod" in m) { checkFilter(m.costMod.filter, out); checkQuantity(m.costMod.delta, out); }
     else if ("extraLandDrops" in m) { /* landDrops() */ }
+    else if ("blockOnly" in m) checkFilter(m.blockOnly, out); // combat.blockProblem
     else add(out, `static:${Object.keys(m)[0]}`);
   }
   if (sp.duration) add(out, `static:duration`);
@@ -239,7 +244,7 @@ function checkStatic(a: Ability, out: string[]): void {
 const REPL_STEP_EVENTS = new Set(["would_draw", "would_gain_life", "would_lose_life", "would_deal_damage", "would_die", "would_be_put_into_zone", "would_discard"]);
 const MODIFY_KEYS: Record<string, string[]> = {
   would_enter: ["tapped", "counters", "additionalCounters"], would_create_token: ["count", "tapped"], would_gain_life: ["amount"], would_lose_life: ["amount"],
-  would_deal_damage: ["amount", "damageMultiplier"], would_be_put_into_zone: ["to"], would_die: ["to"], would_add_counters: ["amount"]
+  would_deal_damage: ["amount", "damageMultiplier", "redirectTo"], would_be_put_into_zone: ["to"], would_die: ["to"], would_add_counters: ["amount"]
 };
 
 function checkReplacement(a: Ability, out: string[]): void {
@@ -331,7 +336,7 @@ export function abilityUnsupported(a: Ability): string[] {
   // cycling / channel are activated abilities (the keyword is only a label); the costs and steps carry the rules
   // (a granted ability may carry the keyword as a bare string: Aminatou, Veil Piercer grants "miracle" to the enchantments in hand)
   const kwn = String(typeof a.keyword === "string" ? a.keyword : (a.keyword as { name?: string } | undefined)?.name ?? "").toLowerCase();
-  const labelKw = a.kind === "activated" && (["crew", "channel", "equip", "class_level", "outlast"].includes(kwn) || /cycling$/.test(kwn));
+  const labelKw = a.kind === "activated" && (["crew", "channel", "equip", "class_level", "outlast", "ninjutsu"].includes(kwn) || /cycling$/.test(kwn));
   if (a.keyword && !(a.kind === "cast_option" && kwn === "miracle") && !PASSIVE_KEYWORDS.has(kwn.replace(/_/g, " ")) && !SYNTHESISED_KEYWORDS.has(kwn) && !labelKw && !(a.costReduction && kwn === "affinity") && !(a.kind === "triggered" && a.trigger && (a.trigger.event === "cycle" || ["living_weapon", "storm", "ward", "hideaway", "training", "mentor", "dethrone", "survival", "exploit", "myriad", "gift", "demonstrate"].includes(kwn)))) add(out, `keyword:${kwn || "?"}`);
   if (a.zone && a.zone !== "battlefield" && a.kind !== "spell_effect" && !zoneSupported(a)) add(out, `zone:${a.zone}`);
   // several specs = alternatives ("Add {W} or {B}"); the engine runs them when each is a single fixed mana symbol
@@ -353,7 +358,7 @@ export function abilityUnsupported(a: Ability): string[] {
       const combat = COMBAT_TRIGGER_EVENTS.has(t.event);
       if (!SUPPORTED_TRIGGER_EVENTS.has(t.event)) add(out, `trigger:${t.event}`);
       if (t.event === "begin_step" && !(t.step && SUPPORTED_BEGIN_STEPS.has(t.step))) add(out, `trigger:begin_step:${t.step ?? "?"}`);
-      for (const k of ["fromZone", "toZone", "chapters", "notFromZone"] as const) if (t[k] !== undefined && !((t.event === "leaves" || t.event === "etb") && (k === "fromZone" || k === "toZone")) && !(t.event === "unspecified" && t.toZone !== undefined && (k === "toZone" || k === "notFromZone" || k === "fromZone")) && !(t.event === "counter_put" && k === "chapters")) add(out, `trigger:${k}`);
+      for (const k of ["fromZone", "toZone", "chapters", "notFromZone"] as const) if (t[k] !== undefined && !((t.event === "leaves" || t.event === "etb") && (k === "fromZone" || k === "toZone")) && !(t.event === "unspecified" && t.toZone !== undefined && (k === "toZone" || k === "notFromZone" || k === "fromZone")) && !((t.event === "counter_put" || t.event === "class_level") && k === "chapters")) add(out, `trigger:${k}`);
       // state trigger: event unspecified on the permanent itself with a condition (queueStateTriggers); anything else "unspecified" is not modelled
       if (t.event === "unspecified" && !(tr.interveningIf && (t.subject === undefined || t.subject === "self")) && t.toZone === undefined && !(t !== tr && t.subject === "you")) add(out, "trigger:unspecified"); // an alsoOn "you ... unspecified" is the Room unlock (Fear of Sleep Paralysis): no Room cards exist, so it never happens
       if (t.batch && !(["attack", "deals_combat_damage_to_player", "counter_put", "dies", "leaves", "etb"].includes(t.event))) add(out, "trigger:batch");
@@ -367,6 +372,8 @@ export function abilityUnsupported(a: Ability): string[] {
         if (!base.includes(t.subject) && !(t.subject === "enchanted" && t.event === "begin_step") && !((combat || SIMPLE_TRIGGER_EVENTS.has(t.event) || t.event === "dies" || t.event === "leaves") && (t.subject === "enchanted" || t.subject === "equipped"))) add(out, `trigger:subject:${t.subject}`);
       }
       if (t.damageSource) checkFilter(t.damageSource, out);
+      if (t.spellTargets) { if (t.event !== "cast") add(out, "trigger:spellTargets"); checkFilter(t.spellTargets, out); }
+      if (t.toPlayer !== undefined && t.event !== "deals_damage" && t.event !== "deals_combat_damage_to_player") add(out, "trigger:toPlayer");
     }
     if (tr.alsoOn?.some((x) => x.event === "begin_step" && !(x.step && SUPPORTED_BEGIN_STEPS.has(x.step)))) add(out, "trigger:begin_step");
     checkPredicate(tr.interveningIf, out);

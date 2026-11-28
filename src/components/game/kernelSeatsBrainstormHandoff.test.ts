@@ -1,0 +1,43 @@
+// Brainstorm for a friend in a game that went through the legacy hand-off (real legacy card ids), with the board-pick wire.
+import { expect, it } from "vitest";
+import { ctx, dl } from "@/kernel/integration/testgame";
+import { KernelSession } from "@/kernel/integration/kernelSession";
+import { debugPlaceCard } from "@/kernel/engine";
+import { createSelfPlayGame, seedRuntime } from "@/lib/selfplay/orchestrator";
+import { KernelSeatGroup } from "./kernelSeats";
+import { RemoteKernelSource } from "./remoteKernelSource";
+
+it("friend picks 2 cards for Brainstorm after a legacy hand-off", () => {
+  const restore = seedRuntime(77);
+  const legacy = (() => { try { return createSelfPlayGame({ deckListPaths: ["Aminatou.txt", "Aminatou.txt"], seed: 77, forceFirstSeatIndex: 0 }); } finally { restore(); } })();
+  const [a, b] = legacy.seats;
+  (a as any).kind = "human"; (b as any).kind = "human"; (b as any).remoteSlot = "g";
+  const ks = KernelSession.fromLegacyHandoff(legacy, { ctx, lookup: dl });
+  let st = ks.state;
+  for (const [n, z] of [["Island", "battlefield"], ["Brainstorm", "hand"]] as const) st = debugPlaceCard(st, dl.lookup, b.id, n, z).state;
+  st = { ...st, turn: { ...st.turn, active: a.id, phase: "precombat_main" as never }, priority: b.id, stack: [], passes: [] };
+  (ks as any).st = st; (ks as any).ver++;
+  const group = new KernelSeatGroup(ks, { hostSeat: a.id, remote: [{ seatId: b.id, slot: "g" }], base: { pace: () => 0 } });
+  group.setConnectedSlots(["g"]);
+  const snap = () => JSON.parse(JSON.stringify({ ...group.snapshotFor("g"), rev: 1 }));
+  let seq = 0;
+  const src: RemoteKernelSource = new RemoteKernelSource(snap(), (n, args) => { group.handleIntent("g", n, args, ++seq); src.apply(snap()); });
+  const act = (pred: (x: any) => boolean) => { const x = snap().view.actions.find(pred); expect(x, "action").toBeTruthy(); src.doOption(x.id); };
+  act((x) => x.kind === "castSpell" && x.label.includes("Brainstorm"));
+  act((x) => x.kind === "activateAbility" && x.label.startsWith("Island"));
+  act((x) => x.kind === "passPriority");
+  (group.host as any).act({ type: "passPriority", player: a.id } as never);
+  src.apply(snap());
+  const d = src.table().decision;
+  expect(d?.kind).toBe("choose_cards");
+  const hand = src.table().session.seats.find((s: any) => s.kind === "human")!.board.hand.map((c: any) => c.id);
+  const pick = src.boardPick()!;
+  expect(pick, "board pick").toBeTruthy();
+  console.log("hand", hand, "legal", pick.legalCardIds);
+  for (const id of pick.legalCardIds) expect(hand).toContain(id);
+  src.boardPick()!.onToggleCard(pick.legalCardIds[0]);
+  src.boardPick()!.onToggleCard(pick.legalCardIds[1]);
+  expect(src.boardPick()!.canConfirm).toBe(true);
+  src.boardPick()!.onConfirm();
+  expect(src.table().decision?.kind).toBe("order_library");
+}, 120_000);

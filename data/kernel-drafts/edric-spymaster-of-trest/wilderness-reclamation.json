@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "At the beginning of your end step, untap all lands you control.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "end_step",
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "untap_target",
+          "all": true,
+          "filter": {
+            "types": [
+              "land"
+            ],
+            "controller": "you"
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "field:untap_target.all",
+        "field:untap_target.filter"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

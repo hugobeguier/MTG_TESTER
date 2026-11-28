@@ -83,9 +83,9 @@ function castSubjectSupported(subject: unknown): boolean {
 
 // Consolidated pass: vocabulary the legacy engine has no equivalent for. Detected by key / value anywhere in an ability
 // (metadata such as text and prompts is stripped first) and reported as a need, so nothing new ever looks implemented.
-const NEW_FILTER_KEYS = ["notSubtypes", "without", "isCommander", "sameName", "sharesCreatureTypeWith", "chosenType", "chosenColor", "attackingYou", "blocking", "enteredThisTurn", "attackingOpponent", "sameNameAs"] as const;
+const NEW_FILTER_KEYS = ["notSubtypes", "without", "isCommander", "sameName", "sharesCreatureTypeWith", "chosenType", "chosenColor", "attackingYou", "blocking", "enteredThisTurn", "attackingOpponent", "sameNameAs", "attachedToCreature", "attachedTo", "withAttached"] as const;
 const NEW_QUANTITY_REFS = ["life_total", "starting_life", "count_this_turn", "players_count", "opponents_count", "step_result", "step_count", "life_gained_this_turn"] as const;
-const NEW_STATIC_MODIFIERS = ["addChosenType", "blockTax", "setColors", "extraLandDrops", "mustAttack", "copySubtypesOf", "setBasePT", "addTypes", "attackTax"] as const;
+const NEW_STATIC_MODIFIERS = ["addChosenType", "blockTax", "setColors", "extraLandDrops", "mustAttack", "copySubtypesOf", "setBasePT", "addTypes", "attackTax", "blockOnly"] as const;
 
 function stripMeta(ability: unknown): string {
   return JSON.stringify(ability, (k, v) => (k === "text" || k === "prompt" || k === "xPrompt" || k === "legacy" || k === "review" ? undefined : v));

@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "When this creature enters, if it was kicked, gain control of target artifact with mana value X or less. If that artifact is an Equipment, attach it to this creature.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self",
+        "interveningIf": {
+          "check": "kicked"
+        }
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "artifact"
+            ],
+            "mv": {
+              "op": "<=",
+              "value": {
+                "ref": "X"
+              }
+            }
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Thieving Skydiver: choose a target",
+            "instruction": "Choose target artifact with mana value less than or equal to X.",
+            "source": {
+              "card": "Thieving Skydiver",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "gain_control",
+          "target": "t1",
+          "src": 0
+        },
+        {
+          "kind": "if_else",
+          "if": {
+            "check": "matches",
+            "obj": "t1",
+            "filter": {
+              "subtypes": [
+                "Equipment"
+              ]
+            }
+          },
+          "then": [
+            {
+              "kind": "attach",
+              "what": "t1",
+              "to": "self"
+            }
+          ],
+          "src": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:intervening_if",
+        "predicate:kicked",
+        "step:gain_control",
+        "step:if_else",
+        "field:if_else.if",
+        "field:if_else.then",
+        "predicate:matches",
+        "step:attach",
+        "field:attach.to",
+        "field:attach.what"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "scripted",
+      "text": "X can't be 0.",
+      "scripted": {
+        "handler": "x_cant_be_zero",
+        "params": {
+          "min": 1,
+          "forbidden": 0
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "scripted:x_cant_be_zero"
+      ]
+    }
+  ],
+  "castOptions": [
+    {
+      "id": "c1",
+      "kind": "kicker",
+      "from": "hand",
+      "cost": [
+        {
+          "mana": "{X}"
+        }
+      ],
+      "replacesManaCost": false,
+      "optional": true,
+      "prompt": {
+        "title": "Thieving Skydiver: kicker option",
+        "instruction": "Do you want to pay the additional kicker cost ({X})?",
+        "source": {
+          "card": "Thieving Skydiver",
+          "ability": "c1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "cast_option:kicker",
+        "cost:x"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

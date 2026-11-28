@@ -51,7 +51,11 @@ export function evaluateWindow(i: WindowInput): WindowVerdict {
   const { state: s, human, settings } = i;
   const top = s.stack[s.stack.length - 1];
   const own = s.turn.active === human;
-  const seatIndex = s.players.findIndex((p) => p.id === s.turn.active);
+  // the stop settings are keyed by the active player's position RELATIVE to the human (0 = their own turn, 1 = the next seat, ...). In solo the human is seat 0 so this is the table
+  // index; a friend in seat 2 must still get their own main phases as stops (their own turn is relative index 0), not the host's keys.
+  const humanIndex = Math.max(0, s.players.findIndex((p) => p.id === human));
+  const activeIndex = s.players.findIndex((p) => p.id === s.turn.active);
+  const seatIndex = activeIndex < 0 || !s.players.length ? activeIndex : (activeIndex - humanIndex + s.players.length) % s.players.length;
   const phase = legacyPhase(s.turn.phase);
   const attacked = beingAttacked(s, human);
   const targeted = !!top && top.controller !== human && targetsMe(s, human, top);

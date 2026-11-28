@@ -11,7 +11,7 @@ import type { GameEvent, Lki, ObjId, PlayerId, TriggerContext } from "./types";
 /** engine event type -> trigger event name */
 export const SIMPLE_EVENTS: Record<string, string> = {
   draw: "draw", life_gain: "gain_life", life_loss: "lose_life", tap: "tap", sacrificed: "sacrifice", counter_added: "counter_put",
-  discard: "discard", mill: "mill", token_created: "token_created", crime: "commit_crime", exploited: "exploit", damage_prevented: "damage_prevented", door_unlocked: "unlock_door"
+  discard: "discard", mill: "mill", token_created: "token_created", crime: "commit_crime", exploited: "exploit", damage_prevented: "damage_prevented", door_unlocked: "unlock_door", class_level: "class_level", mutated: "mutates"
 };
 export const SIMPLE_TRIGGER_EVENTS: ReadonlySet<string> = new Set(Object.values(SIMPLE_EVENTS));
 const PLAYER_EVENTS = new Set(["draw", "gain_life", "lose_life", "discard", "mill", "commit_crime", "damage_prevented"]);
@@ -72,6 +72,7 @@ export function matchSimple(r: Run, ev: GameEvent & Record<string, unknown>, tr:
     if (name === "unlock_door" && tr.fully !== undefined && !!ev.fully !== tr.fully) return null; // Eerie: only the unlock that leaves both doors open
     actorPlayer = (ev.player as PlayerId | undefined) ?? live?.controller ?? l?.controller;
     if (tr.whose && tr.whose !== "each" && actorPlayer !== undefined && (tr.whose === "yours") !== (actorPlayer === h.controller)) return null;
+    if (name === "class_level" && tr.chapters && !tr.chapters.includes(Number(ev.level))) return null; // "When this Class becomes level 3"
     if (name === "counter_put" && tr.chapters) {
       // Saga chapters: a lore counter that brings the Saga to one of the listed chapter numbers
       if (ev.kind !== "lore" || !live || !tr.chapters.includes(live.counters.lore ?? 0)) return null;

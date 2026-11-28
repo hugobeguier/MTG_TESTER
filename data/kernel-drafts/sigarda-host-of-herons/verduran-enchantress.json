@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever you cast an enchantment spell, you may draw a card.",
+      "trigger": {
+        "event": "cast",
+        "subject": {
+          "types": [
+            "enchantment"
+          ]
+        },
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1,
+          "src": 0,
+          "optional": true,
+          "prompt": {
+            "title": "Verduran Enchantress: optional",
+            "instruction": "Do you want to draw a card?",
+            "source": {
+              "card": "Verduran Enchantress",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

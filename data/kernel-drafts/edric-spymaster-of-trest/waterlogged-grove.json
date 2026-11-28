@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "{T}, Pay 1 life: Add {G} or {U}.",
+      "costs": [
+        {
+          "tap": "self"
+        },
+        {
+          "life": 1
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{G}"
+          },
+          {
+            "colors": "{U}"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "cost:life"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "{1}, {T}, Sacrifice this land: Draw a card.",
+      "costs": [
+        {
+          "mana": "{1}"
+        },
+        {
+          "tap": "self"
+        },
+        {
+          "sacrifice": "self",
+          "count": 1
+        }
+      ],
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "amount": 1,
+          "who": "you"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "cost:sacrifice"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

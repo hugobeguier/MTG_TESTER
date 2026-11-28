@@ -7,7 +7,7 @@
 
 import type { Prompt, TargetSpec } from "../schema";
 import { NeedAsk, chars, label, takeAnswer, type Run } from "./core";
-import { objectsMatching } from "./query";
+import { matchesFilter, objectsMatching } from "./query";
 import { protectedFrom } from "./protection";
 import type { AskSpec } from "./steps";
 import type { GameObject, ObjId, PlayerId } from "./types";
@@ -24,6 +24,13 @@ export function enchantSpec(r: Run, id: ObjId): TargetSpec | undefined {
   const zone = spec.filter?.zone;
   if (zone && zone !== "battlefield") return undefined; // "enchant creature card in a graveyard" (Animate Dead) is only ever cast
   return spec;
+}
+
+/** 704.5m, for the one restriction that can stop being true while the Aura sits on the battlefield: "Enchant creature with another Aura attached to it" (Daybreak Coronet). True = the Aura enchants something it no longer may. */
+export function auraHostRestrictionBroken(r: Run, o: GameObject, host: GameObject): boolean {
+  const spec = enchantSpec(r, o.id);
+  if (!spec?.filter?.withAttached) return false;
+  return !matchesFilter(r, host.id, { ...spec.filter, zone: "battlefield" }, { controller: o.controller, source: o.id });
 }
 
 /** What the Aura `o` (about to enter under `controller`) can enchant, other than itself. */
@@ -46,11 +53,20 @@ export function auraCandidates(r: Run, o: GameObject, spec: TargetSpec, controll
   return out;
 }
 
+/** "...to the battlefield attached to enchanted creature" (Mantle of the Ancients): while set, an Aura that enters does not choose, it can only enchant this object. */
+let forcedHost: ObjId | undefined;
+export function withForcedAuraHost<T>(host: ObjId, fn: () => T): T {
+  const prev = forcedHost;
+  forcedHost = host;
+  try { return fn(); } finally { forcedHost = prev; }
+}
+
 /** Decide what the entering Aura enchants. undefined = not an Aura this applies to (enter normally). */
 export function chooseAuraHost(r: Run, o: GameObject, controller: PlayerId): AuraHost | undefined {
   const spec = enchantSpec(r, o.id);
   if (!spec) return undefined;
-  const cands = auraCandidates(r, o, spec, controller);
+  let cands = auraCandidates(r, o, spec, controller);
+  if (forcedHost) cands = cands.filter((c) => c.id === forcedHost); // an Aura that cannot enchant it does not enter
   if (!cands.length) return "none";
   let pick = cands[0].id;
   if (cands.length > 1) {

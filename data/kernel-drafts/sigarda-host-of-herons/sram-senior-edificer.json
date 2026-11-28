@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever you cast an Aura, Equipment, or Vehicle spell, draw a card.",
+      "trigger": {
+        "event": "cast",
+        "subject": {
+          "anyOf": [
+            {
+              "subtypes": [
+                "Aura"
+              ]
+            },
+            {
+              "subtypes": [
+                "Equipment"
+              ]
+            },
+            {
+              "subtypes": [
+                "Vehicle"
+              ]
+            }
+          ]
+        },
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1,
+          "src": 0
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

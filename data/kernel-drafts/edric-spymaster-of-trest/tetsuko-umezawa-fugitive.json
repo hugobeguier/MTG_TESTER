@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "static",
+      "text": "Creatures you control with power or toughness 1 or less can't be blocked.",
+      "static": {
+        "affects": {
+          "types": [
+            "creature"
+          ],
+          "controller": "you",
+          "anyOf": [
+            {
+              "power": {
+                "op": "<=",
+                "value": 1
+              }
+            },
+            {
+              "toughness": {
+                "op": "<=",
+                "value": 1
+              }
+            }
+          ]
+        },
+        "modify": [
+          {
+            "cant": "be_blocked"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

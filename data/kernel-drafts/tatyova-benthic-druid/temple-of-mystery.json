@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "replacement",
+      "text": "This land enters tapped.",
+      "replacement": {
+        "event": "would_enter",
+        "result": {
+          "mode": "modify",
+          "set": {
+            "tapped": true
+          }
+        }
+      },
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_enter"
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When this land enters, scry 1. (Look at the top card of your library. You may put that card on the bottom.)",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "scry",
+          "amount": 1
+        }
+      ],
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "step:scry"
+      ]
+    },
+    {
+      "kind": "mana",
+      "text": "{T}: Add {G} or {U}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{G}"
+          }
+        ]
+      },
+      "id": "a3",
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "kind": "mana",
+      "text": "{T}: Add {G} or {U}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{U}"
+          }
+        ]
+      },
+      "id": "a4",
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

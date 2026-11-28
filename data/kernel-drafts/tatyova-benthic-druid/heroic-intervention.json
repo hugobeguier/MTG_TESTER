@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "spell_effect",
+      "text": "Permanents you control gain hexproof and indestructible until end of turn.",
+      "steps": [
+        {
+          "kind": "grant_effect",
+          "filter": {
+            "types": [
+              "permanent"
+            ],
+            "controller": "you"
+          },
+          "modify": [
+            {
+              "grant": "hexproof"
+            },
+            {
+              "grant": "indestructible"
+            }
+          ],
+          "duration": "until_end_of_turn"
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "step:grant_effect",
+        "field:grant_effect.filter",
+        "field:grant_effect.modify"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

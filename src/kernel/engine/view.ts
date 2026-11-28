@@ -37,7 +37,10 @@ const HIDDEN_ZONES: Zone[] = ["hand", "library"];
 
 function visibleObject(o: GameObject, viewer: PlayerId, st: GameState): GameObject | undefined {
   // "You may look at the top card of your library any time": its owner sees that one card (nobody else, and nothing below it)
-  if (o.zone === "library") return o.owner === viewer && st.topLookers?.includes(viewer) && st.players.find((p) => p.id === viewer)?.library[0] === o.id ? o : undefined;
+  if (o.zone === "library") {
+    const top = st.players.find((p) => p.id === o.owner)?.library[0] === o.id;
+    return top && ((o.owner === viewer && st.topLookers?.includes(viewer)) || st.topRevealed?.includes(o.owner)) ? o : undefined; // revealed: everybody sees it
+  }
   if (o.zone === "hand") return o.owner === viewer ? o : undefined;
   if (o.faceDown && o.owner !== viewer && o.controller !== viewer) {
     // a face-down card is anonymous to everybody but its owner / controller (its zone and state are public)
@@ -60,7 +63,7 @@ export function pendingFor(p: Pending | PendingView | null | undefined, viewer: 
 export function viewFor(state: GameState, viewer: PlayerId): PlayerView {
   const players: PlayerViewState[] = state.players.map((p) => ({
     ...p, hand: p.id === viewer ? [...p.hand] : [], handCount: p.hand.length, library: [], libraryCount: p.library.length,
-    ...(p.id === viewer && state.topLookers?.includes(viewer) && p.library[0] ? { topCard: p.library[0] } : {})
+    ...(p.library[0] && ((p.id === viewer && state.topLookers?.includes(viewer)) || state.topRevealed?.includes(p.id)) ? { topCard: p.library[0] } : {})
   }));
   const objects: Record<ObjId, GameObject> = {};
   for (const [id, o] of Object.entries(state.objects)) { const v = visibleObject(o, viewer, state); if (v) objects[id] = structuredClone(v); }

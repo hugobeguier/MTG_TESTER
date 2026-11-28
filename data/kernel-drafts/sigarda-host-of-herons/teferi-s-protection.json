@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Until your next turn, your life total can't change and you gain protection from everything. All permanents you control phase out. (While they're phased out, they're treated as though they don't exist. They phase in before you untap during your untap step.)",
+      "steps": [
+        {
+          "kind": "grant_effect",
+          "filter": {
+            "controller": "you"
+          },
+          "phaseOut": true,
+          "src": 1
+        },
+        {
+          "kind": "grant_effect",
+          "who": "you",
+          "duration": "until_your_next_turn",
+          "src": 0,
+          "replacement": {
+            "event": "would_gain_life",
+            "subject": "you",
+            "duration": "until_your_next_turn",
+            "result": {
+              "mode": "prevent"
+            }
+          }
+        },
+        {
+          "kind": "grant_effect",
+          "who": "you",
+          "duration": "until_your_next_turn",
+          "src": 0,
+          "replacement": {
+            "event": "would_lose_life",
+            "subject": "you",
+            "duration": "until_your_next_turn",
+            "result": {
+              "mode": "prevent"
+            }
+          }
+        },
+        {
+          "kind": "grant_effect",
+          "who": "you",
+          "modify": [
+            {
+              "grant": "protection from everything"
+            }
+          ],
+          "duration": "until_your_next_turn",
+          "src": 0
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:grant_effect",
+        "field:grant_effect.filter",
+        "field:grant_effect.phaseOut",
+        "field:grant_effect.replacement",
+        "duration:until_your_next_turn",
+        "field:grant_effect.modify"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "spell_effect",
+      "text": "Exile Teferi's Protection.",
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "self",
+          "moveTo": "exile",
+          "src": 0
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "each",
+        "reason": "all permanents you control is the filter of the phase-out grant_effect"
+      }
+    ]
+  }
+}

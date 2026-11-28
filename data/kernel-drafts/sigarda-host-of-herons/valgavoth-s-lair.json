@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Hexproof",
+      "keyword": {
+        "name": "hexproof"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "replacement",
+      "text": "This land enters tapped. As it enters, choose a color.",
+      "replacement": {
+        "event": "would_enter",
+        "result": {
+          "mode": "modify",
+          "set": {
+            "tapped": true
+          }
+        }
+      },
+      "srcs": [
+        0,
+        1
+      ],
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_enter"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "replacement",
+      "text": "This land enters tapped. As it enters, choose a color.",
+      "replacement": {
+        "event": "would_enter",
+        "result": {
+          "mode": "also",
+          "steps": [
+            {
+              "kind": "choose",
+              "choice": "color",
+              "remember": true,
+              "src": 1,
+              "prompt": {
+                "title": "Valgavoth's Lair: choose",
+                "instruction": "Choose a color.",
+                "source": {
+                  "card": "Valgavoth's Lair",
+                  "ability": "a3"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "srcs": [
+        0
+      ],
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_enter",
+        "step:choose",
+        "field:choose.choice",
+        "field:choose.remember"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "mana",
+      "text": "{T}: Add one mana of the chosen color.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "chosenColor": 1
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "mana:variable",
+        "filter:chosenColor",
+        "mana:chosen_color"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

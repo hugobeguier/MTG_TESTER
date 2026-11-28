@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flash",
+      "keyword": {
+        "name": "flash"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a3",
+      "kind": "triggered",
+      "text": "When this creature enters, counter target spell with mana value X or less, where X is the number of Faeries you control.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "spell"
+            ],
+            "zone": "stack",
+            "mv": {
+              "op": "<=",
+              "value": {
+                "ref": "count",
+                "of": {
+                  "types": [
+                    "creature"
+                  ],
+                  "subtypes": [
+                    "Faerie"
+                  ],
+                  "controller": "you"
+                }
+              }
+            }
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Spellstutter Sprite: choose a target",
+            "instruction": "Choose target spell with mana value less than or equal to the number of Faeries you control.",
+            "source": {
+              "card": "Spellstutter Sprite",
+              "ability": "a3"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "counter_spell",
+          "target": "t1"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:counter_spell"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

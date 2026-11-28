@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Strength of the Harvest: Enchant creature",
+      "face": "Strength of the Harvest",
+      "keyword": {
+        "name": "enchant"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Strength of the Harvest: choose a target",
+            "instruction": "Choose target creature.",
+            "source": {
+              "card": "Strength of the Harvest",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "keyword:enchant",
+        "face"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "static",
+      "text": "Strength of the Harvest: Enchanted creature gets +1/+1 for each creature and/or enchantment you control.",
+      "face": "Strength of the Harvest",
+      "static": {
+        "affects": "enchanted",
+        "modify": [
+          {
+            "pt": {
+              "power": {
+                "ref": "count",
+                "of": {
+                  "anyOf": [
+                    {
+                      "types": [
+                        "creature"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "enchantment"
+                      ]
+                    }
+                  ],
+                  "controller": "you"
+                }
+              },
+              "toughness": {
+                "ref": "count",
+                "of": {
+                  "anyOf": [
+                    {
+                      "types": [
+                        "creature"
+                      ]
+                    },
+                    {
+                      "types": [
+                        "enchantment"
+                      ]
+                    }
+                  ],
+                  "controller": "you"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "face"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "replacement",
+      "text": "Haven of the Harvest: This land enters tapped.",
+      "face": "Haven of the Harvest",
+      "replacement": {
+        "event": "would_enter",
+        "result": {
+          "mode": "modify",
+          "set": {
+            "tapped": true
+          }
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_enter",
+        "face"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "mana",
+      "text": "{T}: Add {G} or {W}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{G}"
+          },
+          {
+            "colors": "{W}"
+          }
+        ]
+      },
+      "face": "Haven of the Harvest",
+      "implementation": "needed",
+      "needs": [
+        "face"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

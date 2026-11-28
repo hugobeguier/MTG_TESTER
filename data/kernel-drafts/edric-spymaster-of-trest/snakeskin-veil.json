@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Put a +1/+1 counter on target creature you control. It gains hexproof until end of turn.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you"
+          },
+          "prompt": {
+            "title": "Snakeskin Veil: choose a target",
+            "instruction": "Choose target creature you control.",
+            "source": {
+              "card": "Snakeskin Veil",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "add_counters",
+          "counterKind": "+1/+1",
+          "amount": 1,
+          "src": 0,
+          "on": "t1"
+        },
+        {
+          "kind": "grant_effect",
+          "target": "t1",
+          "modify": [
+            {
+              "grant": "hexproof"
+            }
+          ],
+          "duration": "until_end_of_turn",
+          "src": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:add_counters",
+        "field:add_counters.on",
+        "step:grant_effect",
+        "field:grant_effect.modify"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

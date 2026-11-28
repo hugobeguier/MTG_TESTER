@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flash",
+      "keyword": {
+        "name": "flash"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a3",
+      "kind": "triggered",
+      "text": "Whenever an opponent draws their second card each turn, you draw a card.",
+      "trigger": {
+        "event": "draw",
+        "whose": "opponents",
+        "nth": {
+          "n": 2,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:draw",
+        "trigger:nth"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "activated",
+      "text": "{3}{U}: Each player draws a card.",
+      "costs": [
+        {
+          "mana": "{3}{U}"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "each_player",
+          "amount": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "field:draw_cards.who"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

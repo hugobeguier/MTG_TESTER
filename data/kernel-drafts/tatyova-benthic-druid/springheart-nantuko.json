@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Bestow {1}{G}",
+      "keyword": {
+        "name": "bestow",
+        "param": "{1}{G}"
+      },
+      "id": "a1",
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature gets +1/+1.",
+      "static": {
+        "affects": "enchanted",
+        "modify": [
+          {
+            "pt": {
+              "power": 1,
+              "toughness": 1
+            }
+          }
+        ]
+      },
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "Landfall — Whenever a land you control enters, you may pay {1}{G} if this permanent is attached to a creature you control. If you do, create a token that's a copy of that creature. If you didn't create a token this way, create a 1/1 green Insect creature token.",
+      "trigger": {
+        "event": "etb",
+        "subject": {
+          "types": [
+            "land"
+          ],
+          "controller": "you"
+        }
+      },
+      "srcs": [
+        0
+      ],
+      "steps": [
+        {
+          "kind": "copy",
+          "what": "enchanted",
+          "token": true,
+          "id": "cp",
+          "optional": true,
+          "optionalCost": [
+            {
+              "mana": "{1}{G}"
+            }
+          ],
+          "src": 1,
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "matches",
+              "obj": "enchanted",
+              "filter": {
+                "types": [
+                  "creature"
+                ],
+                "controller": "you"
+              }
+            },
+            "src": 1
+          },
+          "prompt": {
+            "title": "Springheart Nantuko: optional payment",
+            "instruction": "Do you want to pay {1}{G}? If you do, copy the target.",
+            "source": {
+              "card": "Springheart Nantuko",
+              "ability": "a3"
+            }
+          }
+        },
+        {
+          "kind": "create_tokens",
+          "tokenCount": 1,
+          "tokenName": "Insect",
+          "tokenPower": 1,
+          "tokenToughness": 1,
+          "tokenColors": [
+            "green"
+          ],
+          "tokenTypeLine": "Creature — Insect",
+          "src": 2,
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "not": {
+                "check": "step_done",
+                "step": "cp"
+              }
+            },
+            "src": 2
+          }
+        }
+      ],
+      "id": "a3",
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject",
+        "step:copy",
+        "field:copy.optionalCost",
+        "field:copy.token",
+        "field:copy.what",
+        "predicate:matches",
+        "predicate:not",
+        "predicate:step_done"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "if",
+        "reason": "clause 0: the copy step condition (matches enchanted creature you control) is the \"if this permanent is attached to a creature you control\" and its optionalCost is the \"may pay\""
+      },
+      {
+        "lexeme": "may",
+        "reason": "the may-pay is the copy step optional:true + optionalCost"
+      }
+    ]
+  }
+}

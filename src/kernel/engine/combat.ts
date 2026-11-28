@@ -223,6 +223,7 @@ export function blockProblem(r: Run, blocker: ObjId, attacker: ObjId, pid: Playe
     if (x.except && matchesFilter(r, blocker, x.except, { controller: tryObj(r, x.source)?.controller ?? pid, source: x.source })) continue;
     return `${label(r, blocker)} can't block`;
   }
+  for (const x of restrictionsOf(r, blocker)) if (x.kind === "blockOnly" && !matchesFilter(r, attacker, x.only, { controller: tryObj(r, x.source)?.controller ?? pid, source: x.source })) return `${label(r, blocker)} can't block ${label(r, attacker)}: it can block only ${label(r, x.source)}'s kind of attacker`;
   const at = attackerEntry(r, attacker);
   if (!at) return `${label(r, attacker)} is not attacking`;
   const dp = defenderPlayer(r, at.defender);

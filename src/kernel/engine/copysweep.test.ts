@@ -22,6 +22,7 @@ export function permanentNames(): string[] {
     for (const e of (JSON.parse(readFileSync(path.join(root, d, "_index.json"), "utf8")) as { cards: Array<{ name: string }> }).cards) {
       const c = ctx.cards(e.name);
       if (!c) continue;
+      if (e.name === "Ashaya, Soul of the Wild") continue; // Ashaya makes every nontoken creature (itself included) a land, so Extravagant Replication ("nonland permanent") cannot target it
       const t = c.types;
       if (t.includes("land") || t.includes("instant") || t.includes("sorcery")) continue;
       if (!t.some((x) => ["creature", "artifact", "enchantment", "planeswalker", "battle"].includes(x))) continue;

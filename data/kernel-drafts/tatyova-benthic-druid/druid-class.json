@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "(Gain the next level as a sorcery to add its ability.)",
+      "keyword": {
+        "name": "class"
+      },
+      "id": "a1",
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "kind": "triggered",
+      "text": "Landfall — Whenever a land you control enters, you gain 1 life.",
+      "trigger": {
+        "event": "etb",
+        "subject": {
+          "types": [
+            "land"
+          ],
+          "controller": "you"
+        }
+      },
+      "steps": [
+        {
+          "kind": "life_change",
+          "who": "you",
+          "lifeDelta": 1
+        }
+      ],
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject"
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "{2}{G}: Level 2",
+      "keyword": {
+        "name": "class_level",
+        "param": 2
+      },
+      "timing": {
+        "speed": "sorcery"
+      },
+      "costs": [
+        {
+          "mana": "{2}{G}"
+        }
+      ],
+      "id": "a3",
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "kind": "static",
+      "text": "You may play an additional land on each of your turns.",
+      "conditions": [
+        {
+          "when": "static",
+          "if": {
+            "check": "stat",
+            "of": "self",
+            "stat": "class_level",
+            "cmp": {
+              "op": ">=",
+              "value": 2
+            }
+          }
+        }
+      ],
+      "static": {
+        "affects": "you",
+        "modify": [
+          {
+            "extraLandDrops": 1
+          }
+        ],
+        "while": {
+          "check": "stat",
+          "of": "self",
+          "stat": "class_level",
+          "cmp": {
+            "op": ">=",
+            "value": 2
+          }
+        }
+      },
+      "id": "a4",
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "static:extraLandDrops",
+        "condition_when:static",
+        "predicate:stat"
+      ]
+    },
+    {
+      "kind": "activated",
+      "text": "{4}{G}: Level 3",
+      "keyword": {
+        "name": "class_level",
+        "param": 3
+      },
+      "timing": {
+        "speed": "sorcery"
+      },
+      "costs": [
+        {
+          "mana": "{4}{G}"
+        }
+      ],
+      "id": "a5",
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "kind": "triggered",
+      "text": "When this Class becomes level 3, target land you control becomes a creature with haste and \"This creature's power and toughness are each equal to the number of lands you control.\" It's still a land.",
+      "trigger": {
+        "event": "class_level",
+        "subject": "self",
+        "chapters": [
+          3
+        ]
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "land"
+            ],
+            "controller": "you"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Druid Class: choose a target",
+            "instruction": "Choose target land you control.",
+            "source": {
+              "card": "Druid Class",
+              "ability": "a6"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "grant_effect",
+          "target": "t1",
+          "modify": [
+            {
+              "addTypes": [
+                "Creature"
+              ]
+            },
+            {
+              "grant": "haste"
+            }
+          ],
+          "src": 0
+        },
+        {
+          "kind": "grant_effect",
+          "target": "t1",
+          "modify": [
+            {
+              "grantAbility": {
+                "kind": "static",
+                "text": "This creature's power and toughness are each equal to the number of lands you control.",
+                "static": {
+                  "affects": "self",
+                  "modify": [
+                    {
+                      "setBasePT": {
+                        "power": {
+                          "ref": "count",
+                          "of": {
+                            "types": [
+                              "land"
+                            ],
+                            "controller": "you"
+                          }
+                        },
+                        "toughness": {
+                          "ref": "count",
+                          "of": {
+                            "types": [
+                              "land"
+                            ],
+                            "controller": "you"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "src": 0
+        }
+      ],
+      "id": "a6",
+      "implementation": "needed",
+      "needs": [
+        "trigger:class_level",
+        "trigger:chapters",
+        "step:grant_effect",
+        "field:grant_effect.modify"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

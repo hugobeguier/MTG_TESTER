@@ -9,8 +9,9 @@
 import type { Ability, CastOption, Cost, Step } from "../schema";
 import { getIndex, sourceIntact } from "./layers";
 import { isTopCard, topPerms } from "./topcast";
-import { abilitiesOf, continueHooks, continuing, defOf, faceMeta, faceNames, label, opponentsOf, type Run } from "./core";
+import { abilitiesOf, chars, continueHooks, continuing, defOf, faceMeta, faceNames, label, opponentsOf, type Run } from "./core";
 import { evalPredicate, matchesFilter } from "./query";
+import { grantedMutate } from "./mutate";
 import { permissionOptions, permissionOwner } from "./durable";
 import type { CastInfo, Draft, GameObject, PlayerId } from "./types";
 
@@ -36,7 +37,7 @@ export function castOptionsOf(r: Run, o: GameObject, permSnap?: CastOption[]): C
       optional: a.optional === true,
       ...(a.prompt ? { prompt: a.prompt } : {})
     }));
-  const all = [...(def.kernel.castOptions ?? []), ...printedAdditional, ...scriptedCastOptions(r, o), ...grantedMiracle(r, o), ...grantedTop(r, o), ...grantedFree(r, o), ...grantedMorph(r, o), ...(permSnap ?? permissionOptions(r, o))]; // + "you may cast it" permissions granted by permission_to_play
+  const all = [...(def.kernel.castOptions ?? []), ...printedAdditional, ...scriptedCastOptions(r, o), ...grantedMiracle(r, o), ...grantedTop(r, o), ...grantedFree(r, o), ...grantedMorph(r, o), ...grantedBestow(r, o), ...grantedMutate(r, o), ...(permSnap ?? permissionOptions(r, o))]; // + "you may cast it" permissions granted by permission_to_play
   // continue mode: an option whose kind / cost / effect the engine cannot run is not offered (never silently free); reportCast says so
   const blocked = continueHooks.optionBlocked;
   return blocked && continuing(r) ? all.filter((c) => !blocked(r, c)) : all;
@@ -103,6 +104,15 @@ export function grantedMorph(r: Run, o: GameObject): CastOption[] {
   const d = defOf(r, o)!;
   const has = d.kernel.abilities.some((a) => a.kind === "keyword" && a.keyword?.name.toLowerCase() === "morph");
   return has ? [{ id: "morph", kind: "alternative", from: "hand", cost: [{ mana: "{3}" } as Cost], replacesManaCost: true, optional: false } as CastOption] : [];
+}
+
+/** Bestow {cost} (CR 702.103): cast it as an Aura that enchants a creature (resolve.ts attaches it; it becomes a creature again when unattached). Offered while a creature is on the battlefield. */
+export function grantedBestow(r: Run, o: GameObject): CastOption[] {
+  if (o.zone !== "hand" || o.token) return [];
+  const k = defOf(r, o)!.kernel.abilities.find((a) => a.kind === "keyword" && a.keyword?.name.toLowerCase() === "bestow");
+  if (!k || typeof k.keyword?.param !== "string") return [];
+  if (!r.s.battlefield.some((id) => chars(r, id).types.includes("creature"))) return [];
+  return [{ id: "bestow", kind: "alternative", from: "hand", cost: [{ mana: k.keyword.param } as Cost], replacesManaCost: true, optional: false } as CastOption];
 }
 
 /** "Dragon creature" style spell descriptions: every word is a card type or a subtype of the card (its own face). */

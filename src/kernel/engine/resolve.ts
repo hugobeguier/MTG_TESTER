@@ -10,7 +10,7 @@ import { promptForMay, promptForModes, promptForTarget, promptForX } from "../pr
 import {
   abilitiesOf, alive, faceNames, printedAbilities, apnap, chars, defOf, drawCards, emit, label, LoopDetected, makeLki, moveObject, NeedAsk, nextPlayer, obj, opponentsOf,
   parseManaCost, player, randInt, Reject, tick, tryObj, Unsupported, isSummoningSick, continuing, type Run
-  , untapObject, morphCostOf, newObject, targetHooks
+  , untapObject, morphCostOf, newObject, targetHooks, BESTOW_TARGET
 } from "./core";
 import { emitUnresolved, reportAbilityNotPerformed, reportCast } from "./unresolved";
 import { autoTapFor, costString, isManualPayer, manaHooks, addMana, withTapBonus, manaAbilityActivatable, manaAbilityUsable, payManaAbilityCosts, payFromPool, phyrexianOptions, poolCovers, poolShortfall, productionOfAbility, settleCost, totalPotentialMana } from "./mana";
@@ -19,6 +19,9 @@ import { addCounters, changeLife, decide, discardCard, runExec, sacrificeObject,
 import { costCandidates, costCount, costNoun, costOptions, needsChoice, payChoiceCost, type ChoiceCost } from "./costs";
 import { callTheSpiritDragonsSteps } from "./step10";
 import { paySpec, type PaymentPlan } from "./payspec";
+import { hostTargetCostReduction } from "./hosttargetcost";
+import { umbraArmor } from "./umbra";
+import { auraHostRestrictionBroken } from "./aurahost";
 import { hostOf, invalidateIndex, landDrops, spellColoredReduction, spellCostDelta, targetCostExtras } from "./layers";
 import { anyFirstStrike, applyDamage, blockersToDeclare, checkAssignment, declareAttackers, declareBlockers, gatherDamage, legalAttackers, newCombat } from "./combat";
 import { abilityUnsupported, cardUnsupported, SUPPORTED_TRIGGER_EVENTS } from "./support";
@@ -36,7 +39,8 @@ import { cantCastCard, flashGrantCovers, playerCantCast, playerHas, withCharsEpo
 import { castableFaces, isAdventureSpell, playableFaces } from "./faces";
 import { leaveGame } from "./leave";
 import { isSandboxAction, runSandbox } from "./sandbox";
-import { addedSteps, baseChoices, isFreeOption, castTags, grantedFree, grantedMorph, grantedTop, mandatoryExtras, optionalExtras, optionLabel, selectedOptions, spellExtraCosts, spellManaString } from "./castopts";
+import { MUTATE_TARGET, grantedMutate } from "./mutate";
+import { addedSteps, baseChoices, isFreeOption, castTags, grantedBestow, grantedFree, grantedMorph, grantedTop, mandatoryExtras, optionalExtras, optionLabel, selectedOptions, spellExtraCosts, spellManaString } from "./castopts";
 import type {
   Action, CardDef, CastInfo, Choice, DecisionOption, Draft, EngineContext, Exec, GameEvent, GameObject, GameState, Lki, ObjId, Part, PayInfo, Pending, PendingView, PlayerId,
   QueuedTrigger, ResolveResult, StackItem, TriggerContext
@@ -207,7 +211,11 @@ targetHooks.candidates = (r, spec, q, self) => targetCandidates(r, spec as Targe
 export function targetCandidates(r: Run, spec: TargetSpec, q: QCtx, selfSpell?: ObjId): string[] {
   const out: string[] = [];
   const f: ObjectFilter = spec.filter ?? {};
-  if (spec.what === "ability") return r.s.stack.filter(i => i.kind !== "spell" && (f.controller === "you" ? i.controller === q.controller : f.controller !== "opponent" || i.controller !== q.controller)).map(i => i.id);
+  if (spec.what === "ability") { // abilities on the stack; types:["spell"] adds spells ("target spell or ability"), targetsYouOrYourCreatures keeps those aimed at the chooser or a creature they control
+    const withSpells = (f.types ?? []).includes("spell");
+    const aimed = (i: StackItem) => i.parts.some((p) => Object.values(p.targets).some((ids) => ids.some((t) => t === q.controller || (tryObj(r, t)?.zone === "battlefield" && tryObj(r, t)!.controller === q.controller && chars(r, t).types.includes("creature")))));
+    return r.s.stack.filter(i => (i.kind !== "spell" || withSpells) && (f.controller === "you" ? i.controller === q.controller : f.controller !== "opponent" || i.controller !== q.controller) && (!f.targetsYouOrYourCreatures || aimed(i))).map(i => (i.kind === "spell" ? i.objectId ?? i.id : i.id));
+  }
   if (spec.what === "player" || spec.what === "any") for (const p of alive(r)) { if (f.controller === "opponent" && p.id === q.controller) continue; /* "target opponent" */ if (f.controller === "you" && p.id !== q.controller) continue; if (!hasFlag(r, p.id, "protection_everything") && (p.id === q.controller || !playerHas(r, p.id, "hexproof"))) out.push(p.id); }
   if (spec.what === "object" || spec.what === "any") {
     const zone = f.zone ?? ((f.types ?? []).includes("spell") ? "stack" : "battlefield");
@@ -369,6 +377,8 @@ function advanceDraft(r: Run, d: Draft, answerIn?: Choice): { ask: AskSpec; stag
     }
   }
 
+  if (d.kind === "spell" && d.castBase === "mutate") d.parts = [{ specs: [MUTATE_TARGET], steps: [], targets: {} }]; // mutate: "target non-Human creature you own" (mutate.ts)
+  if (d.kind === "spell" && d.castBase === "bestow") d.parts = [{ specs: [BESTOW_TARGET], steps: [], targets: {} }]; // bestow: the spell is an Aura with "enchant creature"
   if (d.kind === "spell" && d.castBase) {
     const overload = selectedOptions(r, d).find(option => option.kind === "overload");
     if (overload?.effects?.replaceSteps) d.parts = [{ specs: [], steps: overload.effects.replaceSteps, targets: {} }];
@@ -393,7 +403,8 @@ function advanceDraft(r: Run, d: Draft, answerIn?: Choice): { ask: AskSpec; stag
     for (const c of d.kind === "activated" ? a?.costs ?? [] : []) if ("counters" in c && c.counters.remove && typeof c.counters.from === "object" && JSON.stringify(c.counters.count ?? 0).includes('"ref":"X"')) max = Math.min(max, counterCandidates(r, c.counters.kind, c.counters.from, { controller: d.player, source: d.sourceId, x: 0 }).reduce((n, x) => n + x.n, 0));
     for (const c of d.kind === "activated" ? a?.costs ?? [] : []) if ("loyalty" in c && JSON.stringify(c.loyalty).includes('"ref":"X"')) max = Math.min(max, obj(r, d.sourceId).counters.loyalty ?? 0); // "-X": at most the loyalty it has
     if (!Number.isFinite(max)) max = 0;
-    const min = a?.scripted?.handler === "x_cant_be_zero" ? Number((a.scripted.params as { min?: number } | undefined)?.min ?? 1) : 0;
+    const xz = a?.scripted?.handler === "x_cant_be_zero" ? a : d.kind === "spell" ? printedAbilities(r, obj(r, d.sourceId)).find((x) => x.scripted?.handler === "x_cant_be_zero") : undefined; // a spell: "Kicker {X}. X can't be 0." is its own ability
+    const min = xz ? Number((xz.scripted!.params as { min?: number } | undefined)?.min ?? 1) : 0;
     const spec: AskSpec = { kind: "choose_x", player: d.player, prompt: a?.xPrompt ?? promptForX(name), options: [], min, max, numeric: true };
     const dec = decide(spec, answerLeft);
     if ("ask" in dec) return { ask: dec.ask, stage: "x" };
@@ -565,6 +576,7 @@ function payMana(r: Run, pid: PlayerId, rawCost: ReturnType<typeof parseManaCost
 /** "This ability costs {1} less for each ..." (Channel): the generic reduction of an activated ability. */
 function abilityReduction(r: Run, d: Draft, a: Ability | undefined): number {
   const cr = a?.costReduction;
+  if (a?.keyword?.name?.toLowerCase() === "equip" && !cr) return hostTargetCostReduction(r, d.player, "equip", (d.parts ?? []).flatMap((pp) => Object.values(pp.targets).flat()).filter(isObjId)); // Strong Back
   if (!cr) return 0;
   const q: QCtx = { controller: d.player, source: d.sourceId, x: d.x };
   if (cr.condition && !evalPredicate(r, cr.condition, q)) return 0;
@@ -652,7 +664,7 @@ function computeSpellCost(r: Run, d: Draft, src: GameObject): { cost: ReturnType
   const cost = parseManaCost(spellManaString(r, d));
   cost.generic += tax; cost.mv += tax;
   const tx = targetCostExtras(r, pid, (d.parts ?? []).flatMap((pp) => Object.values(pp.targets).flat()).filter(isObjId));
-  const delta = spellCostDelta(r, pid, src.id) + tx.generic;
+  const delta = spellCostDelta(r, pid, src.id) + tx.generic - hostTargetCostReduction(r, pid, "aura_spell", (d.parts ?? []).flatMap((pp) => Object.values(pp.targets).flat()).filter(isObjId), src.id);
   if (delta) { const g = Math.max(0, cost.generic + delta); cost.mv += g - cost.generic; cost.generic = g; }
   for (const col of spellColoredReduction(r, pid, src.id)) if ((cost.colored[col] ?? 0) > 0) { cost.colored[col]--; cost.mv--; } // Morophon: only colored mana is reduced
   { const aff = affinityReduction(r, pid, d.grants); if (aff) { const g = Math.max(0, cost.generic - aff); cost.mv -= cost.generic - g; cost.generic = g; } }
@@ -816,6 +828,7 @@ function commitDraft(r: Run, d: Draft, a: Ability | undefined): void {
     ...(paidCosts?.sacrificed.length ? { sacrificed: paidCosts.sacrificed, costLki: paidCosts.lki } : {})
   };
   r.s.stack.push(item);
+  if (d.kind === "spell" && d.castBase === "bestow") { src.bestowed = true; invalidateIndex(r); }
   if (spend) flushRiders(r, pid, spend);
   else if (paidCosts?.spend?.riders?.length) flushRiders(r, pid, { ...paidCosts.spend, itemId: item.id }); // "when you spend this mana to ... activate an ability, copy that ability"
   r.s.passes = [];
@@ -922,7 +935,7 @@ function castSpell(r: Run, a: Extract<Action, { type: "castSpell" }>): void {
   if (!deferTiming) checkSpellTiming(r, o, a.player, from);
   const spellAbility = printedAbilities(r, o).find((x) => x.kind === "spell_effect");
 
-  const permSnap = [...permissionOptions(r, o), ...grantedTop(r, o), ...grantedFree(r, o), ...grantedMorph(r, o)]; // read BEFORE the card moves: a permission names the object as it is now (a top-of-library permission needs it still on top)
+  const permSnap = [...permissionOptions(r, o), ...grantedTop(r, o), ...grantedFree(r, o), ...grantedMorph(r, o), ...grantedBestow(r, o), ...grantedMutate(r, o)]; // read BEFORE the card moves: a permission names the object as it is now (a top-of-library permission needs it still on top)
   const index = (p[from as "hand" | "command"] as ObjId[]).indexOf(o.id);
   const faceChosen = a.face !== undefined || faces.length <= 1;
   (p[from as "hand" | "command"] as ObjId[]).splice(index, 1);
@@ -1015,6 +1028,7 @@ function activateAbility(r: Run, a: Extract<Action, { type: "activateAbility" }>
   if ((ab.zone ?? "battlefield") !== src.zone) throw new Reject("cannot_activate", `${a.abilityId} can only be activated from ${ab.zone ?? "the battlefield"}, not from ${src.zone}`);
   if (continuing(r) && reportAbilityNotPerformed(r, src.id, ab)) return; // an unsupported cost / target / timing / zone: the ability is NOT performed (nothing paid, nothing on the stack)
   assertSupported(r, src, ab);
+  if (ab.kind === "mana") for (const pr of ab.timing?.only ?? []) if (!evalPredicate(r, pr, { controller: a.player, source: src.id })) throw new Reject("wrong_timing", "timing restriction not met"); // "Activate only if you control a Swamp" (Verges, Tainted lands) also binds a manual tap
   if (ab.kind === "mana") return activateMana(r, a.player, src, ab, a.color, undefined, undefined, undefined, a.autoPay);
   clearManaTaps(r); // a real ability: the take-back window of every earlier tap is over
   if (ab.scripted?.handler === "crew") return activateCrew(r, a, src, ab);
@@ -1150,8 +1164,8 @@ function activateMana(r: Run, pid: PlayerId, src: GameObject, ab: Ability, color
   for (const [i, c] of costs.entries()) if (needsChoice(c)) payChoiceCost(r, c as ChoiceCost, choices[i], { player: pid, source: src.id, x: xv });
   const tapBefore = { pool: manaPoolSize(r, pid), queue: r.s.triggerQueue.length, stack: r.s.stack.length };
   payManaAbilityCosts(r, src, ab, pid);
-  const addedColors = prod.props ? colors : costs.some((c) => "tap" in c) ? withTapBonus(r, pid, colors as never) : colors;
-  if (prod.props) addUnits(r, pid, colors as never, prod.props, src.id); else addMana(r, pid, costs.some((c) => "tap" in c) ? withTapBonus(r, pid, colors as never) : (colors as never), src.id);
+  const addedColors = prod.props ? colors : costs.some((c) => "tap" in c) ? withTapBonus(r, pid, colors as never, src.id) : colors;
+  if (prod.props) addUnits(r, pid, colors as never, prod.props, src.id); else addMana(r, pid, costs.some((c) => "tap" in c) ? withTapBonus(r, pid, colors as never, src.id) : (colors as never), src.id);
   if (ab.steps?.length && !prod.props?.rider) runManaSteps(r, pid, src, ab);
   // Only a PURE tap can be taken back: the cost is just {T}, no rider / steps (pain, life, counters), no sacrifice or mana cost, nothing triggered, and the pool grew by exactly this mana.
   const pure = costs.length === 1 && "tap" in costs[0] && !ab.steps?.length && !prod.props && !ab.scripted?.handler && manaPoolSize(r, pid) - tapBefore.pool === addedColors.length && r.s.triggerQueue.length === tapBefore.queue && r.s.stack.length === tapBefore.stack;
@@ -1399,7 +1413,10 @@ function resolveTop(r: Run): void {
   const src = tryObj(r, item.sourceId);
   r.s.priorityAfter = null;
   emit(r, { type: "resolving", item: item.id, kind: item.kind, source: item.sourceId, ability: item.abilityId, controller: item.controller, ...(item.objectId ? { id: item.objectId } : {}), left: r.s.stack.length }); // stack log: this item is now resolving
-  const ok = legalizeTargets(r, item);
+  let ok = legalizeTargets(r, item);
+  const mutating = item.kind === "spell" && (item.cast?.paid ?? []).includes("mutate");
+  if (!ok && mutating) ok = true; // 702.140b: a mutating spell whose target is illegal resolves as a creature spell
+  if (!ok && item.kind === "spell" && src?.bestowed) ok = true; // 702.103e: a bestowed spell whose target is illegal resolves as a creature spell (the Aura rule below finds no host)
   if (!ok) {
     emit(r, { type: "spell_fizzled", id: item.objectId ?? item.sourceId, kind: item.kind, item: item.id });
     if (item.kind === "spell" && src) moveObject(r, src.id, "graveyard");
@@ -1419,14 +1436,23 @@ function resolveTop(r: Run): void {
     const c = chars(r, src!.id);
     const permanent = ["creature", "artifact", "enchantment", "planeswalker", "land", "battle"].some((t) => c.types.includes(t));
     emit(r, { type: "spell_resolving", id: src!.id, player: item.controller });
+    const mergeHost = mutating ? item.parts.flatMap((p) => p.targets.t1 ?? []).find((x) => tryObj(r, x)?.zone === "battlefield") : undefined;
+    if (permanent && mergeHost) { // mutate: merge with the target instead of entering the battlefield (mutate.ts)
+      const ex = startExec(item);
+      ex.frames[0].steps.push({ kind: "__mutate_merge" as never, host: mergeHost } as Step);
+      continueExec(r, ex);
+      return;
+    }
     if (permanent) {
       const aura = c.subtypes.some((s) => s.toLowerCase() === "aura");
+      const wasBestowed = !!src!.bestowed;
       const host = aura ? item.parts.flatMap((p) => Object.values(p.targets).flat()).find((x) => isObjId(x)) : undefined;
       const hostPlayer = aura && !host ? item.parts.flatMap((p) => Object.values(p.targets).flat()).find((x) => !isObjId(x)) : undefined; // "Enchant player"
       const moved = moveObject(r, src!.id, "battlefield", { controller: item.controller, ...((item.cast?.paid ?? []).includes("morph") ? { faceDown: true } : {}) }); // morph: cast face down
       const h = host ? r.s.objects[host] : undefined;
       if (moved && h && h.zone === "graveyard") { moved.auraTarget = h.id; moved.attachedTo = h.id; moved.attachedToTs = h.timestamp; } // Animate Dead: enchants a card in a graveyard until its ETB trigger resolves
       if (moved && hostPlayer && moved.zone === "battlefield") { moved.attachedPlayer = hostPlayer; emit(r, { type: "attached", id: moved.id, to: hostPlayer }); }
+      if (moved && wasBestowed && h && h.zone === "battlefield" && moved.zone === "battlefield") moved.bestowed = true;
       if (moved && h && h.zone === "battlefield") { moved.attachedTo = h.id; moved.attachedToTs = h.timestamp; emit(r, { type: "attached", id: moved.id, to: h.id }); }
       emit(r, { type: "spell_resolved", id: src!.id, player: item.controller, item: item.id, left: r.s.stack.length });
       // cast from the top of the library by Thundermane Dragon: it gains haste until end of turn
@@ -1670,6 +1696,12 @@ function sba(r: Run): boolean {
         emit(r, { type: "player_lost", player: p.id, reason: p.life <= 0 ? "life" : p.drewFromEmpty ? "empty_library" : "commander_damage" });
       }
     }
+    // ascend (702.131): a player who controls a permanent with ascend and ten or more permanents gets the city's blessing for the rest of the game
+    for (const p of r.s.players) {
+      if (p.hasLost || p.citysBlessing) continue;
+      const mine = r.s.battlefield.filter((id) => r.s.objects[id]?.controller === p.id);
+      if (mine.length >= 10 && mine.some((id) => defOf(r, r.s.objects[id])?.kernel?.abilities.some((a) => a.keyword?.name?.toLowerCase() === "ascend"))) { p.citysBlessing = true; changed = true; emit(r, { type: "city_blessing", player: p.id }); }
+    }
     for (const id of newlyLost) leaveGame(r, id); // 800.4a: their objects leave the game, their stack items cease to exist, control effects end
     // commander in the graveyard / exile: its owner may put it into the command zone (704.6d); asked once, remembered when declined
     for (const p of r.s.players) for (const id of [...p.graveyard, ...p.exile]) {
@@ -1690,7 +1722,9 @@ function sba(r: Run): boolean {
       const o = r.s.objects[id];
       if (!o || o.zone !== "battlefield") continue;
       const c = changed ? chars(r, id) : pre.get(id) ?? chars(r, id);
+      if (o.bestowed && !hostOf(r, o)) { o.bestowed = undefined; invalidateIndex(r); emit(r, { type: "bestow_ended", id }); changed = true; continue; } // 702.103f: a bestowed Aura that is not attached becomes a creature again instead of going to the graveyard
       if (c.subtypes.some((s) => s.toLowerCase() === "aura") && !hostOf(r, o) && !(o.attachedPlayer && !player(r, o.attachedPlayer).hasLost) && !(o.auraTarget && r.s.objects[o.auraTarget]?.zone === "graveyard")) { moveObject(r, id, "graveyard"); emit(r, { type: "sba_aura_unattached", id }); changed = true; continue; }
+      if (c.subtypes.some((s) => s.toLowerCase() === "aura") && hostOf(r, o) && auraHostRestrictionBroken(r, o, hostOf(r, o)!)) { moveObject(r, id, "graveyard"); emit(r, { type: "sba_aura_illegal", id }); changed = true; continue; } // Daybreak Coronet: no other Aura is attached to its creature any more
       if (unattachIllegal(r, o)) changed = true; // equipment whose host is gone or is no longer a creature (704.5n)
       if (c.types.includes("planeswalker") && (o.counters.loyalty ?? 0) <= 0) { moveObject(r, id, "graveyard"); emit(r, { type: "sba_zero_loyalty", id }); changed = true; continue; }
       if (c.subtypes.some((s) => s.toLowerCase() === "saga") && sagaDone(r, o)) { sacrificeObject(r, id); emit(r, { type: "sba_saga_done", id }); changed = true; continue; } // 714.4: the final chapter ability has left the stack
@@ -1723,6 +1757,7 @@ function sagaDone(r: Run, o: GameObject): boolean {
 function destroyBySba(r: Run, id: ObjId): boolean {
   if (chars(r, id).keywords.includes("indestructible")) return false;
   if (regenerates(r, id)) return false;
+  if (umbraArmor(r, id)) return false;
   emit(r, { type: "destroyed", id, lethalDamage: true });
   moveObject(r, id, "graveyard");
   return true;
@@ -1771,14 +1806,17 @@ function queueTrigger(r: Run, src: ObjId, ab: Ability, controller: PlayerId, ctx
   // Roaming Throne: a triggered ability of ANOTHER creature you control of the chosen type triggers an additional time (once per such permanent)
   let times = 1;
   if (entering && tryObj(r, src)?.zone === "battlefield") {
-    const types = chars(r, entering).types;
+    const ec = chars(r, entering), types = ec.types, enteringSubs = ec.subtypes.map((x) => x.toLowerCase());
     for (const id of r.s.battlefield) {
       const watcher = obj(r, id);
       for (const ability of abilitiesOf(r, watcher)) {
         if (watcher.controller !== controller) {
           if (ability.scripted?.handler === "suppress_opponent_etb") return;
         } else if (ability.scripted?.handler === "extra_etb_trigger") {
-          if (!ability.scripted.params?.artifactOrCreature || types.includes("artifact") || types.includes("creature")) times++;
+          // params: artifactOrCreature (Panharmonicon), land / subtypes (Ancient Greenwarden: a land; Traveling Chocobo: a land or a Bird), none = any entering permanent
+          const ep = ability.scripted.params as { artifactOrCreature?: boolean; land?: boolean; subtypes?: string[] } | undefined;
+          const ok = ep?.land || ep?.subtypes ? (!!ep.land && types.includes("land")) || !!ep.subtypes?.some((x) => enteringSubs.includes(x.toLowerCase())) : !ep?.artifactOrCreature || types.includes("artifact") || types.includes("creature");
+          if (ok) times++;
         }
       }
     }
@@ -1833,6 +1871,7 @@ function matchCombat(r: Run, tr: TriggerSpec, h: { id: ObjId; controller: Player
     const mine = d === h.controller || (isObjId(d) && tryObj(r, d)?.controller === h.controller);
     if (tr.defender === "you" ? d !== h.controller : tr.defender === "you_or_your_planeswalkers" ? !mine : mine) return null;
   }
+  if (tr.toPlayer === "opponent") { const tg = ev.target as string; if (!tg || isObjId(tg) || tg === h.controller) return null; } // "deals damage to an opponent"
   if (tr.damageSource) {
     const src = ev.source as string | undefined;
     if (!src || !isObjId(src) || !tryObj(r, src) || !matchesFilter(r, src, tr.damageSource, q)) return null;
@@ -1906,7 +1945,7 @@ function scanTriggers(r: Run): void {
         if (h.lki && o.leftLost?.includes(ab.id)) continue; // it had lost this ability on the battlefield (Utter Insignificance): no look-back trigger
         if (ab.scripted?.handler === "tapped_for_mana" && !ev.forMana) continue; // Treasure Nabber: only a tap made to pay a MANA ability counts
         if (ab.scripted?.handler === "mana_rider_text") continue; // Path of Ancestry: the rider belongs to the mana (manapool.ts), not to a cast trigger
-        if (ab.scripted?.handler === "tapped_for_colorless_mana") continue; // Forsaken Monument: not a stack trigger, mana.ts adds the extra {C} when the permanent is tapped for mana
+        if (ab.scripted?.handler === "tapped_for_colorless_mana" || ab.scripted?.handler === "tapped_for_mana_bonus") continue; // Forsaken Monument: not a stack trigger, mana.ts adds the extra {C} when the permanent is tapped for mana
         if (!(h.lki || (ab.zone ?? "battlefield") === o.zone || (ev.type === "cycle" && ab.zone === "hand" && o.id === ev.id))) continue;
         for (const tr of triggerAlternatives(ab.trigger)) {
           try {
@@ -1921,6 +1960,7 @@ function scanTriggers(r: Run): void {
             match = subject === undefined || subject === "self" ? eid === h.id : typeof subject === "object" && matchesFilter(r, eid, subject as ObjectFilter, q);
             if (match && tr.fromZone && tr.fromZone !== ev.from) match = false; // "entered from a graveyard"
             ctx.eventObj = eid; ctx.eventPlayer = ev.player as string; ctx.sourceTs = o.timestamp;
+            if (match && eid === h.id && o.castX !== undefined) ctx.x = o.castX; // "When this creature enters, ... mana value X or less" (kicker X): the X it was cast with
           } else if (ev.type === "dies") {
             const eid = ev.id as string, l = ev.lki as Lki;
             match = subject === undefined || subject === "self" ? eid === h.id : subject === "enchanted" || subject === "equipped" ? obj(r, h.id).attachedTo === eid : typeof subject === "object" && lkiMatches(subject as ObjectFilter, l, q, eid); // enchanted / equipped: still attached when it left (SBA unattach runs after the trigger scan)
@@ -1951,8 +1991,10 @@ function scanTriggers(r: Run): void {
                 return need.every((x) => ty.includes(x)) && !ban.some((x) => ty.includes(x));
               }).length === tr.nth.n;
             }
+            // "Whenever you cast an Aura spell that targets a modified permanent you control" (Pearl-Ear): some target of the spell matches the filter
+            if (match && tr.spellTargets) { const sf = tr.spellTargets; const ts = (ev.targets as Array<Record<string, string[]>> | undefined) ?? []; match = ts.some((p) => Object.values(p).some((ids) => ids.some((t) => isObjId(t) && !!tryObj(r, t) && matchesFilter(r, t, sf, q)))); }
             ctx.eventObj = ev.id as string; ctx.eventPlayer = who;
-            const castItem = r.s.stack.find((i) => i.objectId === ev.id);
+            const castItem =r.s.stack.find((i) => i.objectId === ev.id);
             ctx.cast = castItem?.cast;
             if (ab.scripted?.handler === "count_spell_colors") ctx.amount = chars(r, ev.id as string).colors.length; // Ramos: a counter for each of the spell's colors
             if (subject === "self" && castItem) {

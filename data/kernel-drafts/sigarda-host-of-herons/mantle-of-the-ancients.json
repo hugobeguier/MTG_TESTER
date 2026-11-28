@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Enchant creature you control",
+      "keyword": {
+        "name": "enchant"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Mantle of the Ancients: choose a target",
+            "instruction": "Choose target creature you control.",
+            "source": {
+              "card": "Mantle of the Ancients",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "keyword:enchant"
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When this Aura enters, return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creature.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "anyOf": [
+              {
+                "subtypes": [
+                  "Aura"
+                ]
+              },
+              {
+                "subtypes": [
+                  "Equipment"
+                ]
+              }
+            ],
+            "zone": "graveyard",
+            "owner": "you"
+          },
+          "count": {
+            "min": 0,
+            "max": 99
+          },
+          "prompt": {
+            "title": "Mantle of the Ancients: choose targets",
+            "instruction": "Choose up to 99 target Auras or Equipments.",
+            "source": {
+              "card": "Mantle of the Ancients",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "t1",
+          "from": "graveyard",
+          "moveTo": "battlefield",
+          "attachTo": "enchanted"
+        }
+      ],
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "targets:multi",
+        "field:move_card_zone.attachTo",
+        "field:move_card_zone.from"
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature gets +1/+1 for each Aura and Equipment attached to it.",
+      "static": {
+        "affects": "enchanted",
+        "modify": [
+          {
+            "pt": {
+              "power": {
+                "ref": "count",
+                "of": {
+                  "anyOf": [
+                    {
+                      "subtypes": [
+                        "Aura"
+                      ]
+                    },
+                    {
+                      "subtypes": [
+                        "Equipment"
+                      ]
+                    }
+                  ],
+                  "attachedTo": "enchanted"
+                }
+              },
+              "toughness": {
+                "ref": "count",
+                "of": {
+                  "anyOf": [
+                    {
+                      "subtypes": [
+                        "Aura"
+                      ]
+                    },
+                    {
+                      "subtypes": [
+                        "Equipment"
+                      ]
+                    }
+                  ],
+                  "attachedTo": "enchanted"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "id": "a3",
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "filter:attachedTo"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

@@ -4,7 +4,7 @@
 // candidate. Tapping a permanent for a cost that is not the {T} symbol ignores summoning sickness (302.6 only restricts {T}/{Q}).
 
 import type { Cost, ObjectFilter } from "../schema";
-import { emit, label, moveObject, player, tryObj, Reject, type Run } from "./core";
+import { attackerEntry, emit, label, moveObject, player, tryObj, Reject, type Run } from "./core";
 import { evalQuantity, matchesFilter, objectsMatching } from "./query";
 import { discardCard } from "./steps";
 import type { Lki, ObjId, PlayerId } from "./types";
@@ -65,7 +65,11 @@ export function payChoiceCost(r: Run, c: ChoiceCost, ids: ObjId[], cx: CostCtx):
     } else if ("discard" in c) discardCard(r, cx.player, id);
     else if ("exileFrom" in c) { moveObject(r, id, "exile"); emit(r, { type: "exiled", id }); }
     else if ("tapOther" in c) { const o = tryObj(r, id)!; o.tapped = true; emit(r, { type: "tap", id, player: cx.player }); }
-    else { moveObject(r, id, "hand"); emit(r, { type: "bounced", id }); }
+    else {
+      const at = attackerEntry(r, id), src = tryObj(r, cx.source);
+      if (at && src) src.ninjutsuDefender = at.defender; // ninjutsu: the replacement attacks the same defender
+      moveObject(r, id, "hand"); emit(r, { type: "bounced", id });
+    }
   }
   return lki;
 }

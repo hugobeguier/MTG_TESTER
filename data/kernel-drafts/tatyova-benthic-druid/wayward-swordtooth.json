@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "keyword",
+      "text": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)",
+      "keyword": {
+        "name": "ascend"
+      },
+      "id": "a1",
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "kind": "static",
+      "text": "You may play an additional land on each of your turns.",
+      "static": {
+        "affects": "you",
+        "modify": [
+          {
+            "extraLandDrops": 1
+          }
+        ]
+      },
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "static:extraLandDrops"
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "This creature can't attack or block unless you have the city's blessing.",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "cant": "attack"
+          },
+          {
+            "cant": "block"
+          }
+        ],
+        "while": {
+          "not": {
+            "check": "stat",
+            "of": "self",
+            "stat": "city_blessing",
+            "cmp": {
+              "op": ">=",
+              "value": 1
+            }
+          }
+        }
+      },
+      "id": "a3",
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

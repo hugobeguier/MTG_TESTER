@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "activated",
+      "text": "{T}: You may put a land card from your hand onto the battlefield.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "choose",
+          "from": {
+            "types": [
+              "land"
+            ],
+            "zone": "hand",
+            "owner": "you"
+          },
+          "count": 1,
+          "saveAs": "chosen",
+          "optional": true,
+          "src": 0,
+          "prompt": {
+            "title": "Sakura-Tribe Scout: optional",
+            "instruction": "Do you want to choose a land card in your hand?",
+            "source": {
+              "card": "Sakura-Tribe Scout",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "chosen",
+          "from": "hand",
+          "moveTo": "battlefield",
+          "who": "you",
+          "src": 0
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "step:choose",
+        "field:choose.count",
+        "field:choose.from",
+        "field:choose.saveAs",
+        "field:move_card_zone.from",
+        "field:move_card_zone.what"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

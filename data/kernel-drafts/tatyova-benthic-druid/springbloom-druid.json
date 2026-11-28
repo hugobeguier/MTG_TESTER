@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "When this creature enters, you may sacrifice a land. If you do, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "sacrifice_permanent",
+          "who": "you",
+          "filter": {
+            "types": [
+              "land"
+            ],
+            "controller": "you"
+          },
+          "amount": 1,
+          "optional": true,
+          "id": "s1",
+          "src": 0,
+          "prompt": {
+            "title": "Springbloom Druid: optional",
+            "instruction": "Do you want to sacrifice a land you control?",
+            "source": {
+              "card": "Springbloom Druid",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "search_library",
+          "who": "you",
+          "filter": {
+            "types": [
+              "land"
+            ],
+            "supertypes": [
+              "basic"
+            ]
+          },
+          "count": 2,
+          "upTo": true,
+          "tapped": true,
+          "src": 1,
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "step_done",
+              "step": "s1"
+            },
+            "src": 1
+          },
+          "to": "battlefield",
+          "shuffle": true,
+          "prompt": {
+            "title": "Springbloom Druid: search",
+            "instruction": "Choose a basic land from the library.",
+            "source": {
+              "card": "Springbloom Druid",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "field:sacrifice_permanent.amount",
+        "field:sacrifice_permanent.filter",
+        "step:search_library",
+        "field:search_library.count",
+        "field:search_library.filter",
+        "field:search_library.shuffle",
+        "field:search_library.tapped",
+        "field:search_library.to",
+        "field:search_library.upTo",
+        "predicate:step_done"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

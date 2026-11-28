@@ -5,9 +5,10 @@
 import type { ObjectFilter, PlayerRef, Step } from "../schema";
 import { Unsupported, tryObj } from "./core";
 import { objectsMatching, resolvePlayers } from "./query";
+import { savedObjs } from "./saved";
 import type { StepSpec } from "./steps";
 
-export const REPEAT_FIELDS = ["over", "steps", "ofPlayer"];
+export const REPEAT_FIELDS = ["over", "steps", "ofPlayer", "overSaved"];
 export const REPEAT_PLAYER_REFS = ["each_opponent", "each_player"];
 
 export const repeatStep: StepSpec = {
@@ -16,8 +17,16 @@ export const repeatStep: StepSpec = {
     const env = ex.env;
     const inner = (step.steps ?? []) as Step[];
     const over = step.over as PlayerRef | ObjectFilter | undefined;
+    if (!over && typeof step.overSaved === "string") {
+      // "for each of those cards": the objects an earlier step saved (choose saveAs), fixed when the loop starts
+      const ids0 = inner.map((s) => s.id).filter((x): x is string => !!x);
+      const out0: Step[] = [];
+      for (const id of savedObjs(r, env, step.overSaved)) out0.push({ kind: "__iter" as never, object: id, clear: ids0 } as Step, ...inner);
+      out0.push({ kind: "__iter" as never, clear: ids0 } as Step);
+      return { push: out0 };
+    }
     if (!over) throw new Unsupported("field:repeat_for_each.over");
-    const ids = inner.map((s) => s.id).filter((x): x is string => !!x);
+    const ids =inner.map((s) => s.id).filter((x): x is string => !!x);
     const out: Step[] = [];
     if (typeof over === "string") {
       if (!REPEAT_PLAYER_REFS.includes(over)) throw new Unsupported(`field:repeat_for_each.over=${over}`);

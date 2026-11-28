@@ -79,6 +79,9 @@ export interface KernelBoardPick {
   summary: string;
   canConfirm: boolean;
   confirmLabel: string;
+  /** a decision's pick: how many may be chosen (a friend's table uses it to update the selection at once, before the host answers); absent for the payment banner */
+  min?: number;
+  max?: number;
   onToggleCard: (cardId: string) => void;
   onToggleSeat: (seatId: string) => void;
   onConfirm: () => void;

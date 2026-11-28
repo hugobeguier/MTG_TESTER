@@ -53,12 +53,16 @@ export const EVENT_NAMES = [
   "sacrifice", "exploit", "cycle", "tap", "landfall", "becomes_target", "activate", "mill", "unspecified",
   // "is dealt damage" (the damaged object; deals_damage is the dealer) and "commits a crime"
   "dealt_damage", "commit_crime",
+  // mutate (CR 702.140d): "whenever this creature mutates" (subject self = the merged permanent)
+  "mutates",
   // "was dealt excess damage" (damage beyond lethal to a creature, or beyond the loyalty of a planeswalker): the actor is the damaged permanent's controller
   "excess_damage",
   // "whenever damage that would be dealt to you is prevented" (event_amount = the amount prevented)
   "damage_prevented",
   // Rooms (CR 709): a door was unlocked (a Room spell resolving unlocks the half that was cast; the special action unlocks another). `fully: true` = "whenever you fully unlock a Room" (both doors unlocked now)
-  "unlock_door"
+  "unlock_door",
+  // Classes (CR 716): the Class became that level (`chapters: [3]` = "when this Class becomes level 3")
+  "class_level"
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 
@@ -165,8 +169,14 @@ export interface ObjectFilter {
   // cleanup pass
   blocking?: boolean;              // "blocking creature" (attacking OR blocking = anyOf)
   enteredThisTurn?: boolean;       // "entered the battlefield this turn"
+  unblocked?: boolean;             // "unblocked attacker" (ninjutsu): an attacking creature that no creature has blocked
   attackingOpponent?: boolean;     // "attacking one of your opponents" (not you or your planeswalkers)
   sameNameAs?: ObjRef;             // has the same name as <ref> ("same name as that permanent")
+  drawnThisTurn?: boolean;         // "cards in your hand drawn this turn"
+  attachedToCreature?: boolean;    // "Aura you control that's attached to a creature"
+  attachedTo?: ObjRef;             // "Aura and Equipment attached to it": is attached to <ref> (enchanted / equipped / t1 ...)
+  targetsYouOrYourCreatures?: boolean; // what "ability" only: a spell / ability that has the controller of the targeting ability, or a creature that player controls, among its targets (Siren Stormtamer)
+  withAttached?: ObjectFilter;     // "creature with another Aura attached to it": some object matching the filter is attached to it (`another` = not the source)
 }
 
 export type Predicate =
@@ -253,8 +263,13 @@ export const ObjectFilterSchema: z.ZodType<ObjectFilter> = z.lazy(() =>
     notSubtypes: strArr.optional(), without: strArr.optional(), isCommander: z.boolean().optional(),
     sameName: z.boolean().optional(), sharesCreatureTypeWith: ObjRefSchema.optional(),
     chosenType: z.boolean().optional(), chosenColor: z.boolean().optional(), attackingYou: z.boolean().optional(),
-    blocking: z.boolean().optional(), enteredThisTurn: z.boolean().optional(), attackingOpponent: z.boolean().optional(),
-    sameNameAs: ObjRefSchema.optional()
+    blocking: z.boolean().optional(), unblocked: z.boolean().optional(), enteredThisTurn: z.boolean().optional(), attackingOpponent: z.boolean().optional(),
+    sameNameAs: ObjRefSchema.optional(),
+    attachedToCreature: z.boolean().optional(),
+    drawnThisTurn: z.boolean().optional(),
+    attachedTo: ObjRefSchema.optional(),
+    withAttached: ObjectFilterSchema.optional(),
+    targetsYouOrYourCreatures: z.boolean().optional()
   }).strict()
 );
 
@@ -542,6 +557,10 @@ export const TriggerSpecSchema = z.object({
   notFromZone: ZoneSchema.optional(),
   // "whenever a Human deals damage to you": the object that dealt the damage
   damageSource: ObjectFilterSchema.optional(),
+  // deals_damage / deals_combat_damage_to_player: only damage dealt to a PLAYER who is an opponent of the ability's controller ("deals damage to an opponent", Snake Umbra)
+  toPlayer: z.literal("opponent").optional(),
+  // cast: only when some target of the spell matches ("Whenever you cast an Aura spell that targets a modified permanent you control")
+  spellTargets: ObjectFilterSchema.optional(),
   // Saga chapter abilities: fires when a lore counter brings the Saga to one of these chapter numbers ("I, II" = [1, 2])
   chapters: z.array(int.min(1)).optional(),
   // "attacks with two or more creatures": fires only when at least this many objects are in the batch (use with batch)
@@ -602,7 +621,7 @@ export const StaticSpecSchema = z.object({
     z.object({ lose: z.string() }).strict(),
     z.object({ setTypes: strArr }).strict(),
     // protects: the restriction only covers attacks aimed at you ("can't attack you or planeswalkers you control")
-    z.object({ cant: z.enum(["attack", "block", "be_blocked", "be_countered", "cast", "gain_life", "search"]), except: ObjectFilterSchema.optional(), protects: z.enum(["you", "you_and_planeswalkers"]).optional() }).strict(),
+    z.object({ cant: z.enum(["attack", "block", "be_blocked", "be_countered", "cast", "gain_life", "search", "be_made_to_sacrifice_by_opponents"]), except: ObjectFilterSchema.optional(), protects: z.enum(["you", "you_and_planeswalkers"]).optional() }).strict(),
     z.object({ evasion: z.object({ cantBeBlockedBy: ObjectFilterSchema.optional(), unlessDefenderControls: ObjectFilterSchema.optional() }).strict() }).strict(),
     z.object({ costMod: z.object({ filter: ObjectFilterSchema, delta: QuantitySchema }).strict() }).strict(),
     z.object({ copyOf: ObjRefSchema }).strict(),
@@ -618,7 +637,8 @@ export const StaticSpecSchema = z.object({
     z.object({ blockTax: z.object({ cost: z.string(), per: z.enum(["blocker"]) }).strict() }).strict(),
     z.object({ addChosenType: z.literal(true) }).strict(),  // "is the chosen type in addition to its other types"
     z.object({ setColors: strArr }).strict(),               // "is green" / "is a green Elk": replaces the colors
-    z.object({ extraLandDrops: int.min(1) }).strict()       // "you may play an additional land on each of your turns"
+    z.object({ extraLandDrops: int.min(1) }).strict(),      // "you may play an additional land on each of your turns"
+    z.object({ blockOnly: ObjectFilterSchema }).strict()    // "can block only creatures with flying": it may block only attackers matching the filter
   ])),
   while: PredicateSchema.optional(),
   duration: DurationSchema.optional()
@@ -630,7 +650,7 @@ export type StaticSpec = z.infer<typeof StaticSpecSchema>;
 const manaRestriction = { restriction: ObjectFilterSchema.optional(), abilitiesOf: ObjectFilterSchema.optional() };
 export type ManaSpec =
   | { colors: string; restriction?: ObjectFilter; abilitiesOf?: ObjectFilter }
-  | { anyColor: number; restriction?: ObjectFilter; abilitiesOf?: ObjectFilter }
+  | { anyColor: Quantity; restriction?: ObjectFilter; abilitiesOf?: ObjectFilter }
   | { perCount: ObjectFilter; color: string; restriction?: ObjectFilter; abilitiesOf?: ObjectFilter }
   | { commanderIdentity: number }
   | { chosenColor: number; restriction?: ObjectFilter; abilitiesOf?: ObjectFilter }   // the color remembered by the source
@@ -638,7 +658,7 @@ export type ManaSpec =
   | { conditional: { if: Predicate; then: ManaSpec[]; else: ManaSpec[] } };           // "if you control X, add two mana instead"
 export const ManaSpecSchema: z.ZodType<ManaSpec> = z.lazy(() => z.union([
   z.object({ colors: z.string(), ...manaRestriction }).strict(),
-  z.object({ anyColor: int.min(1), ...manaRestriction }).strict(),
+  z.object({ anyColor: QuantitySchema, ...manaRestriction }).strict(),
   z.object({ perCount: ObjectFilterSchema, color: z.string(), ...manaRestriction }).strict(),
   // "one mana of any color in your commander's color identity"
   z.object({ commanderIdentity: int.min(1) }).strict(),

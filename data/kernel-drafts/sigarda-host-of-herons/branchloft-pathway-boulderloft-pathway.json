@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "Branchloft Pathway: {T}: Add {G}.",
+      "face": "Branchloft Pathway",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{G}"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "face"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "mana",
+      "text": "Boulderloft Pathway: {T}: Add {W}.",
+      "face": "Boulderloft Pathway",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{W}"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "face"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

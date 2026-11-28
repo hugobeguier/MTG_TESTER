@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Enchant creature you control",
+      "keyword": {
+        "name": "enchant"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Sheltered by Ghosts: choose a target",
+            "instruction": "Choose target creature you control.",
+            "source": {
+              "card": "Sheltered by Ghosts",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "keyword:enchant"
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When this Aura enters, exile target nonland permanent an opponent controls until this Aura leaves the battlefield.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "notTypes": [
+              "land"
+            ],
+            "controller": "opponent"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Sheltered by Ghosts: choose a target",
+            "instruction": "Choose target nonland permanent an opponent controls.",
+            "source": {
+              "card": "Sheltered by Ghosts",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "exile_target",
+          "target": "t1",
+          "duration": "while_source_on_battlefield"
+        }
+      ],
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "duration:while_source_on_battlefield"
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature gets +1/+0 and has lifelink and ward {2}.",
+      "static": {
+        "affects": "enchanted",
+        "modify": [
+          {
+            "pt": {
+              "power": 1,
+              "toughness": 0
+            }
+          },
+          {
+            "grant": "lifelink"
+          },
+          {
+            "grant": "ward {2}"
+          }
+        ]
+      },
+      "id": "a3",
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

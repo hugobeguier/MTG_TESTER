@@ -15,6 +15,22 @@ interface RawFace { name: string; typeLine: string; manaCost?: string; colors?: 
 const num = (v: string | undefined) => (v !== undefined && /^-?\d+$/.test(v) ? Number(v) : undefined);
 const faceOf = (f: RawFace): FaceDef => { const p = parseLine(f.typeLine); return { ...(f.manaCost ? { manaCost: f.manaCost } : {}), ...p, ...(f.colors ? { colors: f.colors } : {}), ...(num(f.power) !== undefined ? { power: num(f.power) } : {}), ...(num(f.toughness) !== undefined ? { toughness: num(f.toughness) } : {}), ...(num(f.loyalty) !== undefined ? { loyalty: num(f.loyalty) } : {}) }; };
 
+/** Cards data/cards.db does not know, kept in data/kernel-drafts/extra-cards.json (text from the Scryfall API, with its source). */
+interface ExtraCard { name: string; typeLine: string; manaCost?: string; colors?: string[]; power?: string; toughness?: string; loyalty?: string; oracleText: string; source: string }
+let extraCards: ExtraCard[] | undefined;
+export function extraCardRows(): ExtraCard[] {
+  if (!extraCards) {
+    try { extraCards = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "data/kernel-drafts/extra-cards.json"), "utf8")) as ExtraCard[]; } catch { extraCards = []; }
+  }
+  return extraCards;
+}
+function extraCard(name: string): CardInfo | undefined {
+  const e = extraCardRows().find((c) => c.name.toLowerCase() === name.toLowerCase());
+  if (!e) return undefined;
+  const face = faceOf({ name: e.name, typeLine: e.typeLine, manaCost: e.manaCost, colors: e.colors, power: e.power, toughness: e.toughness, loyalty: e.loyalty });
+  return { name: e.name, ...face, oracle: e.oracleText };
+}
+
 export function sqliteCardDb(file = path.resolve(process.cwd(), "data/cards.db")): CardDb {
   const db = new Database(file, { readonly: true, fileMustExist: true });
   let types: string[] | undefined, names: string[] | undefined;
@@ -42,7 +58,7 @@ export function sqliteCardDb(file = path.resolve(process.cwd(), "data/cards.db")
   function cardUncached(name: string): CardInfo | undefined {
     {
       const row = byName.get(name, name) as { name: string; type_line: string; mana_cost: string | null; colors: string; oracle_text: string; raw: string } | undefined;
-      if (!row) return undefined;
+      if (!row) return extraCard(name);
       const raw = JSON.parse(row.raw) as { power?: string; toughness?: string; loyalty?: string; faces?: RawFace[] };
       const rawFaces = raw.faces ?? [];
       const front = rawFaces[0] ? faceOf(rawFaces[0]) : { ...parseLine(row.type_line), ...(row.mana_cost ? { manaCost: row.mana_cost } : {}) };

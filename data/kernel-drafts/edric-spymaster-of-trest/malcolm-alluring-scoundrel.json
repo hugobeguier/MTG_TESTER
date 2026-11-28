@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flash",
+      "keyword": {
+        "name": "flash"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a3",
+      "kind": "triggered",
+      "text": "Whenever Malcolm deals combat damage to a player, put a chorus counter on it. Draw a card, then discard a card. If there are four or more chorus counters on Malcolm, you may cast the discarded card without paying its mana cost.",
+      "trigger": {
+        "event": "deals_combat_damage_to_player",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "add_counters",
+          "on": "self",
+          "counterKind": "chorus",
+          "amount": 1,
+          "src": 0
+        },
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1,
+          "src": 1
+        },
+        {
+          "kind": "discard",
+          "who": "you",
+          "amount": 1,
+          "src": 1,
+          "prompt": {
+            "title": "Malcolm, Alluring Scoundrel: discard",
+            "instruction": "Choose a card to discard.",
+            "source": {
+              "card": "Malcolm, Alluring Scoundrel",
+              "ability": "a3"
+            }
+          }
+        },
+        {
+          "kind": "permission_to_play",
+          "what": "discarded",
+          "withoutPaying": true,
+          "optional": true,
+          "duration": "instant",
+          "id": "castit",
+          "src": 2,
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "stat",
+              "of": "self",
+              "stat": "chorus_counters",
+              "cmp": {
+                "op": ">=",
+                "value": 4
+              }
+            },
+            "src": 2
+          },
+          "prompt": {
+            "title": "Malcolm, Alluring Scoundrel: optional",
+            "instruction": "Do you want to cast or play discarded without paying its mana cost?",
+            "source": {
+              "card": "Malcolm, Alluring Scoundrel",
+              "ability": "a3"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:add_counters",
+        "field:add_counters.on",
+        "step:permission_to_play",
+        "field:permission_to_play.what",
+        "field:permission_to_play.withoutPaying",
+        "predicate:stat"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

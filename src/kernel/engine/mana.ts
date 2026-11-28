@@ -6,7 +6,7 @@ import { abilitiesOf, continueHooks, continuing, emit, moveObject, isSummoningSi
 import type { GameObject, ManaColor, ManaPool, ObjId, PlayerId } from "./types";
 import { MANA_COLORS } from "./types";
 import { addUnits, effectivePool, takeMana, unitFits, unitsOf, type SpendCtx } from "./manapool";
-import { evalPredicate, objectsMatching } from "./query";
+import { evalPredicate, evalQuantity, objectsMatching } from "./query";
 
 
 /** What a mana ability yields. `props`: spending restrictions / lasting (ManaUnit fields) that make the mana special. `alternatives`: "{W}{W}, {W}{B}, or {B}{B}", the player picks one. */
@@ -15,6 +15,7 @@ export type UnitProps = { restriction?: import("../schema").ObjectFilter; abilit
 export const RIDER_HANDLERS: Record<string, import("../schema").ObjectFilter | undefined> = {
   mana_spent_on_creature_sharing_type_with_commander: { types: ["creature"], sharesCreatureTypeWith: "commander" } as never,
   copy_spell_or_ability_when_mana_spent: undefined,
+  mana_spent_on_legendary_spell_cant_be_countered: { supertypes: ["legendary"] } as never, // Delighted Halfling: applied at once to the spell (manapool.flushRiders), not as a trigger above it
   exert_and_haste_if_spent_on_creature_spell: { types: ["creature"] } as never // Arena of Glory: the rider grants haste to the creature spell the mana pays for
 };
 export type Production = ({ fixed: ManaColor[] } | { choose: { count: number; options: ManaColor[] } } | { alternatives: ManaColor[][] }) & { props?: UnitProps };
@@ -27,7 +28,7 @@ export function productionOf(r: Run, owner: PlayerId, spec: ManaSpec): Productio
     return { fixed: syms, ...(propsOf(spec) ? { props: propsOf(spec) } : {}) };
   }
   if ("anyColor" in spec) {
-    return { choose: { count: spec.anyColor, options: ["W", "U", "B", "R", "G"] }, ...(propsOf(spec) ? { props: propsOf(spec) } : {}) };
+    return { choose: { count: typeof spec.anyColor === "number" ? spec.anyColor : Math.max(0, evalQuantity(r, spec.anyColor, { controller: owner })), options: ["W", "U", "B", "R", "G"] }, ...(propsOf(spec) ? { props: propsOf(spec) } : {}) };
   }
   if ("commanderIdentity" in spec) {
     const id = player(r, owner).colorIdentity.filter((c): c is ManaColor => "WUBRG".includes(c)) as ManaColor[];
@@ -112,11 +113,27 @@ export interface TapPolicy { noOneShot?: boolean; noHurt?: boolean; keep?: Parti
 export const manaAbilities = (r: Run, o: GameObject): Ability[] => abilitiesOf(r, o).filter((a) => a.kind === "mana" && !(continuing(r) && continueHooks.unusable?.(a))); // continue mode: a mana ability the engine cannot run is never used by automatic payment (activating it by hand reports it)
 
 /** Forsaken Monument: "Whenever you tap a permanent for {C}, add an additional {C}." One extra {C} per Monument the player controls when a mana ability that makes {C} is paid by tapping. */
-export function withTapBonus(r: Run, pid: PlayerId, colors: ManaColor[]): ManaColor[] {
-  if (!colors.includes("C")) return colors;
-  let extra = 0;
-  for (const id of r.s.battlefield) { const o = r.s.objects[id]; if (o && o.controller === pid && abilitiesOf(r, o).some((a) => a.scripted?.handler === "tapped_for_colorless_mana")) extra++; }
-  return extra ? [...colors, ...Array<ManaColor>(extra).fill("C")] : colors;
+export function withTapBonus(r: Run, pid: PlayerId, colors: ManaColor[], tapped?: ObjId): ManaColor[] {
+  let out = colors;
+  if (colors.includes("C")) {
+    let extra = 0;
+    for (const id of r.s.battlefield) { const o = r.s.objects[id]; if (o && o.controller === pid && abilitiesOf(r, o).some((a) => a.scripted?.handler === "tapped_for_colorless_mana")) extra++; }
+    if (extra) out = [...out, ...Array<ManaColor>(extra).fill("C")];
+  }
+  // Nissa, Who Shakes the World: "Whenever you tap a Forest for mana, add an additional {G}" (params: subtype, color), one per Nissa
+  if (tapped && r.s.objects[tapped]) { // (a Treasure is already sacrificed when its mana is added: nothing to look at)
+    const subs = chars(r, tapped).subtypes.map((x) => x.toLowerCase());
+    for (const id of r.s.battlefield) {
+      const o = r.s.objects[id];
+      if (!o || o.controller !== pid) continue;
+      for (const a of abilitiesOf(r, o)) {
+        if (a.scripted?.handler !== "tapped_for_mana_bonus") continue;
+        const p = a.scripted.params as { subtype?: string; color?: string } | undefined;
+        if (p?.color && (!p.subtype || subs.includes(p.subtype.toLowerCase()))) out = [...out, p.color as ManaColor];
+      }
+    }
+  }
+  return out;
 }
 
 export function addMana(r: Run, pid: PlayerId, colors: ManaColor[], source?: ObjId): void {
@@ -261,7 +278,7 @@ export function autoTapFor(r: Run, pid: PlayerId, need0: ParsedCost, x: number, 
   const colorsOf = (s: Src, want?: ManaColor): ManaColor[] => {
     const prod = productionOfAbility(r, pid, s.a);
     const base = "fixed" in prod ? prod.fixed : "choose" in prod ? Array.from({ length: prod.choose.count }, () => (want && prod.choose.options.includes(want) ? want : prod.choose.options[0])) : prod.alternatives[0];
-    return (s.a.costs ?? []).some((c) => "tap" in c) ? withTapBonus(r, pid, base) : base;
+    return (s.a.costs ?? []).some((c) => "tap" in c) ? withTapBonus(r, pid, base, s.o.id) : base;
   };
   const gained: Array<{ s: Src; colors: ManaColor[] }> = [];
   /** the pool after every chosen source: free ones add mana, paid ones first spend their generic cost (undefined: not payable) */

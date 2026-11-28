@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "static",
+      "text": "Creature and enchantment spells you control can't be countered.",
+      "static": {
+        "affects": {
+          "anyOf": [
+            {
+              "types": [
+                "creature"
+              ]
+            },
+            {
+              "types": [
+                "enchantment"
+              ]
+            }
+          ],
+          "controller": "you",
+          "zone": "stack"
+        },
+        "modify": [
+          {
+            "cant": "be_countered"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "{3}{G}: Target land you control becomes an X/X Elemental creature with trample and haste until end of turn, where X is the number of enchantments you control. It's still a land.",
+      "costs": [
+        {
+          "mana": "{3}{G}"
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "land"
+            ],
+            "controller": "you"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Destiny Spinner: choose a target",
+            "instruction": "Choose target land you control.",
+            "source": {
+              "card": "Destiny Spinner",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "grant_effect",
+          "target": "t1",
+          "duration": "until_end_of_turn",
+          "modify": [
+            {
+              "addTypes": [
+                "Creature",
+                "Elemental"
+              ]
+            },
+            {
+              "setBasePT": {
+                "power": {
+                  "ref": "count",
+                  "of": {
+                    "types": [
+                      "enchantment"
+                    ],
+                    "controller": "you"
+                  }
+                },
+                "toughness": {
+                  "ref": "count",
+                  "of": {
+                    "types": [
+                      "enchantment"
+                    ],
+                    "controller": "you"
+                  }
+                }
+              }
+            },
+            {
+              "grant": "trample"
+            },
+            {
+              "grant": "haste"
+            }
+          ],
+          "srcs": [
+            0,
+            1
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:grant_effect",
+        "field:grant_effect.modify",
+        "field:grant_effect.srcs"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

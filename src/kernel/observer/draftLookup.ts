@@ -49,6 +49,9 @@ function draftFiles(root: string): Map<string, string> {
   return (nameToFile = m);
 }
 
+/** Secret Lair / Universes Beyond flavor names that decks list instead of the oracle name (the printed card is the oracle card). */
+export const FLAVOR_NAMES: Record<string, string> = { "I Hate Mondays": "Beast Within" };
+
 /** Basic lands have no draft file: the kernel derives their mana ability from the land type, so a stub IS their full definition. */
 const BASIC_LANDS = /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest)$|^Wastes$/;
 const num = (v: string | undefined): number | undefined => (v !== undefined && /^-?\d+$/.test(v) ? Number(v) : undefined);
@@ -95,7 +98,8 @@ export function loadDraftLookup(opts: { draftsRoot?: string; dbFile?: string } =
     return { name, ...meta, kernel: { schemaVersion: 2, abilities: [] } } as CardDef;
   };
 
-  const resolve = (name: string): string => {
+  const resolve = (name0: string): string => {
+    const name = FLAVOR_NAMES[name0] ?? name0;
     if (files.has(name)) return name;
     const faces = name.split(/\s+\/\/?\s+/).map((f) => f.trim()).filter(Boolean);
     if (faces.length < 2) return aliases.get(name) ?? name;

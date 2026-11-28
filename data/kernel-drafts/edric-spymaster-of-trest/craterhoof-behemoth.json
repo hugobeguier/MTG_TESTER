@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Haste",
+      "keyword": {
+        "name": "haste"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "When this creature enters, creatures you control gain trample and get +X/+X until end of turn, where X is the number of creatures you control.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "mass_pump",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you"
+          },
+          "power": {
+            "ref": "count",
+            "of": {
+              "types": [
+                "creature"
+              ],
+              "controller": "you"
+            }
+          },
+          "toughness": {
+            "ref": "count",
+            "of": {
+              "types": [
+                "creature"
+              ],
+              "controller": "you"
+            }
+          },
+          "duration": "until_end_of_turn",
+          "src": 0
+        },
+        {
+          "kind": "grant_effect",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you"
+          },
+          "modify": [
+            {
+              "grant": "trample"
+            }
+          ],
+          "duration": "until_end_of_turn",
+          "src": 0
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "quantity:count",
+        "field:mass_pump.filter",
+        "step:grant_effect",
+        "field:grant_effect.filter",
+        "field:grant_effect.modify"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

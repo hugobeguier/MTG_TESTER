@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "scripted",
+      "text": "You may play lands from your graveyard.",
+      "optional": true,
+      "scripted": {
+        "handler": "play_lands_from_graveyard"
+      },
+      "id": "a1",
+      "prompt": {
+        "title": "Crucible of Worlds: optional",
+        "instruction": "Do you want to use this ability?",
+        "source": {
+          "card": "Crucible of Worlds",
+          "ability": "a1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "scripted:play_lands_from_graveyard"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

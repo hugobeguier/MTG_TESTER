@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "mana",
+      "text": "({T}: Add {U}.)",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{U}"
+          }
+        ]
+      },
+      "id": "a1",
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "kind": "replacement",
+      "text": "This land enters tapped unless you control three or more other Islands.",
+      "replacement": {
+        "event": "would_enter",
+        "result": {
+          "mode": "modify",
+          "set": {
+            "tapped": true
+          }
+        },
+        "condition": {
+          "not": {
+            "check": "controls",
+            "filter": {
+              "subtypes": [
+                "Island"
+              ],
+              "controller": "you",
+              "another": true
+            },
+            "count": {
+              "op": ">=",
+              "value": 3
+            }
+          }
+        }
+      },
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_enter"
+      ]
+    },
+    {
+      "kind": "triggered",
+      "text": "When this land enters untapped, you may put target instant or sorcery card from your graveyard on top of your library.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self",
+        "interveningIf": {
+          "not": {
+            "check": "source_state",
+            "state": "tapped"
+          }
+        }
+      },
+      "optional": true,
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "anyOf": [
+              {
+                "types": [
+                  "instant"
+                ]
+              },
+              {
+                "types": [
+                  "sorcery"
+                ]
+              }
+            ],
+            "zone": "graveyard",
+            "owner": "you"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Mystic Sanctuary: choose a target",
+            "instruction": "Choose target instant or sorcery.",
+            "source": {
+              "card": "Mystic Sanctuary",
+              "ability": "a3"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "t1",
+          "moveFrom": "graveyard",
+          "moveTo": "library",
+          "position": "top"
+        }
+      ],
+      "id": "a3",
+      "prompt": {
+        "title": "Mystic Sanctuary: optional",
+        "instruction": "Do you want to put target instant or sorcery on the top of its owner's library?",
+        "source": {
+          "card": "Mystic Sanctuary",
+          "ability": "a3"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "trigger:intervening_if",
+        "predicate:not",
+        "predicate:source_state",
+        "field:move_card_zone.position"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

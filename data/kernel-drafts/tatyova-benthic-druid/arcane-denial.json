@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Counter target spell. Its controller may draw up to two cards at the beginning of the next turn's upkeep.\nYou draw a card at the beginning of the next turn's upkeep.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "spell"
+            ],
+            "zone": "stack"
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Arcane Denial: choose a target",
+            "instruction": "Choose target spell.",
+            "source": {
+              "card": "Arcane Denial",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "counter_spell",
+          "target": "t1",
+          "src": 0
+        },
+        {
+          "kind": "create_delayed_trigger",
+          "at": {
+            "event": "begin_step",
+            "step": "upkeep",
+            "whose": "each",
+            "next": true
+          },
+          "steps": [
+            {
+              "kind": "choose",
+              "id": "n1",
+              "choice": "number",
+              "who": "controller_of_target",
+              "min": 0,
+              "max": 2,
+              "src": 1,
+              "prompt": {
+                "title": "Arcane Denial: choose",
+                "instruction": "Choose a number.",
+                "source": {
+                  "card": "Arcane Denial",
+                  "ability": "a1"
+                }
+              }
+            },
+            {
+              "kind": "draw_cards",
+              "amount": {
+                "ref": "step_result",
+                "step": "n1"
+              },
+              "who": "controller_of_target",
+              "src": 1
+            }
+          ],
+          "src": 1
+        },
+        {
+          "kind": "create_delayed_trigger",
+          "at": {
+            "event": "begin_step",
+            "step": "upkeep",
+            "whose": "each",
+            "next": true
+          },
+          "steps": [
+            {
+              "kind": "draw_cards",
+              "amount": 1,
+              "who": "you",
+              "src": 2
+            }
+          ],
+          "src": 2
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "quantity:step_result",
+        "step:counter_spell",
+        "step:create_delayed_trigger",
+        "field:create_delayed_trigger.at",
+        "field:create_delayed_trigger.steps",
+        "step:choose",
+        "field:choose.choice",
+        "field:choose.max",
+        "field:choose.min",
+        "field:choose.who",
+        "field:draw_cards.who"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

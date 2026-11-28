@@ -229,21 +229,38 @@ export function useMpGuest(): MpGuestApi {
     dispatch({ type: "room_closed" });
   }, [stop]);
 
-  const sendIntent = useCallback(async (name: string, args: unknown[]): Promise<string | undefined> => {
-    const token = tokenRef.current;
-    if (!token) return "Not connected.";
-    try {
-      const res = await fetch("/api/mp/intent", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ name, args, clientSeq: ++seqRef.current })
-      });
-      if (res.ok) return undefined;
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      return body?.error ?? `Request failed (HTTP ${res.status})`;
-    } catch {
-      return "Could not reach the host.";
-    }
+  // Intents leave ONE AT A TIME, in click order: the host drops an intent whose clientSeq is not newer than the last one it ran, so two parallel POSTs that
+  // overtake each other (toggle card A, toggle card B, Confirm) would lose clicks. A transient failure (network blip, host stream reconnecting, rate limit) is retried.
+  const sendChain = useRef<Promise<unknown>>(Promise.resolve());
+  const sendIntent = useCallback((name: string, args: unknown[]): Promise<string | undefined> => {
+    const clientSeq = ++seqRef.current;
+    const once = async (): Promise<{ error?: string; retry: boolean }> => {
+      const token = tokenRef.current;
+      if (!token) return { error: "Not connected.", retry: false };
+      try {
+        const res = await fetch("/api/mp/intent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ name, args, clientSeq })
+        });
+        if (res.ok) return { retry: false };
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        return { error: body?.error ?? `Request failed (HTTP ${res.status})`, retry: res.status === 409 || res.status === 429 || res.status >= 500 };
+      } catch {
+        return { error: "Could not reach the host.", retry: true };
+      }
+    };
+    const run = async (): Promise<string | undefined> => {
+      let last: { error?: string; retry: boolean } = { retry: true };
+      for (let attempt = 0; attempt < 4 && last.retry; attempt++) {
+        if (attempt) await new Promise((r) => setTimeout(r, 250 * attempt));
+        last = await once();
+      }
+      return last.error;
+    };
+    const result = sendChain.current.then(run, run);
+    sendChain.current = result.catch(() => undefined);
+    return result;
   }, []);
 
   const lastIntentSeq = useCallback(() => seqRef.current, []);

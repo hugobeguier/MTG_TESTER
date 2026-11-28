@@ -16,7 +16,7 @@
 
 import type { Ability, ObjectFilter, PlayerRef, Prompt, ReplacementSpec, Step } from "../schema";
 import { chars, emit, label, NeedAsk, obj, printedAbilities, Reject, takeAnswer, tryObj, Unsupported, type Run } from "./core";
-import { effectiveRepls, getIndex, grantedEnterAbilities } from "./layers";
+import { effectiveRepls, getIndex, grantedEnterAbilities, hostOf } from "./layers";
 import { durables } from "./durable";
 import { evalPredicate, evalQuantity, matchesFilter, resolvePlayers, type QCtx } from "./query";
 import { changeLife, decide, runInline, standardCounterPT, tokenDefFromStep, type AskSpec } from "./steps";
@@ -115,16 +115,16 @@ function damageRecipientMatches(r: Run, c: Cand, ev: Extract<ReplEvent, { kind: 
 }
 
 /** The condition of a replacement is judged AFTER its subject matched (Woe Strider's "escapes with" must not be asked about every land that enters); "was cast with X" of something not cast is simply false. */
-function conditionHolds(r: Run, c: Cand): boolean {
+function conditionHolds(r: Run, c: Cand, ev?: ReplEvent): boolean {
   if (!c.spec.condition) return true;
-  try { return evalPredicate(r, c.spec.condition, q(c)); }
+  try { return evalPredicate(r, c.spec.condition, q(c, ev && "player" in ev ? { eventPlayer: ev.player } : {})); } // "that_player" = the player the event happens to (Narset: the opponent who already drew this turn)
   catch (e) { if (e instanceof Unsupported && /^predicate:(cast_with|kicked|paid_additional_cost)$/.test(e.capability)) return false; throw e; }
 }
 
 function applies(r: Run, c: Cand, ev: ReplEvent): boolean {
   const spec = c.spec;
   if (spec.duration) throw new Unsupported(`replacement:${spec.event}.duration`);
-  return appliesShape(r, c, ev) && conditionHolds(r, c);
+  return appliesShape(r, c, ev) && conditionHolds(r, c, ev);
 }
 
 function appliesShape(r: Run, c: Cand, ev: ReplEvent): boolean {
@@ -226,6 +226,10 @@ function modifyEvent(ev: ReplEvent, set: Record<string, unknown>, ctx?: { r: Run
     else if (e.kind === "tokens" && k === "tapped") for (const g of e.groups) g.tapped = !!v;
     else if ((e.kind === "gain_life" || e.kind === "lose_life" || e.kind === "damage" || e.kind === "counters") && k === "amount") e.amount = Math.max(0, num(e.amount, v, k));
     else if (e.kind === "damage" && k === "damageMultiplier" && typeof v === "number") e.amount *= v;
+    else if (e.kind === "damage" && k === "redirectTo" && v === "enchanted" && ctx) { // Pariah: "is dealt to enchanted creature instead" (dealDamage re-runs the event against the new recipient)
+      const so = tryObj(ctx.r, ctx.c.src); const h = so && hostOf(ctx.r, so);
+      if (h) e.target = h.id;
+    }
     else if (e.kind === "zone" && k === "to" && typeof v === "string") e.to = v as Zone;
     else throw new Unsupported(`replacement:modify.${k}`);
   }

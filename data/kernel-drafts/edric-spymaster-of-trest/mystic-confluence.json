@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Choose three. You may choose the same mode more than once.\n• Counter target spell unless its controller pays {3}.\n• Return target creature to its owner's hand.\n• Draw a card.",
+      "modes": {
+        "choose": {
+          "min": 3,
+          "max": 3
+        },
+        "distinct": false,
+        "repeatable": true,
+        "options": [
+          {
+            "id": "m1",
+            "text": "Counter target spell unless its controller pays {3}.",
+            "targets": [
+              {
+                "id": "t1",
+                "what": "object",
+                "filter": {
+                  "types": [
+                    "spell"
+                  ],
+                  "zone": "stack"
+                },
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "prompt": {
+                  "title": "Mystic Confluence: choose a target",
+                  "instruction": "Choose target spell.",
+                  "source": {
+                    "card": "Mystic Confluence",
+                    "ability": "a1"
+                  }
+                }
+              }
+            ],
+            "steps": [
+              {
+                "kind": "counter_spell",
+                "target": "t1",
+                "unlessPay": {
+                  "payer": "controller_of_target",
+                  "cost": [
+                    {
+                      "mana": "{3}"
+                    }
+                  ],
+                  "prompt": {
+                    "title": "Mystic Confluence: pay or not",
+                    "instruction": "Do you want to pay {3}? If you don't, counter target spell.",
+                    "source": {
+                      "card": "Mystic Confluence",
+                      "ability": "a1"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Return target creature to its owner's hand.",
+            "targets": [
+              {
+                "id": "t1",
+                "what": "object",
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "filter": {
+                  "types": [
+                    "creature"
+                  ]
+                },
+                "prompt": {
+                  "title": "Mystic Confluence: choose a target",
+                  "instruction": "Choose target creature.",
+                  "source": {
+                    "card": "Mystic Confluence",
+                    "ability": "a1"
+                  }
+                }
+              }
+            ],
+            "steps": [
+              {
+                "kind": "bounce_target",
+                "target": "t1"
+              }
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Draw a card.",
+            "steps": [
+              {
+                "kind": "draw_cards",
+                "amount": 1,
+                "who": "you"
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "title": "Mystic Confluence: choose modes",
+          "instruction": "Choose three modes. You may choose the same mode more than once.",
+          "source": {
+            "card": "Mystic Confluence",
+            "ability": "a1"
+          }
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "modes",
+        "modes:repeatable",
+        "modes:multiple",
+        "step:counter_spell",
+        "step:unless_pay"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

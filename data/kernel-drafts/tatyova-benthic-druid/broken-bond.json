@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "spell_effect",
+      "text": "Destroy target artifact or enchantment. You may put a land card from your hand onto the battlefield.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "anyOf": [
+              {
+                "types": [
+                  "artifact"
+                ]
+              },
+              {
+                "types": [
+                  "enchantment"
+                ]
+              }
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Broken Bond: choose a target",
+            "instruction": "Choose target artifact or enchantment.",
+            "source": {
+              "card": "Broken Bond",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "destroy_target",
+          "target": "t1",
+          "src": 0
+        },
+        {
+          "kind": "choose",
+          "from": {
+            "types": [
+              "land"
+            ],
+            "zone": "hand",
+            "owner": "you"
+          },
+          "count": 1,
+          "saveAs": "chosen",
+          "optional": true,
+          "src": 1,
+          "prompt": {
+            "title": "Broken Bond: optional",
+            "instruction": "Do you want to choose a land card in your hand?",
+            "source": {
+              "card": "Broken Bond",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "chosen",
+          "from": "hand",
+          "moveTo": "battlefield",
+          "who": "you",
+          "src": 1
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "step:choose",
+        "field:choose.count",
+        "field:choose.from",
+        "field:choose.saveAs",
+        "field:move_card_zone.from",
+        "field:move_card_zone.what"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

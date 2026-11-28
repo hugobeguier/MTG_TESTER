@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "{T}: Add {U}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{U}"
+          }
+        ]
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "zone": "hand",
+      "text": "Channel — {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.",
+      "costs": [
+        {
+          "mana": "{3}{U}"
+        },
+        {
+          "discard": "self",
+          "count": 1
+        }
+      ],
+      "costReduction": {
+        "per": {
+          "types": [
+            "creature"
+          ],
+          "supertypes": [
+            "legendary"
+          ],
+          "controller": "you"
+        },
+        "amount": 1,
+        "applies": "generic",
+        "src": 1
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "types": [
+                  "artifact"
+                ]
+              },
+              {
+                "types": [
+                  "creature"
+                ]
+              },
+              {
+                "types": [
+                  "enchantment"
+                ]
+              },
+              {
+                "types": [
+                  "planeswalker"
+                ]
+              }
+            ]
+          },
+          "prompt": {
+            "title": "Otawara, Soaring City: choose a target",
+            "instruction": "Choose target artifact, creature, enchantment, or planeswalker.",
+            "source": {
+              "card": "Otawara, Soaring City",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "bounce_target",
+          "target": "t1",
+          "src": 0
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "zone:hand",
+        "cost_reduction",
+        "cost:discard"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

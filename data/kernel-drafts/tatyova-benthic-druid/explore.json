@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "spell_effect",
+      "text": "You may play an additional land this turn.\nDraw a card.",
+      "steps": [
+        {
+          "kind": "grant_effect",
+          "who": "you",
+          "modify": [
+            {
+              "extraLandDrops": 1
+            }
+          ],
+          "duration": "until_end_of_turn",
+          "src": 0
+        },
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1,
+          "src": 1
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "step:grant_effect",
+        "field:grant_effect.modify"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

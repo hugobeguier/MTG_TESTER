@@ -19,6 +19,7 @@ import { type GameContext } from "./context";
 import { KernelGameController } from "./kernelController";
 import { appPacingClock, type PacingClock } from "./kernelPacing";
 import { kernelReadiness, loadedKernelPacks, preloadKernelPacks, type Readiness } from "./kernelPacks";
+import { backgroundTimers } from "@/lib/multiplayer/backgroundTimer";
 import { createAiWorkerRunner } from "./kernelAiWorkerClient";
 
 export type KernelStarter = (finished: GameSession) => Readiness;
@@ -80,8 +81,9 @@ export function useKernelDriver(controller: KernelGameController | null, group?:
     // the AI thinks in a Web Worker (kernelAiWorker.ts) so a big late-game board never freezes the page; no Worker / no packs = it thinks in-process as before
     const slugs = loadedKernelPacks()?.packs.map((p) => p.slug) ?? [];
     if (slugs.length && !controller.hasAiRunner()) controller.setAiRunner(createAiWorkerRunner(slugs));
-    const stop = controller.startDriver();
-    const stopSeats = group?.startDrivers(); // friends' seats: their own automatic passes + the decision timer
+    const tm = backgroundTimers(); // the host's tab may be hidden: AI turns, automatic passes and the decision timer must not be clamped to 1/s (or 1/min)
+    const stop = controller.startDriver(tm.setT, tm.clearT);
+    const stopSeats = group?.startDrivers(tm); // friends' seats: their own automatic passes + the decision timer
     return () => { stop(); stopSeats?.(); controller.setAiRunner(undefined); };
   }, [controller, group]);
 }

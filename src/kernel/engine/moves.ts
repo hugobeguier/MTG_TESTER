@@ -12,6 +12,8 @@ import { chars, emit, label, moveObject, obj, player, shuffleInPlace, tryObj, Un
 import { evalQuantity, matchesFilter, resolveObjs, resolvePlayers } from "./query";
 import { liveIds, saveList, setResult } from "./saved";
 import { addLink } from "./links";
+import { withForcedAuraHost } from "./aurahost";
+import { attachTo } from "./attach";
 import { placementSpec, readPlacement } from "./placement";
 import { faceNames, defOf } from "./core";
 import { revealUntil } from "./reveal7";
@@ -19,7 +21,7 @@ import { decide, type AskSpec, type StepResult, type StepSpec } from "./steps";
 import type { Env, ObjId, PlayerId } from "./types";
 import { isObjId } from "./types";
 
-export const MOVE_FIELDS = ["target", "moveTo", "moveFrom", "from", "position", "tapped", "what", "who", "filter", "ordered", "order", "all", "moveCount", "saveAs", "shuffle", "withCounters", "entryCountersByType", "underControlOf", "faceDown", "faceUp", "linkExile", "transformed", "excludeLatest", "reflexive", "until", "saveHitAs", "nthFromTop"];
+export const MOVE_FIELDS = ["target", "moveTo", "moveFrom", "from", "position", "tapped", "what", "who", "filter", "ordered", "order", "all", "moveCount", "saveAs", "shuffle", "withCounters", "entryCountersByType", "underControlOf", "faceDown", "faceUp", "linkExile", "transformed", "attackingAs", "excludeLatest", "reflexive", "until", "saveHitAs", "nthFromTop", "attachTo"];
 /** `what` values the engine understands besides a saved-choice name. */
 export const MOVE_WHAT_KINDS = ["choose", "all", "top_of_library", "rest_of_looked_cards", "looked_cards", "rest_of_revealed_cards", "revealed_cards", "chosen", "found"];
 export const isMoveWhatSupported = (w: string): boolean => MOVE_WHAT_KINDS.includes(w) || /^graveyard_of_t\d+$/.test(w);
@@ -131,10 +133,15 @@ export const moveStep: StepSpec = {
       for (const [type, kind] of Object.entries((step.entryCountersByType ?? {}) as Record<string, string>)) {
         if (chars(r, id).types.includes(type)) entryCounters[kind] = (entryCounters[kind] ?? 0) + 1;
       }
-      moveObject(r, id, to, { position: step.position as "top" | "bottom" | undefined, nthFromTop: step.nthFromTop as number | undefined, controller: to === "battlefield" ? (controller || o.owner) : undefined, tapped: !!step.tapped, counters: entryCounters, ...(names.length > 1 && to === "battlefield" ? { face: names[1] } : {}) });
+      const doMove = () => moveObject(r, id, to, { position: step.position as "top" | "bottom" | undefined, nthFromTop: step.nthFromTop as number | undefined, controller: to === "battlefield" ? (controller || o.owner) : undefined, tapped: !!step.tapped, counters: entryCounters, ...(names.length > 1 && to === "battlefield" ? { face: names[1] } : {}) });
+      const attachHost = to === "battlefield" && typeof step.attachTo === "string" ? resolveObjs(r, step.attachTo, env)[0] : undefined; // "put onto the battlefield attached to enchanted creature"
+      if (attachHost) withForcedAuraHost(attachHost, doMove); else doMove();
       const after = tryObj(r, id);
+      if (attachHost && after?.zone === "battlefield" && !after.attachedTo) { const h = tryObj(r, attachHost); if (h) attachTo(r, after, h); } // an Equipment enters unattached and is then attached (an Aura was attached as it entered)
       if (after?.zone === to) {
         moved.push(id);
+        // ninjutsu: "tapped and attacking" the player / planeswalker the returned attacker was attacking (enters attacking, never declared: no attack triggers)
+        if (step.attackingAs === "returned_attacker" && to === "battlefield" && r.s.combat && o.ninjutsuDefender) r.s.combat.attackers.push({ id, ts: after.timestamp, defender: o.ninjutsuDefender, blockers: [], blocked: false });
         if (step.faceDown && to === "exile") after.faceDown = true;
         if (step.linkExile && to === "exile") { addLink(r, env.source, id, env.item.trigger?.sourceTs); (env.linkedNow ??= []).push(id); }
       }

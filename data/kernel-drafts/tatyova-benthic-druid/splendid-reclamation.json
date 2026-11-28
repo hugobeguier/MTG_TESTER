@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "spell_effect",
+      "text": "Return all land cards from your graveyard to the battlefield tapped.",
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "all": true,
+          "filter": {
+            "types": [
+              "land"
+            ],
+            "zone": "graveyard",
+            "owner": "you"
+          },
+          "moveFrom": "graveyard",
+          "moveTo": "battlefield",
+          "tapped": true
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "field:move_card_zone.all",
+        "field:move_card_zone.filter",
+        "field:move_card_zone.tapped"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

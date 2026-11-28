@@ -34,8 +34,11 @@ export function getIndex(r: Run): Idx {
   const statics: StaticSrc[] = [];
   const repls: ReplSrc[] = [];
   let l6 = false;
+  const grantedStatics = r.s.effects.filter((e) => e.ability?.kind === "static");
   const consider = (o: GameObject) => {
     if (continuing(r)) continueHooks.continuous?.(r, o.id); // unsupported statics / replacements / triggers of this permanent: reported once, ignored
+    // a static ability granted by a resolved effect ("becomes a creature with \"This creature's power and toughness are each equal to ...\"", Druid Class): it works like a printed one while the grant lasts
+    if (grantedStatics.length && o.zone === "battlefield") for (const e of grantedStatics) if (e.objectId === o.id && e.objectTimestamp === o.timestamp && e.ability?.kind === "static" && e.ability.static) { statics.push({ id: o.id, ability: { ...e.ability, id: `ga:eff:${e.id}` }, spec: e.ability.static, ts: e.timestamp, controller: o.controller }); if (e.ability.static.modify.some((m) => "grant" in m || "lose" in m || "addTypes" in m || "setTypes" in m || "grantAbility" in m)) l6 = true; }
     for (const a of printedAbilities(r, o)) {
       if ((a.zone ?? "battlefield") !== o.zone) continue;
       if (a.kind === "static" && a.static) {
@@ -300,7 +303,7 @@ function computeChars0(r: Run, id: ObjId): Chars {
   const o = obj(r, id);
   const c = baseChars(r, o);
   const idx = getIndex(r);
-  const effects = r.s.effects.filter((e) => e.objectId === id && e.objectTimestamp === o.timestamp);
+  const effects = r.s.effects.filter((e) => e.objectId === id && e.objectTimestamp === o.timestamp && (!e.whileSource || (tryObj(r, e.whileSource.id)?.zone === "battlefield" && tryObj(r, e.whileSource.id)!.timestamp === e.whileSource.ts)));
   if (idx.statics.length || effects.length) {
     busy.set(id, c);
     try { applyLayers(r, o, c, idx, effects); } finally { busy.delete(id); }
@@ -317,14 +320,15 @@ export type Restriction =
   | { kind: "cant"; what: string; except?: ObjectFilter; protects?: string; source: ObjId }
   | { kind: "mustAttack"; source: ObjId }
   | { kind: "attackTax" | "blockTax"; cost: string; protects?: string; source: ObjId }
-  | { kind: "evasion"; source: ObjId; cantBeBlockedBy?: ObjectFilter; unlessDefenderControls?: ObjectFilter };
+  | { kind: "evasion"; source: ObjId; cantBeBlockedBy?: ObjectFilter; unlessDefenderControls?: ObjectFilter }
+  | { kind: "blockOnly"; source: ObjId; only: ObjectFilter };
 
 /** Restrictions static abilities currently put on this object (can't attack/block, attacks each combat, taxes, evasion). */
 export function restrictionsOf(r: Run, id: ObjId): Restriction[] {
   const out: Restriction[] = [];
   const memo = new Map<StaticSrc, boolean>();
   for (const s of getIndex(r).statics) {
-    const mods = s.spec.modify.filter((m) => "cant" in m || "mustAttack" in m || "attackTax" in m || "blockTax" in m || "evasion" in m);
+    const mods = s.spec.modify.filter((m) => "cant" in m || "mustAttack" in m || "attackTax" in m || "blockTax" in m || "evasion" in m || "blockOnly" in m);
     if (!mods.length) continue;
     if (!affectsObject(r, s, id) || !whileOk(r, s, memo) || !sourceIntact(r, s)) continue;
     for (const m of mods) {
@@ -333,10 +337,14 @@ export function restrictionsOf(r: Run, id: ObjId): Restriction[] {
       else if ("attackTax" in m) out.push({ kind: "attackTax", cost: m.attackTax.cost === "{X}" && s.ability.scripted?.params && "x" in (s.ability.scripted.params as object) ? `{${evalQuantity(r, (s.ability.scripted.params as { x: never }).x, qctx(s))}}` : m.attackTax.cost === "{X}" && !s.ability.scripted?.params ? `{${Object.values(tryObj(r, id)?.counters ?? {}).reduce((a, b) => a + b, 0)}}` /* Nils, Discipline Enforcer: X = the number of counters on the attacking creature */ : m.attackTax.cost, /* Sphere of Safety: {X} with X from the scripted params, read now */ protects: m.attackTax.protects, source: s.id });
       else if ("blockTax" in m) out.push({ kind: "blockTax", cost: m.blockTax.cost, source: s.id });
       else if ("evasion" in m) out.push({ kind: "evasion", source: s.id, cantBeBlockedBy: m.evasion.cantBeBlockedBy, unlessDefenderControls: m.evasion.unlessDefenderControls });
+      else if ("blockOnly" in m) out.push({ kind: "blockOnly", source: s.id, only: m.blockOnly });
     }
   }
+  // a resolved effect that gave "attacks each combat if able" for a while (Bident of Thassa)
+  if (r.s.effects.some((e) => e.grant === MUST_ATTACK_GRANT) && r.s.objects[id]?.zone === "battlefield" && computeChars(r, id).keywords.includes(MUST_ATTACK_GRANT)) out.push({ kind: "mustAttack", source: id });
   return out;
 }
+export const MUST_ATTACK_GRANT = "attacks each combat if able";
 /** Plain "can't attack" (restrictions that only protect a particular defender are the combat step's business). */
 export const canAttack = (r: Run, id: ObjId): boolean => !restrictionsOf(r, id).some((x) => x.kind === "cant" && x.what === "attack" && !x.protects);
 export const canBlock = (r: Run, id: ObjId): boolean => !restrictionsOf(r, id).some((x) => x.kind === "cant" && x.what === "block");
@@ -365,12 +373,23 @@ export function playerHas(r: Run, pid: PlayerId, what: string): boolean {
 }
 /** "Your opponents can't cast spells during your turn": static cant cast on players. */
 export function playerCantCast(r: Run, pid: PlayerId): boolean {
+  if ((r.s.durableEffects ?? []).some((d) => d.flag === "cant_cast" && d.owner === pid && r.s.turnLog.filter((e) => e.type === "cast" && e.player === pid).length >= (d.cap ?? 0))) return true; // Conduit of Worlds: no more spells this turn
   const memo = new Map<StaticSrc, boolean>();
   for (const s of getIndex(r).statics) {
     if (!s.spec.modify.some((m) => "cant" in m && m.cant === "cast")) continue;
     const a = s.spec.affects;
     const applies = a === "you" ? pid === s.controller : a === "each_player" ? true : a === "each_opponent" ? pid !== s.controller : false;
     if (applies && whileOk(r, s, memo) && sourceIntact(r, s)) return true;
+  }
+  return false;
+}
+/** Sigarda, Host of Herons: "Spells and abilities your opponents control can't cause you to sacrifice permanents" (a sacrifice by `pid` caused by `causer`'s spell/ability). */
+export function sacrificeBlockedFor(r: Run, pid: PlayerId, causer: PlayerId): boolean {
+  if (pid === causer) return false;
+  const memo = new Map<StaticSrc, boolean>();
+  for (const s of getIndex(r).statics) {
+    if (!s.spec.modify.some((m) => "cant" in m && m.cant === "be_made_to_sacrifice_by_opponents")) continue;
+    if (s.spec.affects === "you" && s.controller === pid && s.controller !== causer && whileOk(r, s, memo) && sourceIntact(r, s)) return true;
   }
   return false;
 }
@@ -388,6 +407,7 @@ export function landDrops(r: Run, pid: PlayerId): number {
     if (!whileOk(r, s, memo) || !sourceIntact(r, s)) continue;
     n += m.extraLandDrops;
   }
+  for (const d of r.s.durableEffects ?? []) if (d.flag === "extra_land_drop" && d.owner === pid) n++; // "you may play an additional land this turn" (Explore)
   return n;
 }
 
@@ -465,6 +485,7 @@ const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B",
 export function flashGrantCovers(r: Run, pid: PlayerId, spellId: ObjId): boolean {
   // Heliod, the Radiant Dawn (back face): "you may cast spells as though they had flash" (scripted marker)
   for (const id of r.s.battlefield) { const o = r.s.objects[id]; if (o && o.controller === pid && computeChars(r, id).abilities.some((x) => x.scripted?.handler === "cast_spells_as_though_flash")) return true; }
+  if ((r.s.durableEffects ?? []).some((d) => d.flag === "cast_flash" && d.owner === pid)) return true; // Alchemist's Refuge: "you may cast spells this turn as though they had flash"
   const memo = new Map<StaticSrc, boolean>();
   const c = computeChars(r, spellId);
   for (const s of getIndex(r).statics) {

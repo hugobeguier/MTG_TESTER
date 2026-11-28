@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "text": "Landfall — Whenever a land you control enters, choose one —\n• You may tap or untap target creature.\n• Scry 1. (Look at the top card of your library. You may put that card on the bottom.)",
+      "trigger": {
+        "event": "etb",
+        "subject": {
+          "types": [
+            "land"
+          ],
+          "controller": "you"
+        }
+      },
+      "modes": {
+        "choose": {
+          "min": 1,
+          "max": 1
+        },
+        "distinct": true,
+        "options": [
+          {
+            "id": "m1",
+            "src": 1,
+            "text": "You may tap or untap target creature.",
+            "targets": [
+              {
+                "id": "t1",
+                "what": "object",
+                "filter": {
+                  "types": [
+                    "creature"
+                  ]
+                },
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "prompt": {
+                  "title": "Retreat to Coralhelm: choose a target",
+                  "instruction": "Choose target creature.",
+                  "source": {
+                    "card": "Retreat to Coralhelm",
+                    "ability": "a1"
+                  }
+                }
+              }
+            ],
+            "steps": [
+              {
+                "kind": "choose",
+                "choice": "mode",
+                "options": [
+                  "tap",
+                  "untap"
+                ],
+                "remember": true,
+                "optional": true,
+                "id": "pick",
+                "src": 0,
+                "prompt": {
+                  "title": "Retreat to Coralhelm: optional",
+                  "instruction": "Do you want to choose one of tap or untap?",
+                  "source": {
+                    "card": "Retreat to Coralhelm",
+                    "ability": "a1"
+                  }
+                }
+              },
+              {
+                "kind": "tap_target",
+                "target": "t1",
+                "src": 0,
+                "condition": {
+                  "when": "on_resolution",
+                  "if": {
+                    "check": "chosen_is",
+                    "kind": "mode",
+                    "value": "tap"
+                  },
+                  "src": 0
+                }
+              },
+              {
+                "kind": "untap_target",
+                "target": "t1",
+                "src": 0,
+                "condition": {
+                  "when": "on_resolution",
+                  "if": {
+                    "check": "chosen_is",
+                    "kind": "mode",
+                    "value": "untap"
+                  },
+                  "src": 0
+                }
+              }
+            ]
+          },
+          {
+            "id": "m2",
+            "src": 2,
+            "text": "Scry 1.",
+            "steps": [
+              {
+                "kind": "scry",
+                "amount": 1
+              }
+            ]
+          }
+        ],
+        "prompt": {
+          "title": "Retreat to Coralhelm: choose a mode",
+          "instruction": "Choose one mode.",
+          "source": {
+            "card": "Retreat to Coralhelm",
+            "ability": "a1"
+          }
+        }
+      },
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "modes",
+        "trigger:subject",
+        "step:choose",
+        "field:choose.choice",
+        "field:choose.options",
+        "field:choose.remember",
+        "predicate:chosen_is",
+        "step:scry"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

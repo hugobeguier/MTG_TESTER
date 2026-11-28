@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "{U}, Sacrifice this creature: Counter target spell or ability that targets you or a creature you control.",
+      "costs": [
+        {
+          "mana": "{U}"
+        },
+        {
+          "sacrifice": "self",
+          "count": 1
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "ability",
+          "filter": {
+            "types": [
+              "spell"
+            ],
+            "targetsYouOrYourCreatures": true
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Siren Stormtamer: choose a target",
+            "instruction": "Choose target spell.",
+            "source": {
+              "card": "Siren Stormtamer",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "counter_spell",
+          "target": "t1",
+          "src": 0
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "cost:sacrifice",
+        "step:counter_spell"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

@@ -1135,7 +1135,7 @@ export class KernelGameController {
       legalCardIds: uniq(Object.keys(m.cardOptions).map(repOf)), legalSeatIds: Object.keys(m.seatOptions),
       selectedCardIds: uniq(Object.values(m.cardOptions).filter((o) => chosen.has(o)).map((o) => cardOf(o)!).filter(Boolean).map(repOf)),
       selectedSeatIds: Object.keys(m.seatOptions).filter((k) => chosen.has(m.seatOptions[k])),
-      summary: selectionHint(d, sel.ids), canConfirm: canConfirm(d, sel.ids), confirmLabel: confirmLabel(d, sel.ids),
+      summary: selectionHint(d, sel.ids), canConfirm: canConfirm(d, sel.ids), confirmLabel: confirmLabel(d, sel.ids), min: d.min, max: d.max,
       onToggleCard: (cardId) => {
         const mem = this.stackMembers(cardId).filter((x) => m.cardOptions[x]);
         if (!mem.length) return;

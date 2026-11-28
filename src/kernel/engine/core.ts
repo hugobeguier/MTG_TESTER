@@ -2,7 +2,7 @@
 // `resolve` clones the input state into a Run, mutates the clone freely, and returns it; the caller's state is never touched.
 
 import { withKeywordExtras } from "./keywords8";
-import type { Ability, Zone } from "../schema";
+import type { Ability, TargetSpec, Zone } from "../schema";
 import type {
   Attacker, Choice, CardDef, CardLookup, EngineError, ErrorCode, GameEvent, GameObject, GameState, Lki, ManaPool, ObjId, PlayerId, PlayerState, TokenDef
 } from "./types";
@@ -287,7 +287,10 @@ export interface Chars {
 const lc = (a: string[] | undefined) => (a ?? []).map((x) => x.toLowerCase());
 
 /** Characteristics before any continuous effect (copiable values; layers.ts applies everything else). */
+/** The target of a bestowed card's "enchant creature" (CR 702.103). */
+export const BESTOW_TARGET: TargetSpec = { id: "t1", what: "object", filter: { types: ["creature"], zone: "battlefield" }, count: { min: 1, max: 1 } };
 export function baseChars(r: Run, o: GameObject): Chars {
+  if (o.mutateStack && o.zone === "battlefield") return mutatedChars(r, o);
   if (o.faceDown && o.zone === "battlefield") return { name: "", types: ["creature"], subtypes: [], supertypes: [], colors: [], mv: 0, power: 2, toughness: 2, keywords: [], abilities: [] };
   if (o.token || o.copyDef) {
     const t = (o.copyDef ?? o.token)!;
@@ -297,10 +300,22 @@ export function baseChars(r: Run, o: GameObject): Chars {
   if (isRoomOnBattlefield(d, o)) return roomChars(r, o, d);
   const m = faceMeta(d, o);
   const abilities = printedAbilities(r, o);
+  if (o.bestowed) { // bestow (702.103b): an Aura enchantment with "enchant creature", not a creature (the creature subtypes are lost)
+    const pcb = parseManaCost(m.manaCost);
+    const enchant: Ability = { id: "bestow:enchant", kind: "keyword", text: "Enchant creature", keyword: { name: "enchant" }, targets: [BESTOW_TARGET] };
+    return { name: currentFace(d, o) ?? d.name, types: lc(m.types).filter((t) => t !== "creature"), subtypes: ["Aura"], supertypes: lc(m.supertypes), colors: [...new Set(pcb.symbolColors ?? [])].filter((c) => c !== "C"), mv: pcb.mv, power: undefined, toughness: undefined, keywords: ["enchant"], abilities: [...abilities.filter((a) => a.kind !== "keyword" || a.keyword?.name.toLowerCase() !== "bestow"), enchant] };
+  }
   const pc = parseManaCost(m.manaCost);
   const colors = m.colors ?? [...new Set(pc.symbolColors ?? [])].filter((c) => c !== "C");
   const keywords = abilities.filter((a) => a.kind === "keyword" && a.keyword).map((a) => a.keyword!.name.toLowerCase().replace(/_/g, " "));
   return { name: currentFace(d, o) ?? d.name, types: lc(m.types), subtypes: [...(m.subtypes ?? [])], supertypes: lc(m.supertypes), colors: [...colors], mv: backFaceMv(d, o) ?? pc.mv, power: m.power, toughness: m.toughness, keywords, abilities };
+}
+/** A merged (mutated) permanent, CR 729.2: characteristics of the top component, abilities of every component (ids of the others are namespaced so they never collide). */
+function mutatedChars(r: Run, o: GameObject): Chars {
+  const parts = o.mutateStack!.map((comp) => ({ comp, c: baseChars(r, { ...o, mutateStack: undefined, ...(comp.original ? {} : { cardName: comp.cardName!, token: undefined, copyDef: undefined, bestowed: undefined, faceDown: undefined, face: undefined }) }) }));
+  const abilities = parts.flatMap(({ comp, c }) => c.abilities.map((a) => (comp.key ? { ...a, id: `${comp.key}:${a.id}` } : a)));
+  const top = parts[0].c;
+  return { ...top, abilities, keywords: [...new Set(abilities.filter((a) => a.kind === "keyword" && a.keyword).map((a) => a.keyword!.name.toLowerCase().replace(/_/g, " ")))] };
 }
 /** 202.3b: a transformed permanent (the back face of a transforming double-faced card) has the mana value of its FRONT face. */
 function backFaceMv(d: CardDef, o: GameObject): number | undefined {
@@ -407,13 +422,14 @@ export function moveObject(r: Run, id: ObjId, to: Zone, opts: MoveOpts = {}): Ga
   if (o.leftWith && !o.leftWith.length) o.leftWith = undefined;
   if (from === "battlefield" && layerSixActive(r)) { const eff = new Set(chars(r, id).abilities.map((a) => a.id)); const lost = printedAbilities(r, o).filter((a) => !eff.has(a.id)).map((a) => a.id); o.leftLost = lost.length ? lost : undefined; }
   else o.leftLost = undefined;
-  if (from === "battlefield") { o.tapped = false; o.counters = {}; o.damage = 0; o.dtHit = undefined; o.controller = o.owner; o.attachedTo = undefined; o.attachedToTs = undefined; o.attachedPlayer = undefined; o.copyDef = undefined; o.copyUntilEot = undefined; r.s.effects = r.s.effects.filter((e) => e.objectId !== id); }
+  const mutComps = from === "battlefield" ? o.mutateStack : undefined; // a merged permanent leaves as separate cards (mutate.ts): the others are created after this card has moved
+  if (from === "battlefield") { o.mutateStack = undefined; o.tapped = false; o.counters = {}; o.damage = 0; o.dtHit = undefined; o.controller = o.owner; o.attachedTo = undefined; o.attachedToTs = undefined; o.attachedPlayer = undefined; o.copyDef = undefined; o.copyUntilEot = undefined; r.s.effects = r.s.effects.filter((e) => e.objectId !== id); }
   // abilities gained by a resolved effect (Rivaz of the Claw): a spell keeps them as the permanent it becomes, any other move ends them
   const kept = from === "stack" && to === "battlefield";
   if (!kept && from === "stack") r.s.effects = r.s.effects.filter((e) => e.objectId !== id);
   o.zone = to;
   o.exileInstead = undefined; o.onAdventure = undefined;
-  o.faceDown = undefined; o.prepared = undefined; o.auraTarget = undefined;
+  o.faceDown = undefined; o.prepared = undefined; o.auraTarget = undefined; o.bestowed = undefined;
   o.commanderDeclined = undefined;
   if (to !== "battlefield" && to !== "stack") o.face = undefined; // a card in any other zone shows its front face
   if (from === "battlefield" && to === "battlefield") o.face = undefined;
@@ -457,6 +473,10 @@ export function moveObject(r: Run, id: ObjId, to: Zone, opts: MoveOpts = {}): Ga
       emit(r, { type: "dies", id, player: lki!.controller, lki });
       r.s.turnLog.push({ type: "dies", id, player: lki!.controller, name: lki!.name, types: lki!.types, token: lki!.token, ts: r.s.clock });
     }
+  }
+  if (mutComps) {
+    for (const k of Object.keys(r.s.objects)) if (r.s.objects[k].mergedInto === id) delete r.s.objects[k];
+    for (const comp of mutComps) if (!comp.original) { const n = newObject(r, comp.cardName!, comp.owner, "stack"); moveObject(r, n.id, to, { position: opts.position }); }
   }
   const ceases = (o.token || o.isCopy) && to !== "battlefield" && !(o.isCopy && !o.token && to === "stack");
   // a token with its own "when this dies / leaves / enters" trigger (an entering token the legend rule removes still has its enters trigger go on the stack) stays as an inert record (not in any zone list) so the trigger can find its source; other tokens vanish

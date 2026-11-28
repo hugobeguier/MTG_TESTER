@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Enchant creature",
+      "keyword": {
+        "name": "enchant"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Pariah: choose a target",
+            "instruction": "Choose target creature.",
+            "source": {
+              "card": "Pariah",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "keyword:enchant"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "replacement",
+      "text": "All damage that would be dealt to you is dealt to enchanted creature instead.",
+      "replacement": {
+        "event": "would_deal_damage",
+        "recipient": "you",
+        "result": {
+          "mode": "modify",
+          "set": {
+            "redirectTo": "enchanted"
+          }
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_deal_damage",
+        "replacement:damage_qualifiers"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "each",
+        "reason": "\"All damage\" is the replacement recipient (you), not an each-scope"
+      }
+    ]
+  }
+}

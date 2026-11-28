@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "replacement",
+      "text": "Each opponent can't draw more than one card each turn.",
+      "replacement": {
+        "event": "would_draw",
+        "subject": "each_opponent",
+        "result": {
+          "mode": "prevent"
+        },
+        "condition": {
+          "check": "did_this_turn",
+          "event": "draw",
+          "actor": "that_player",
+          "cmp": {
+            "op": ">=",
+            "value": 1
+          }
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_draw"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "−2: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+      "costs": [
+        {
+          "loyalty": -2
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "look_top",
+          "amount": 4,
+          "src": 0
+        },
+        {
+          "kind": "choose",
+          "from": {
+            "notTypes": [
+              "creature",
+              "land"
+            ],
+            "zone": "library"
+          },
+          "fromLooked": true,
+          "count": 1,
+          "saveAs": "chosen",
+          "optional": true,
+          "src": 1,
+          "prompt": {
+            "title": "Narset, Parter of Veils: optional",
+            "instruction": "Do you want to choose a noncreature nonland card from among the looked-at cards?",
+            "source": {
+              "card": "Narset, Parter of Veils",
+              "ability": "a2"
+            }
+          }
+        },
+        {
+          "kind": "reveal",
+          "target": "chosen",
+          "src": 1
+        },
+        {
+          "kind": "move_card_zone",
+          "target": "chosen",
+          "moveTo": "hand",
+          "src": 1
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "rest_of_looked_cards",
+          "moveTo": "library",
+          "position": "bottom",
+          "order": "random",
+          "src": 2
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "step:look_top",
+        "step:choose",
+        "field:choose.count",
+        "field:choose.from",
+        "field:choose.fromLooked",
+        "field:choose.saveAs",
+        "step:reveal",
+        "field:move_card_zone.order",
+        "field:move_card_zone.position",
+        "field:move_card_zone.what"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

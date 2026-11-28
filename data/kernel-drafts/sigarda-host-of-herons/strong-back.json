@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "Enchant creature",
+      "keyword": {
+        "name": "enchant"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Strong Back: choose a target",
+            "instruction": "Choose target creature.",
+            "source": {
+              "card": "Strong Back",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "keyword:enchant"
+      ]
+    },
+    {
+      "kind": "scripted",
+      "text": "Equip abilities you activate that target enchanted creature cost {3} less to activate.",
+      "scripted": {
+        "handler": "equip_cost_reduction_targeting_enchanted",
+        "params": {
+          "amount": "{3}"
+        }
+      },
+      "id": "a2",
+      "implementation": "needed",
+      "needs": [
+        "scripted:equip_cost_reduction_targeting_enchanted"
+      ]
+    },
+    {
+      "kind": "scripted",
+      "text": "Aura spells you cast that target enchanted creature cost {3} less to cast.",
+      "scripted": {
+        "handler": "aura_spell_cost_reduction_targeting_enchanted",
+        "params": {
+          "amount": "{3}"
+        }
+      },
+      "id": "a3",
+      "implementation": "needed",
+      "needs": [
+        "scripted:aura_spell_cost_reduction_targeting_enchanted"
+      ]
+    },
+    {
+      "kind": "static",
+      "text": "Enchanted creature gets +2/+2 for each Aura and Equipment attached to it.",
+      "static": {
+        "affects": "enchanted",
+        "modify": [
+          {
+            "pt": {
+              "power": {
+                "math": "*",
+                "args": [
+                  2,
+                  {
+                    "ref": "count",
+                    "of": {
+                      "anyOf": [
+                        {
+                          "subtypes": [
+                            "Aura"
+                          ]
+                        },
+                        {
+                          "subtypes": [
+                            "Equipment"
+                          ]
+                        }
+                      ],
+                      "attachedTo": "enchanted"
+                    }
+                  }
+                ]
+              },
+              "toughness": {
+                "math": "*",
+                "args": [
+                  2,
+                  {
+                    "ref": "count",
+                    "of": {
+                      "anyOf": [
+                        {
+                          "subtypes": [
+                            "Aura"
+                          ]
+                        },
+                        {
+                          "subtypes": [
+                            "Equipment"
+                          ]
+                        }
+                      ],
+                      "attachedTo": "enchanted"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "id": "a4",
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "filter:attachedTo"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "target",
+        "reason": "\"that target enchanted creature\" is the condition of the scripted cost-reduction markers, not a targeted effect"
+      },
+      {
+        "lexeme": "keyword",
+        "reason": "\"Equip abilities\" names the kind of ability the marker reduces; it is not a keyword of this card"
+      }
+    ]
+  }
+}

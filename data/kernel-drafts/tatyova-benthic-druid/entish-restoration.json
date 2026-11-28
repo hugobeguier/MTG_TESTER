@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "kind": "spell_effect",
+      "text": "Sacrifice a land. Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle. If you control a creature with power 4 or greater, instead search your library for up to three basic land cards, put them onto the battlefield tapped, then shuffle.",
+      "steps": [
+        {
+          "kind": "sacrifice_permanent",
+          "who": "you",
+          "filter": {
+            "types": [
+              "land"
+            ],
+            "controller": "you"
+          },
+          "amount": 1,
+          "src": 0,
+          "prompt": {
+            "title": "Entish Restoration: sacrifice",
+            "instruction": "Choose a permanent to sacrifice.",
+            "source": {
+              "card": "Entish Restoration",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "if_else",
+          "if": {
+            "check": "controls",
+            "filter": {
+              "types": [
+                "creature"
+              ],
+              "controller": "you",
+              "power": {
+                "op": ">=",
+                "value": 4
+              }
+            }
+          },
+          "then": [
+            {
+              "kind": "search_library",
+              "who": "you",
+              "filter": {
+                "types": [
+                  "land"
+                ],
+                "supertypes": [
+                  "basic"
+                ]
+              },
+              "count": 3,
+              "upTo": true,
+              "tapped": true,
+              "src": 2,
+              "to": "battlefield",
+              "shuffle": true,
+              "prompt": {
+                "title": "Entish Restoration: search",
+                "instruction": "Choose a basic land from the library.",
+                "source": {
+                  "card": "Entish Restoration",
+                  "ability": "a1"
+                }
+              }
+            }
+          ],
+          "else": [
+            {
+              "kind": "search_library",
+              "who": "you",
+              "filter": {
+                "types": [
+                  "land"
+                ],
+                "supertypes": [
+                  "basic"
+                ]
+              },
+              "count": 2,
+              "upTo": true,
+              "tapped": true,
+              "src": 1,
+              "to": "battlefield",
+              "shuffle": true,
+              "prompt": {
+                "title": "Entish Restoration: search",
+                "instruction": "Choose a basic land from the library.",
+                "source": {
+                  "card": "Entish Restoration",
+                  "ability": "a1"
+                }
+              }
+            }
+          ],
+          "src": 2
+        }
+      ],
+      "id": "a1",
+      "implementation": "needed",
+      "needs": [
+        "field:sacrifice_permanent.amount",
+        "field:sacrifice_permanent.filter",
+        "step:if_else",
+        "field:if_else.else",
+        "field:if_else.if",
+        "field:if_else.then",
+        "step:search_library",
+        "field:search_library.count",
+        "field:search_library.filter",
+        "field:search_library.shuffle",
+        "field:search_library.tapped",
+        "field:search_library.to",
+        "field:search_library.upTo"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

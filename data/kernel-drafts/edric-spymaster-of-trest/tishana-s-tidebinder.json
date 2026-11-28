@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flash",
+      "keyword": {
+        "name": "flash"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "When this creature enters, counter up to one target activated or triggered ability. If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as this creature remains on the battlefield. (Mana abilities can't be targeted.)",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "ability",
+          "filter": {},
+          "count": {
+            "min": 0,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Tishana's Tidebinder: choose a target",
+            "instruction": "Choose up to one target permanent.",
+            "source": {
+              "card": "Tishana's Tidebinder",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "counter_spell",
+          "target": "t1",
+          "sourceTypes": [
+            "artifact",
+            "creature",
+            "planeswalker"
+          ],
+          "src": 0
+        },
+        {
+          "kind": "grant_effect",
+          "target": "t1",
+          "modify": [
+            {
+              "lose": "all abilities"
+            }
+          ],
+          "duration": "while_source_on_battlefield",
+          "src": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "targets:multi",
+        "step:counter_spell",
+        "field:counter_spell.sourceTypes",
+        "step:grant_effect",
+        "field:grant_effect.modify",
+        "duration:while_source_on_battlefield"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "if",
+        "reason": "the grant_effect step acts on the permanents counter_spell saved as countered_sources (empty when no artifact/creature/planeswalker ability was countered)"
+      },
+      {
+        "lexeme": "as long as",
+        "reason": "duration while_source_on_battlefield on the grant_effect step"
+      }
+    ]
+  }
+}
