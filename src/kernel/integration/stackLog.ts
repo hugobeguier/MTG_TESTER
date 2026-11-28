@@ -283,7 +283,8 @@ export class StackLogBuilder {
     const b = this.batch!;
     const cause = this.causeText(ev);
     const depth = num(ev.depth) ?? this.order.length + 1;
-    const desc = this.describe(ev);
+    const count = num(ev.count);
+    const desc = `${count && count > 1 ? `x${count} ` : ""}${this.describe(ev)}`; // a batch of identical triggers: "x200 Scute Swarm: ..."
     const text = `${desc} (${this.P(ev.controller)})${this.targetsText(ev)}${cause ? ` - ${cause}` : ""} [stack position ${depth}]${ev.ordered ? "" : ""}`;
     const meta: ItemMeta = { kind: "triggered", desc, level: b.level, cat: "trigger", lines: 0 };
     const line: StackLogLine = { id: ++this.lineSeq, depth: b.level + 1, cat: "trigger", text, item, head: true, ...(str(ev.text) ? { detail: textWithX(str(ev.text), ev.x) } : {}) };
@@ -320,7 +321,8 @@ export class StackLogBuilder {
     if (text && this.cur) this.addLine(this.cur, r ? r.meta.level + 1 : this.anchor ?? 0, cat ?? r?.meta.cat ?? "spell", text, r ? { item: r.item } : {});
     const left = num(ev.left);
     if (this.cur && left === 0) { this.cur.stackEmpty = true; this.anchor = undefined; }
-    if (r) this.items.delete(r.item);
+    if (r && ev.partial === true) this.order.push(r.item); // a batch of identical triggers that paused: the rest is still on the stack
+    else if (r) this.items.delete(r.item);
     this.resolving = undefined; this.resolvingItem = undefined;
     // the anchor stays: triggers that this resolution caused nest inside it (cleared when the stack empties or something is cast)
     if (left === 0) this.anchor = r ? r.meta.level + 1 : undefined;

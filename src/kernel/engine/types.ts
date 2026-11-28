@@ -219,10 +219,18 @@ export interface StackItem {
   /** permanents sacrificed as a cost (refs "sacrificed") and their last-known information */
   sacrificed?: ObjId[];
   costLki?: Record<ObjId, Lki>;
+  /** a BATCH of identical triggers (config.batchTriggers, batchTriggers.ts): this one stack item stands for `count` (>= 2) copies of the same trigger; resolving it runs its steps `count` times in a row, once per entry of `sources` (`sourceId` is the first) */
+  count?: number;
+  sources?: ObjId[];
+  /** batch response markers per player: the batch pauses after k of its triggers have resolved (k in 1..count-1) and that player gets priority (setBatchMarker) */
+  markers?: Record<PlayerId, number[]>;
 }
 
 export interface QueuedTrigger {
   id: string;
+  /** a batch of identical queued triggers (see StackItem.count) and the source of each (`sourceId` is the first) */
+  count?: number;
+  sources?: ObjId[];
   sourceId: ObjId;
   abilityId: string;
   controller: PlayerId;
@@ -322,6 +330,8 @@ export interface Config {
   handSize: number;
   /** players who pay mana costs BY HAND (CR 601.2g-h / 117.3): spending mana never taps a source for them; a cost the pool cannot cover opens a `pay_mana` decision in which they tap sources (or cancel). An action with `autoPay: true` / `payWith` is the explicit "suggest" and still taps. Others (AI, tests, observer) are paid for automatically. */
   manualPay?: PlayerId[];
+  /** collapse many IDENTICAL, decision-free triggers of one source (200 Scute Swarm landfall triggers) into ONE stack item with a count (batchTriggers.ts). Recorded in the initial state, so a replay behaves as it was played; absent = one stack item per trigger. newGame turns it on. */
+  batchTriggers?: boolean;
   /** observer only: mirror what a HEADLESS legacy game does not run (the self-play orchestrator has no React hooks): triggers of these events are never put on the stack, and combat damage does not move the monarchy */
   /** a lone survivor who "can't win the game" (Herald of Eternal Dawn's opponents): "draw" (default: simulations record a draw, nobody can ever win) or "continue" (the real rule 104.3: the game simply goes on) */
   loneSurvivorCannotWin?: "draw" | "continue";
@@ -505,6 +515,9 @@ export interface Draft {
   cast?: CastInfo;
   trigger?: TriggerContext;
   triggerId?: string;
+  /** a batch of identical triggers (config.batchTriggers): how many of them this one stack item stands for */
+  count?: number;
+  sources?: ObjId[];
   /** where the card came from (to put it back on cancel) */
   origin?: { zone: Zone; index: number };
   /** a prepared permanent whose spell copy this cast is: it stops being prepared once the spell is cast */
@@ -607,6 +620,8 @@ export type Action =
   | { type: "untapForMana"; player: PlayerId; permanentId: ObjId }
   | { type: "playLand"; player: PlayerId; cardId: ObjId; /** modal double-faced lands: which face to play */ face?: string }
   | { type: "passPriority"; player: PlayerId; fastForward?: boolean }
+  /** while a batch of identical triggers (StackItem.count) is on the stack: where `player` wants priority inside it. positions = the numbers k (1..count-1) after which the batch pauses and this player gets a window ("let 49 resolve, then me before the 50th"); replaces the player's earlier markers, [] clears them. Needs priority, uses no priority itself. Never listed by legalActions; the AI never sets markers. */
+  | { type: "setBatchMarker"; player: PlayerId; itemId: string; positions: number[] }
   | { type: "answerDecision"; player: PlayerId; decisionId: string; choice: Choice }
   | { type: "advancePhase"; player: PlayerId }
   /** a special action (CR 116.2b / 702.37e): turn a face-down permanent you control face up by paying its morph cost. It does not use the stack and you keep priority. */

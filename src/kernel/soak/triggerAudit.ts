@@ -6,6 +6,7 @@
 // listed as unaudited and never flagged. Pure: it reads the state and the full events of each action; no fs.
 import type { Ability, ObjectFilter, PlayerRef } from "../schema";
 import type { EngineContext, GameEvent, GameState, ObjId } from "../engine/types";
+import { effectiveView } from "../engine/legal";
 
 interface Stat { card: string; ability: string; text: string; met: number; fired: number; audited: boolean; firstMetAt?: number }
 export interface AuditRow { card: string; ability: string; text: string; met: number; fired: number; /** false = the audit does not model this condition: never flag it */ audited: boolean }
@@ -40,7 +41,7 @@ export class TriggerAudit {
     for (const ev of events) {
       if (ev.type !== "trigger_on_stack" || typeof ev.source !== "string" || typeof ev.ability !== "string") continue;
       const st = this.stat(s, ev.source, ev.ability);
-      if (st) st.fired++;
+      if (st) st.fired += typeof ev.count === "number" ? ev.count : 1; // a batch of identical triggers is one stack item standing for `count`
     }
     // what was met: for every audited ability of every battlefield permanent (plus the dying / leaving permanent itself)
     const interesting = events.filter((e) => EVENT_MAP[evName(e)] !== undefined || false);
@@ -60,12 +61,18 @@ export class TriggerAudit {
           // a dying permanent still "sees" its own dies trigger; every other event needs the source on the battlefield after the action
           if (o.zone !== "battlefield" && !(ev.type === "dies" && ev.id === src)) continue;
           if (this.matches(s, ab, o.controller, src, ev, map)) {
+            // an Imprisoned-in-the-Moon / Pacifism-style "loses all abilities" permanent has no such trigger any more: the engine rightly never fires it
+            if (o.zone === "battlefield" && !this.hasAbility(s, src, ab.id)) continue;
             const st = this.stat(s, src, ab.id);
             if (st) { st.met++; if (removed.has(src)) st.fired++; st.firstMetAt ??= at; }
           }
         }
       }
     }
+  }
+
+  private hasAbility(s: GameState, src: ObjId, abilityId: string): boolean {
+    try { return effectiveView(s, src, this.ctx).abilities.some((a) => a.id === abilityId); } catch { return true; }
   }
 
   private simple(ab: Ability): boolean {

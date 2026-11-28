@@ -72,7 +72,7 @@ function describe(state: GameState, view: ReturnType<typeof viewFor>, item: Stac
     targets.push({ kind: onStack ? "stack" : "card", label: name(id), seatId: o.controller, seatName: name(o.controller), cardId: env.legacyIds?.get(id) ?? id });
   }
   const modes = item.parts.map((p) => p.modeId).filter((m): m is string => !!m);
-  return { source: name(item.sourceId), controller: name(item.controller), controllerSeatId: item.controller, summary, modes, targets, targetsPending: false };
+  return { source: name(item.sourceId), controller: name(item.controller), controllerSeatId: item.controller, summary, modes, targets, targetsPending: false, ...(item.count && item.count > 1 ? { count: item.count } : {}) };
 }
 
 /** The stack as the table's panel shows it, top of the stack first. */
@@ -87,8 +87,9 @@ export function stackViews(state: GameState, viewer: PlayerId, env: ToSessionEnv
     const ability = def?.kernel.abilities.find((a) => a.id === item.abilityId);
     const printed = ability?.text ?? (item.kind === "spell" ? cardName : item.trigger ? "triggered ability" : "ability");
     const xn = xNote(item.x, ability?.text ?? (src && !src.token ? env.display?.(src.cardName)?.oracleText : undefined)); // the chosen X, visible to whoever decides to counter it
-    const summary = `${printed}${xn}`;
+    const summary = `${item.count && item.count > 1 ? `x${item.count} triggers: ` : ""}${printed}${xn}`; // a batch of identical triggers is ONE stack entry ("x200 triggers: ...")
     const description = describe(state, view, item, env, summary);
+    if (item.markers?.[viewer]?.length) description.myMarkers = item.markers[viewer]; // this viewer's own response markers inside a batch
     const sourceCard = visible ? cardForObject(state, viewer, env, item.sourceId, item.kind === "spell" ? "hand" : "battlefield") : undefined;
     if (item.kind === "spell") out.push({ id: item.id, type: "spell", actorSeatId: item.controller, cardName, ...(sourceCard ? { cardTypeLine: sourceCard.typeLine, sourceCard } : {}), message: `${cardName} is on the stack${xn}.`, description });
     else out.push({ id: item.id, type: "trigger", actorSeatId: item.controller, controllerSeatId: item.controller, sourceCardName: cardName, triggerKind: "common", message: summary, ...(sourceCard ? { sourceCard } : {}), description });

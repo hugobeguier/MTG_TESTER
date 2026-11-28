@@ -1,8 +1,8 @@
 // Kernel soak test: many unattended kernel AI-vs-AI games (ZERO LLM calls), per-game logs + replay files, automatic detectors, one compact digest.
 //
 //   npm run kernel:soak -- [--games 6] [--seed 1000] [--turns 40] [--decks "Tatyova, Benthic Druid;Sigarda, Host of Herons;Edric, Spymaster of Trest"]
-//                          [--fourth ["The Ur Dragon"]] [--watchdog-ms 300000] [--jobs 2] [--out data/soak/<timestamp>]
-// Game i uses seed S + i and rotates the seating. Every game runs in its own child process under a wall-clock watchdog (like kernel:ai-selfplay).
+//                          [--fourth ["The Ur Dragon"]] [--watchdog-ms 300000 (silence, not game length)] [--startup-ms 120000] [--jobs 2] [--out data/soak/<timestamp>]
+// Game i uses seed S + i and rotates the seating. Every game runs in its own child process under a no-progress watchdog (heartbeats every 25 steps; a child that never reports ready is retried once and reported as a startup failure).
 // Output (see src/kernel/integration/README.md): <out>/digest.md (read this), <out>/g<NN>-s<seed>/{replay.json, stacklog.txt, game.log.txt, summary.json, findings.json, coverage.json}.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
@@ -28,9 +28,13 @@ import type { Action, GameEvent, GameState, PlayerId } from "../src/kernel/engin
 const DEFAULT_DECKS = ["Tatyova, Benthic Druid", "Sigarda, Host of Herons", "Edric, Spymaster of Trest"];
 const DEFAULT_FOURTH = "The Ur Dragon";
 const EV = "@@res ";
+const READY = "@@ready";
+const BEAT = "@@hb ";
+/** a line to the parent that reaches it NOW (the child plays synchronously, so an async stream write would wait for the end of the game) */
+const tell = (line: string): void => { try { fs.writeSync(1, `${line}\n`); } catch { /* parent gone */ } };
 const MAX_ACTIONS = 40000;
-/** abilities whose resolution legitimately leaves no log line: they open a decision (scry, surveil, "you may") or say "up to N target" */
-const NOISE = /\bup to \w+ target|\bmay\b|\bscry\b|\bsurveil\b/i;
+/** abilities whose resolution legitimately leaves no log line: they open a decision ("you may") or say "up to N target" (scry / surveil now log "X scries N: kept ..." themselves) */
+const NOISE = /\bup to \w+ target|\bmay\b/i;
 
 function parseArgs(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {};
@@ -44,7 +48,7 @@ interface ChildResult { info: GameInfo }
 
 // ------------------------------------------------------------------------------------------------------------------------------ one game
 
-function playGame(spec: Spec): GameInfo {
+function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): GameInfo {
   const t0 = performance.now();
   const players = spec.decks.map((d, i) => { const { cards, commander } = deckNames(d); return { id: `p${i + 1}`, name: d, deck: cards, ...(commander ? { commander } : {}), kind: "agent" as const }; });
   const deckOf: Record<string, string> = Object.fromEntries(players.map((p) => [p.id, p.name]));
@@ -81,6 +85,7 @@ function playGame(spec: Spec): GameInfo {
   let watch: { seat: PlayerId; id: string; sig: string; score: number; name: string; kind: string } | undefined;
   let casts = 0, noopCasts = 0, activations = 0;
   let turnSteps = 0, lastTurn = -1, total = 0, capHits = 0;
+  let capFinding: Parameters<FindingCollector["add"]>[0] | undefined, capTurn = -1;
   let reason = "";
   const tm = { ai: 0, dispatch: 0, checks: 0 };
   const recentLabels: string[] = [];
@@ -103,6 +108,7 @@ function playGame(spec: Spec): GameInfo {
 
   while (!ks.gameOver && total++ < MAX_ACTIONS) {
     const s = ks.state;
+    if (beat && total % 25 === 1) beat(s.turn.number, total);
     if (s.turn.number > spec.turns) { reason = "turn cap"; break; }
     if (s.turn.number !== lastTurn) { lastTurn = s.turn.number; turnSteps = 0; }
     if (memTurn !== s.turn.number) { for (const k of Object.keys(mem)) mem[k] = freshMemory(mem[k]); memTurn = s.turn.number; }
@@ -138,7 +144,9 @@ function playGame(spec: Spec): GameInfo {
         const topEv = tally(log.slice(-150).filter((l) => l.startsWith("    ")).map((l) => l.trim()));
         const topAct = tally(recentLabels.slice(-30));
         const who = topEv ? /^(.+?) (?:enters the battlefield|resolves|dies|creates)/.exec(topEv[0])?.[1] : undefined;
-        cc.add({ severity: "suspicious", detector: "action_cap", card: who ?? "(engine)", seat: actor, turn: s.turn.number, at: at(), message: `more than 400 AI steps in one turn (most repeated event: ${topEv ? `"${topEv[0]}" x${topEv[1]}` : "?"}; most repeated action: ${topAct ? `${topAct[0]} x${topAct[1]}` : "?"}); may be a legitimate token explosion`, key: "cap" });
+        // decided at the end of the game: a turn that goes past 400 steps but ends by itself is a big legitimate combo (info), one that never ends is a loop (suspicious)
+        capFinding = { severity: "suspicious", detector: "action_cap", card: who ?? "(engine)", seat: actor, turn: s.turn.number, at: at(), message: `more than 400 AI steps in one turn (most repeated event: ${topEv ? `"${topEv[0]}" x${topEv[1]}` : "?"}; most repeated action: ${topAct ? `${topAct[0]} x${topAct[1]}` : "?"})`, key: "cap" };
+        capTurn = s.turn.number;
       }
       const pass = acts.find((a) => a.kind === "passPriority")?.action;
       if (pass && !s.pending) action = pass;
@@ -222,6 +230,11 @@ function playGame(spec: Spec): GameInfo {
   if (!ks.gameOver && !reason) reason = total >= MAX_ACTIONS ? "step cap" : "stopped";
   if (reason === "step cap") cc.add({ severity: "error", detector: "stall", card: "(engine)", turn: turnNo(), at: at(), message: `game still running after ${MAX_ACTIONS} actions (turn ${turnNo()})`, key: "step cap" });
 
+  if (capFinding) {
+    const ended = !!ks.gameOver || turnNo() !== capTurn;
+    cc.add(ended ? { ...capFinding, severity: "info", message: `${capFinding.message}; the turn ended by itself, so this is a long but finite combo (not a loop)` } : { ...capFinding, message: `${capFinding.message}; the turn never ended within ${turnSteps} steps; battlefield now ${ks.state.battlefield.length} objects, stack ${ks.state.stack.length} (a huge and growing battlefield with a long stack = a token explosion that every player must pass through trigger by trigger, as in seed 2006's Scute Swarm; a small one = a loop)` });
+  }
+
   // ---- end of game: trigger audit
   for (const r of audit.rows()) {
     if (!r.audited) continue;
@@ -256,27 +269,57 @@ function playGame(spec: Spec): GameInfo {
 
 const args = parseArgs(process.argv.slice(2));
 if (args.child) {
-  const info = playGame(JSON.parse(args.child) as Spec);
+  tell(READY); // every import is done: the parent starts its no-progress watchdog now, not at spawn
+  const info = playGame(JSON.parse(args.child) as Spec, (turn, actions) => tell(`${BEAT}${turn} ${actions}`));
   process.stdout.write(EV + JSON.stringify({ info } satisfies ChildResult) + "\n");
   process.exit(0);
 }
 
-function runChild(spec: Spec, watchdogMs: number): Promise<{ info: GameInfo; extra?: Finding }> {
+interface RunResult { info: GameInfo; extra?: Finding }
+
+/** One attempt. Three ways to end without a result: the child never said it was ready (startup failure: not a game problem), it went silent for `stallMs` after that (a real hang), or it exited. */
+function runChildOnce(spec: Spec, stallMs: number, startupMs: number): Promise<RunResult & { startup?: boolean; tail: string }> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [path.join("node_modules", "vite-node", "vite-node.mjs"), "-c", "vitest.config.ts", "scripts/kernel-soak.ts", "--", "--child", JSON.stringify(spec)], { stdio: ["ignore", "pipe", "pipe"] });
-    let done = false, errTail = "";
-    const fail = (why: string): void => finish({ info: { seed: spec.seed, dir: path.basename(spec.dir), decks: spec.decks, finished: false, reason: why, turns: 0, actions: 0, ms: watchdogMs, findings: 1, casts: 0, noopCasts: 0 }, extra: { severity: "error", detector: why === "hang" ? "hang" : "crash", card: "(engine)", message: why === "hang" ? `game did not finish within ${watchdogMs} ms (hang or very slow); rerun it alone with the repro command` : `game process died: ${errTail.replace(/\s+/g, " ").slice(-300)}`, key: why, seed: spec.seed, count: 1 } });
-    const finish = (r: { info: GameInfo; extra?: Finding }): void => { if (done) return; done = true; clearTimeout(timer); resolve(r); };
-    const timer = setTimeout(() => { child.kill("SIGKILL"); fail("hang"); }, watchdogMs);
+    let done = false, errTail = "", ready = false, turn = 0, actions = 0;
+    const t0 = Date.now();
+    const base = { seed: spec.seed, dir: path.basename(spec.dir), decks: spec.decks, finished: false, findings: 1, casts: 0, noopCasts: 0 };
+    const fail = (why: "hang" | "startup" | "child exited"): void => {
+      const stall = why === "hang" ? stallMs : startupMs;
+      const info: GameInfo = { ...base, reason: why === "startup" ? "startup failed" : why, turns: turn, actions, ms: Date.now() - t0 };
+      const extra: Finding = why === "hang"
+        ? { severity: "error", detector: "hang", card: "(engine)", message: `no progress for ${stall} ms after turn ${turn}, action ${actions} (hang inside one engine / AI step); rerun it alone with the repro command`, key: "hang", seed: spec.seed, count: 1 }
+        : why === "startup"
+          ? { severity: "info", detector: "startup", card: "(runner)", message: `the game process never reported ready within ${startupMs} ms (startup failure under load, not a game problem): ${errTail.replace(/\s+/g, " ").slice(-200) || "no stderr"}`, key: "startup", seed: spec.seed, count: 1 }
+          : { severity: "error", detector: "crash", card: "(engine)", message: `game process died: ${errTail.replace(/\s+/g, " ").slice(-300)}`, key: "child exited", seed: spec.seed, count: 1 };
+      finish({ info, extra, startup: why === "startup", tail: errTail });
+    };
+    const finish = (r: RunResult & { startup?: boolean; tail: string }): void => { if (done) return; done = true; clearTimeout(timer); try { child.kill("SIGKILL"); } catch { /* already gone */ } resolve(r); };
+    // the watchdog restarts at every sign of life: it measures silence, not how long the game takes (a slow machine plays slowly, it does not hang)
+    let timer: ReturnType<typeof setTimeout>;
+    const arm = (): void => { clearTimeout(timer); timer = setTimeout(() => fail(ready ? "hang" : "startup"), ready ? stallMs : startupMs); };
+    arm();
     child.stderr!.on("data", (b: Buffer) => { errTail = (errTail + b.toString()).slice(-2000); });
-    createInterface({ input: child.stdout! }).on("line", (line) => { if (line.startsWith(EV)) finish({ info: (JSON.parse(line.slice(EV.length)) as ChildResult).info }); });
-    child.on("exit", () => setTimeout(() => fail("child exited"), 200));
+    createInterface({ input: child.stdout! }).on("line", (line) => {
+      if (line === READY) { ready = true; arm(); }
+      else if (line.startsWith(BEAT)) { const [t, a] = line.slice(BEAT.length).split(" ").map(Number); turn = t; actions = a; arm(); }
+      else if (line.startsWith(EV)) finish({ info: (JSON.parse(line.slice(EV.length)) as ChildResult).info, tail: errTail });
+    });
+    child.on("exit", () => setTimeout(() => fail(ready ? "child exited" : "startup"), 200));
   });
 }
 
+/** A child that never reported ready is started once more (the machine was busy); a second failure is reported as a startup failure, never as a game hang. */
+async function runChild(spec: Spec, stallMs: number, startupMs: number): Promise<RunResult> {
+  let r = await runChildOnce(spec, stallMs, startupMs);
+  if (r.startup) { process.stderr.write(`seed ${spec.seed}: child never reported ready (${r.tail.replace(/\s+/g, " ").slice(-160) || "no stderr"}); retrying once\n`); r = await runChildOnce(spec, stallMs, startupMs); }
+  return r;
+}
+
 async function main(): Promise<void> {
-  const games = Number(args.games ?? 6), seed = Number(args.seed ?? 1000), turns = Number(args.turns ?? 40), watchdog = Number(args["watchdog-ms"] ?? 300000);
-  const jobs = Math.max(1, Number(args.jobs ?? Math.min(2, Math.max(1, os.cpus().length - 1))));
+  const games = Number(args.games ?? 6), seed = Number(args.seed ?? 1000), turns = Number(args.turns ?? 40), watchdog = Number(args["watchdog-ms"] ?? 300000), startupMs = Number(args["startup-ms"] ?? 120000);
+  // default: 2 at most, fewer on a small / nearly full machine (a game child needs ~1 GB of RAM and a core; --jobs overrides)
+  const jobs = Math.max(1, Number(args.jobs ?? Math.min(2, Math.max(1, os.cpus().length - 1), Math.max(1, Math.floor(os.freemem() / 2 ** 30)))));
   const decks = (args.decks ?? DEFAULT_DECKS.join(";")).split(/[;]/).map((d) => d.trim()).filter(Boolean);
   if (args.fourth) decks.push(args.fourth === "1" ? DEFAULT_FOURTH : args.fourth);
   for (const d of decks) deckNames(d); // fails early on an unknown deck
@@ -295,12 +338,12 @@ async function main(): Promise<void> {
       const rot = i % decks.length;
       const order = [...decks.slice(rot), ...decks.slice(0, rot)];
       const dir = path.join(out, `g${String(i + 1).padStart(2, "0")}-s${seed + i}`);
-      const r = await runChild({ seed: seed + i, decks: order, turns, dir }, watchdog);
+      const r = await runChild({ seed: seed + i, decks: order, turns, dir }, watchdog, startupMs);
       infos[i] = r.info;
       try { all.push(...(JSON.parse(fs.readFileSync(path.join(dir, "findings.json"), "utf8")) as Finding[])); } catch { /* hang / crash: no file */ }
       try { covs.push(JSON.parse(fs.readFileSync(path.join(dir, "coverage.json"), "utf8")) as GameCoverage); } catch { /* same */ }
       if (r.extra) all.push(r.extra);
-      if (r.info.reason === "hang" || r.info.reason === "child exited") r.info.replay = undefined;
+      if (r.info.reason === "hang" || r.info.reason === "child exited" || r.info.reason === "startup failed") r.info.replay = undefined;
       finished++;
       process.stderr.write(`[${finished}/${games}] seed ${r.info.seed}: ${r.info.finished ? `won by ${r.info.winner}` : r.info.reason}, turn ${r.info.turns}, ${r.info.actions} actions, ${(r.info.ms / 1000).toFixed(1)}s, ${r.info.findings} findings\n`);
     }
@@ -320,7 +363,7 @@ async function main(): Promise<void> {
   fs.writeFileSync(path.join(out, "digest.md"), markdown, "utf8");
   fs.writeFileSync(path.join(out, "batch.json"), JSON.stringify({ games: list, wallMs, decks, seed, turns }, null, 1), "utf8");
   const c = (sev: string) => groups.reduce((n, g) => n + g.issues.filter((i) => i.severity === sev).length, 0);
-  console.log(`\nkernel:soak ${list.length} games in ${(wallMs / 1000).toFixed(0)}s (${gpm.toFixed(1)} games/min), ${list.filter((g) => g.finished).length} finished, ${list.filter((g) => g.reason === "hang").length} hung`);
+  console.log(`\nkernel:soak ${list.length} games in ${(wallMs / 1000).toFixed(0)}s (${gpm.toFixed(1)} games/min), ${list.filter((g) => g.finished).length} finished, ${list.filter((g) => g.reason === "hang").length} hung, ${list.filter((g) => g.reason === "startup failed").length} startup failures`);
   console.log(`issues: ${c("error")} error, ${c("suspicious")} suspicious, ${c("info")} info; top cards: ${groups.slice(0, 6).map((g) => `${g.card} (${g.severity[0].toUpperCase()}${g.issues.length})`).join(", ") || "none"}`);
   console.log(`digest: ${path.relative(process.cwd(), path.join(out, "digest.md"))} (${(markdown.length / 1024).toFixed(1)} KB)`);
   process.exit(0);

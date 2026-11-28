@@ -1,5 +1,6 @@
 "use client";
 
+import { BatchMarkerControl } from "./game/BatchMarkerControl";
 import {
   Component,
   useCallback,
@@ -244,6 +245,7 @@ interface ThreeGameTableProps {
   onAdvanceTurn?: () => void;
   onEndTurn?: () => void;
   onPassPriority?: () => void;
+  onSetBatchMarker?: (itemId: string, positions: number[]) => void;
   onRespond?: () => void;
   onRespondWithSelectedCard?: () => void;
   onResolvePendingTrigger?: () => void;
@@ -346,6 +348,7 @@ interface StackDockProps {
   onRespond?: () => void;
   onRespondSelected?: () => void;
   onResolveTrigger?: () => void;
+  onSetBatchMarker?: (itemId: string, positions: number[]) => void;
 }
 
 // The ONE stack display (Arena-style): the stack as a column of cards on the right, top of stack first, the item that is resolving
@@ -409,6 +412,7 @@ function StackDock(props: StackDockProps) {
                   <p className="stack-feed-meta">Target chosen as it resolves</p>
                 ) : null}
                 {description?.summary ? <p className="stack-dock-summary">{description.summary}</p> : null}
+                {description?.count && description.count > 1 && props.humanHasPriority && props.onSetBatchMarker ? <BatchMarkerControl itemId={view.id} count={description.count} current={description.myMarkers ?? []} onSet={props.onSetBatchMarker} /> : null}
                 {note ? <p className="stack-prompt-note">⚠ {note}</p> : null}
               </div>
             </div>
@@ -2228,6 +2232,7 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
         onRespond={props.onRespond}
         onRespondSelected={props.onRespondWithSelectedCard}
         onResolveTrigger={props.onResolvePendingTrigger}
+        onSetBatchMarker={props.onSetBatchMarker}
       />
       {props.inspectedCard ? (
         <CardInspector

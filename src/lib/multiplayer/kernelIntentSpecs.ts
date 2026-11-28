@@ -68,6 +68,7 @@ export const KERNEL_INTENT_SPECS = {
   onActivateGraveyardAbility: own(id, id),
   onActivateLoyalty: own(id, id, z.number().int().min(-100).max(100), smallText),
   onPassPriority: zero,
+  onSetBatchMarker: plain(id, z.array(z.number().int().min(1).max(100000)).max(50)), // where the seat wants priority inside a batch of identical triggers (stack item id, positions)
   onAdvanceTurn: zero,
   onEndTurn: zero,
   onDeclareAttack: plain(id, z.string().max(200)),

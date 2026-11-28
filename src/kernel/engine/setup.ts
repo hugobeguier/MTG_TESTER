@@ -33,7 +33,7 @@ export interface NewGameOptions {
 }
 
 export function newGame(o: NewGameOptions): GameState {
-  const config: Config = { lenient: false, skipFirstDraw: o.players.length === 2, maxEventsPerPass: 5000, handSize: 7, ...o.config };
+  const config: Config = { lenient: false, skipFirstDraw: o.players.length === 2, maxEventsPerPass: 5000, handSize: 7, batchTriggers: true, ...o.config };
   const players: PlayerState[] = o.players.map((p) => ({
     id: p.id, name: p.name ?? p.id, life: o.startingLife ?? 40, library: [], hand: [], graveyard: [], exile: [], command: [],
     manaPool: emptyPool(), landsPlayed: 0, lastTurnStartTs: 0, hasLost: false, drewFromEmpty: false,

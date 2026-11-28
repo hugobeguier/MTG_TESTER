@@ -645,6 +645,9 @@ export class KernelGameController {
     this.playCard(this.human, this.selectedCardId);
   };
 
+  /** a batch of identical triggers on the stack: where this seat wants priority inside it (setBatchMarker; [] clears) */
+  setBatchMarker = (itemId: string, positions: number[]): void => { this.act({ type: "setBatchMarker", player: this.human, itemId, positions }); };
+
   passPriority = (): void => {
     if (this.ks.actor !== this.human || this.ks.state.pending || this.ks.state.combat?.expect) { this.note("You can't pass priority right now.", "Rules"); return; }
     this.act({ type: "passPriority", player: this.human });
@@ -864,7 +867,7 @@ export class KernelGameController {
       onActivateScriptedAbility: (s: string, c: string) => this.activateAbility(s, c, 0),
       onActivateGraveyardAbility: (s: string, c: string) => this.activateAbility(s, c, 0),
       onActivateLoyalty: this.activateLoyalty,
-      onPassPriority: this.passPriority, onAdvanceTurn: this.advanceTurn, onEndTurn: this.endTurn,
+      onSetBatchMarker: this.setBatchMarker, onPassPriority: this.passPriority, onAdvanceTurn: this.advanceTurn, onEndTurn: this.endTurn,
       onDeclareAttack: this.declareAttack, onToggleBlocker: this.toggleBlocker, onConfirmBlockers: this.confirmCurrentBlock, onPassBlocks: this.passCurrentBlock,
       // no separate "respond" review: while the human holds priority they cast / activate directly (glowing cards, "Respond Selected"), and Pass answers the window
       onRespond: () => this.note("Click a glowing card in your hand (or a permanent's ability) to respond; Pass Priority lets the stack resolve.", "Priority"), onRespondWithSelectedCard: this.respondWithSelected,

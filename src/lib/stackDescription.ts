@@ -46,6 +46,10 @@ export interface StackItemDescription {
   targetsPending: boolean;
   // The human seat id when this item (controlled by someone else) targets the human, their permanents, cards or stack items.
   affectsPlayerSeatId?: string;
+  // A batch of identical triggers shown as ONE stack entry (kernel batchTriggers): how many triggers it stands for ("x200").
+  count?: number;
+  // The viewer's own response markers inside that batch: they get priority after this many of its triggers resolved.
+  myMarkers?: number[];
 }
 
 function parseStackTargetToken(token: string): ChosenTarget | undefined {

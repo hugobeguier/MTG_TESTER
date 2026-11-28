@@ -129,6 +129,7 @@ export const moveStep: StepSpec = {
       if (!o || (o.zone === "stack" && !((to === "exile" || to === "library") && env.item.kind === "spell" && env.item.objectId === id))) continue;
       const names = step.transformed && !o.token ? faceNames(defOf(r, o)!) : [];
       if (step.transformed && to === "battlefield" && names.length < 2) continue; // only a double-faced card can enter transformed
+      const fromZone = o.zone, wasToken = !!o.token;
       const entryCounters = { ...counters };
       for (const [type, kind] of Object.entries((step.entryCountersByType ?? {}) as Record<string, string>)) {
         if (chars(r, id).types.includes(type)) entryCounters[kind] = (entryCounters[kind] ?? 0) + 1;
@@ -140,6 +141,8 @@ export const moveStep: StepSpec = {
       if (attachHost && after?.zone === "battlefield" && !after.attachedTo) { const h = tryObj(r, attachHost); if (h) attachTo(r, after, h); } // an Equipment enters unattached and is then attached (an Aura was attached as it entered)
       if (after?.zone === to) {
         moved.push(id);
+        // "return a land you control to its owner's hand": the same public line as the bounce step (no other event says a permanent went back to a hand)
+        if (to === "hand" && fromZone === "battlefield" && !wasToken) emit(r, { type: "bounced", id });
         // ninjutsu: "tapped and attacking" the player / planeswalker the returned attacker was attacking (enters attacking, never declared: no attack triggers)
         if (step.attackingAs === "returned_attacker" && to === "battlefield" && r.s.combat && o.ninjutsuDefender) r.s.combat.attackers.push({ id, ts: after.timestamp, defender: o.ninjutsuDefender, blockers: [], blocked: false });
         if (step.faceDown && to === "exile") after.faceDown = true;

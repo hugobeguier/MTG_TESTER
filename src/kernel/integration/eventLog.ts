@@ -113,6 +113,12 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
       const src = str(ev.source) ? `${C(ev.source)}: ` : "";
       return { seatId: seat(ev.player), message: count ? `${src}${mine ? "put" : `${P(ev.player)} puts`} ${what} ${dest}.` : `${src}no card found.` };
     }
+    // counts only, never card names (the cards stay hidden; a card put into the graveyard is a public zone change anyway)
+    case "scry": case "surveil": {
+      const count = num(ev.count), gone = ev.type === "scry" ? num(ev.toBottom ?? ev.moved) : num(ev.toGraveyard ?? ev.moved), kept = Math.max(0, count - gone);
+      const verb = ev.type === "scry" ? "scries" : "surveils", where = ev.type === "scry" ? "on the bottom" : "into the graveyard";
+      return { seatId: seat(ev.player), message: `${P(ev.player)} ${verb} ${count}: kept ${kept} on top${gone ? `, put ${gone} ${where}` : ""}.` };
+    }
     case "shuffle": return { seatId: seat(ev.player), message: `${P(ev.player)} shuffles their library.` };
     case "additional_beginning_phase": return { seatId: seat(ev.player), message: `${C(ev.source)}: ${P(ev.player)} gets an additional beginning phase (untap, upkeep, draw) after this phase.` };
     case "monarch_changed": return { seatId: seat(ev.player), message: `${P(ev.player)} becomes the monarch.` };

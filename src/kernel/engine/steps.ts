@@ -832,7 +832,7 @@ const INTERNAL: Record<string, Handler> = {
     if (!answer) return { ask: spec };
     const placed = readPlacement(spec, answer);
     applyScry(r, pid, placed);
-    emit(r, { type: to === "bottom" ? "scry" : "surveil", player: pid, count: n, moved: placed.toBottom.length + placed.toGraveyard.length });
+    emit(r, { type: to === "bottom" ? "scry" : "surveil", player: pid, count: n, moved: placed.toBottom.length + placed.toGraveyard.length, toBottom: placed.toBottom.length, toGraveyard: placed.toGraveyard.length });
     return "done";
   }
 };

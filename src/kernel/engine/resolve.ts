@@ -15,6 +15,7 @@ import {
 import { emitUnresolved, reportAbilityNotPerformed, reportCast } from "./unresolved";
 import { autoTapFor, costString, isManualPayer, manaHooks, addMana, withTapBonus, manaAbilityActivatable, manaAbilityUsable, payManaAbilityCosts, payFromPool, phyrexianOptions, poolCovers, poolShortfall, productionOfAbility, settleCost, totalPotentialMana } from "./mana";
 import { conditionFacts, evalPredicate, evalQuantity, matchesFilter, objectsMatching, resolveObjs, type QCtx } from "./query";
+import { collapseQueue, sourceIdentity } from "./batchTriggers";
 import { addCounters, changeLife, decide, discardCard, runExec, sacrificeObject, startExec, type AskSpec } from "./steps";
 import { costCandidates, costCount, costNoun, costOptions, needsChoice, payChoiceCost, type ChoiceCost } from "./costs";
 import { callTheSpiritDragonsSteps } from "./step10";
@@ -128,7 +129,7 @@ function dispatch(r: Run, a: Action): void {
   if (p.hasLost) throw new Reject("game_over", `${a.player} has lost the game`);
   if (a.type === "answerDecision") return answer(r, a);
   if (a.type === "sandboxMode") return runSandbox(r, a, { castSpell, finish }); // the host's switch works even while a decision is open
-  if (a.type !== "activateAbility" && a.type !== "untapForMana") clearManaTaps(r); // anything but a mana tap (or its take-back) closes every take-back window
+  if (a.type !== "activateAbility" && a.type !== "untapForMana" && a.type !== "setBatchMarker") clearManaTaps(r); // anything but a mana tap (or its take-back) closes every take-back window
   // paying by hand (CR 601.2g-h, 117.3): while a `pay_mana` question is open (or a declaration waits for its tax) the player activates mana abilities / takes taps back
   if ((a.type === "activateAbility" || a.type === "untapForMana") && (r.s.pending ? r.s.pending.kind === "pay_mana" && r.s.pending.player === a.player : !!r.s.combat?.expect)) return payTap(r, a);
   if (r.s.pending) throw new Reject("decision_pending", `decision ${r.s.pending.id} for ${r.s.pending.player} must be answered first`);
@@ -148,6 +149,7 @@ function dispatch(r: Run, a: Action): void {
     case "untapForMana": return untapForMana(r, a);
     case "playLand": return playLand(r, a);
     case "passPriority": return passPriority(r, a.player, !!a.fastForward);
+    case "setBatchMarker": return setBatchMarker(r, a);
     case "advancePhase": return advancePhase(r, a.player);
     case "turnFaceUp": return turnFaceUp(r, a);
     case "unlockDoor": return unlockDoor(r, a);
@@ -825,6 +827,7 @@ function commitDraft(r: Run, d: Draft, a: Ability | undefined): void {
   const item: StackItem = {
     id: `s${r.s.nextId++}`, kind: d.kind, sourceId: d.sourceId, objectId: d.objectId, controller: pid, abilityId: d.abilityId,
     parts: itemParts, x: d.x ?? 0, cast: d.cast, trigger: d.trigger,
+    ...(d.count && d.count > 1 ? { count: d.count, sources: d.sources } : {}),
     ...(paidCosts?.sacrificed.length ? { sacrificed: paidCosts.sacrificed, costLki: paidCosts.lki } : {})
   };
   r.s.stack.push(item);
@@ -836,7 +839,7 @@ function commitDraft(r: Run, d: Draft, a: Ability | undefined): void {
   commitCrime(r, item, pid);
   // stack log (additive fields): which stack item this is, where it went, what it needs and what it cost
   const stackInfo = {
-    item: item.id, depth: r.s.stack.length, x: item.x,
+    item: item.id, depth: r.s.stack.length, x: item.x, ...(item.count ? { count: item.count } : {}),
     ...(item.parts.some((p) => p.modeId) ? { modes: item.parts.map((p) => p.modeId).filter((m): m is string => !!m) } : {}),
     ...(a?.text ? { text: a.text.replace(/\s+/g, " ").slice(0, 600) } : {})
   };
@@ -1412,7 +1415,7 @@ function resolveTop(r: Run): void {
   if (item.trigger?.lki && item.trigger.eventObj) r.s.lki[item.trigger.eventObj] = item.trigger.lki; // the object that left / died: "if it had counters", "put those counters"
   const src = tryObj(r, item.sourceId);
   r.s.priorityAfter = null;
-  emit(r, { type: "resolving", item: item.id, kind: item.kind, source: item.sourceId, ability: item.abilityId, controller: item.controller, ...(item.objectId ? { id: item.objectId } : {}), left: r.s.stack.length }); // stack log: this item is now resolving
+  emit(r, { type: "resolving", item: item.id, kind: item.kind, source: item.sourceId, ability: item.abilityId, controller: item.controller, ...(item.objectId ? { id: item.objectId } : {}), ...(item.count ? { count: item.count } : {}), left: r.s.stack.length }); // stack log: this item is now resolving
   let ok = legalizeTargets(r, item);
   const mutating = item.kind === "spell" && (item.cast?.paid ?? []).includes("mutate");
   if (!ok && mutating) ok = true; // 702.140b: a mutating spell whose target is illegal resolves as a creature spell
@@ -1477,6 +1480,7 @@ function resolveTop(r: Run): void {
   // a one-shot shield written on a spell / activated ability ("Prevent all combat damage that would be dealt this turn"): it starts when the ability resolves
   if (ab?.replacement && ab.kind !== "replacement") addDurable(r, { owner: item.controller, source: item.sourceId, expires: expiryFor(r, "until_end_of_turn", item.controller), replacement: { ...ab.replacement, duration: undefined } });
   if (ab?.keyword?.name === "class_level") { const cs = tryObj(r, item.sourceId); if (cs) { cs.classLevel = Number(ab.keyword.param); emit(r, { type: "class_level", id: cs.id, level: cs.classLevel }); invalidateIndex(r); } } // the level-up ability resolves: the Class becomes that level
+  if (item.count && item.count > 1) { resolveBatch(r, item); return; }
   const ex = startExec(item);
   if (ab?.scripted?.handler === "one_counter_per_color_on_distinct_dragons_win_if_five") ex.frames[0].steps.push(...(callTheSpiritDragonsSteps() as unknown as Step[])); // Call the Spirit Dragons
   if (ab?.scripted?.handler === "torment_of_hailfire") {
@@ -1485,6 +1489,55 @@ function resolveTop(r: Run): void {
     ex.frames[0].steps.push(...choices);
   }
   continueExec(r, ex);
+}
+
+/**
+ * A batch of identical triggers (StackItem.count, batchTriggers.ts) resolves its steps `count` times in a row. Each round starts a fresh execution, so quantities that
+ * depend on the game ("copy instead if you control six lands") are read again every time, and state-based actions and trigger scanning run between rounds as if each had
+ * resolved in turn. The batch STOPS after a round (the rest goes back on the stack as a smaller batch, and a normal priority round follows) when
+ *  - that round queued a trigger for anybody (it goes on the stack above the rest of the batch, as the CR does, and its owner gets their window every time) or opened a decision,
+ *  - a player set a response marker at that point (setBatchMarker): that player gets priority first,
+ *  - the pass has produced a lot of events (loop guard).
+ * Only rounds that generate nothing for anyone run back to back. Deviation from the CR: those silent rounds give nobody priority in between.
+ */
+function resolveBatch(r: Run, item: StackItem): void {
+  const total = item.count!;
+  const sources = item.sources ?? Array.from({ length: total }, () => item.sourceId);
+  // what is left of the batch goes back on the stack (a single trigger when only one remains); markers move with it
+  const putBack = (done: number): void => {
+    const rest = sources.slice(done);
+    if (!rest.length) return;
+    const markers: Record<PlayerId, number[]> = {};
+    for (const [p, ks] of Object.entries(item.markers ?? {})) { const kept = ks.filter((k) => k > done && k - done < rest.length).map((k) => k - done); if (kept.length) markers[p] = kept; }
+    r.s.stack.push({ ...item, sourceId: rest[0], markers: Object.keys(markers).length ? markers : undefined, ...(rest.length > 1 ? { count: rest.length, sources: rest } : { count: undefined, sources: undefined }) });
+  };
+  let done = 0;
+  for (let i = 0; i < total; i++) {
+    const ex = startExec({ ...item, sourceId: sources[i], count: undefined, sources: undefined, markers: undefined });
+    const st = runExec(r, ex);
+    done = i + 1;
+    if (st.status === "ask") { putBack(done); scanTriggers(r); setPending(r, st.spec, { t: "exec", exec: ex }); return; }
+    if (done === total) break;
+    scanTriggers(r); sba(r); scanTriggers(r);
+    if (r.s.gameOver) break;
+    const markerOwner = apnap(r).find((p) => item.markers?.[p.id]?.includes(done));
+    if (markerOwner) r.s.priorityAfter = markerOwner.id;
+    if (markerOwner || r.s.triggerQueue.length > 0 || r.s.pending || r.events.length > r.s.config.maxEventsPerPass / 2) { putBack(done); break; }
+  }
+  emit(r, { type: "ability_resolved", source: item.sourceId, kind: item.kind, item: item.id, count: done, ...(done < total ? { partial: true } : {}), left: r.s.stack.length });
+  finish(r);
+}
+
+/** setBatchMarker: where `player` wants priority inside a batch of identical triggers (see Action). Uses no priority. */
+function setBatchMarker(r: Run, a: Extract<Action, { type: "setBatchMarker" }>): void {
+  const item = r.s.stack.find((i) => i.id === a.itemId);
+  if (!item || !item.count || item.count < 2) throw new Reject("invalid_choice", "that stack item is not a batch of triggers");
+  const ks = [...new Set(a.positions)].sort((x, y) => x - y);
+  if (ks.some((k) => !Number.isInteger(k) || k < 1 || k >= item.count!)) throw new Reject("invalid_choice", `a marker is a number from 1 to ${item.count - 1} (the number of triggers that resolve before you get priority)`);
+  const m = { ...(item.markers ?? {}) };
+  if (ks.length) m[a.player] = ks; else delete m[a.player];
+  item.markers = Object.keys(m).length ? m : undefined;
+  emit(r, { type: "batch_marker", player: a.player, item: item.id, positions: ks });
 }
 
 function continueExec(r: Run, ex: Exec, answerIn?: Choice): void {
@@ -2119,6 +2172,7 @@ function settle(r: Run): boolean {
     queueStateTriggers(r);
     if (r.s.gameOver) return false;
     if (r.s.triggerQueue.length === 0) return false;
+    if (r.s.config.batchTriggers) r.s.triggerQueue = collapseQueue(r.s.triggerQueue, (t) => { const o = tryObj(r, t.sourceId); const ability = o ? abilitiesOf(r, o).find((a) => a.id === t.abilityId) : undefined; return o && ability ? { ability, identity: sourceIdentity(o) } : undefined; }); // many identical triggers -> one stack item with a count
     if (placeNextTrigger(r)) return true;
   }
   throw new LoopDetected("trigger placement did not terminate");
@@ -2136,7 +2190,7 @@ function triggerOption(r: Run, t: QueuedTrigger): DecisionOption {
   const cause = t.ctx.eventObj;
   const ev = ab?.trigger?.event;
   const group = [t.sourceId, t.abilityId, t.ctx.eventObj ?? "", t.ctx.eventPlayer ?? "", t.ctx.amount ?? "", t.ctx.x ?? "", (t.ctx.batchObjs ?? []).join(","), (t.ctx.defenders ?? []).join(","), t.delayed ? t.id : ""].join("|");
-  return { id: t.id, label: t.label, ...(src ? { source: t.sourceId } : {}), text, ...(cause && tryObj(r, cause) ? { cause, ...(ev && CAUSE_VERB[ev] ? { causeLabel: CAUSE_VERB[ev] } : {}) } : {}), group };
+  return { id: t.id, label: t.count && t.count > 1 ? `x${t.count} ${t.label}` : t.label, ...(src ? { source: t.sourceId } : {}), text, ...(cause && tryObj(r, cause) ? { cause, ...(ev && CAUSE_VERB[ev] ? { causeLabel: CAUSE_VERB[ev] } : {}) } : {}), group };
 }
 
 /** Puts the next trigger (APNAP order) on the stack. Returns true if it needs a decision first. */
@@ -2153,7 +2207,7 @@ function placeNextTrigger(r: Run): boolean {
       return true;
     }
     const t = group[0] as QueuedTrigger;
-    const draft: Draft = { kind: "triggered", player: p.id, sourceId: t.sourceId, abilityId: t.abilityId, trigger: t.ctx, triggerId: t.id, cast: t.ctx.cast, x: t.ctx.x, xChosen: t.ctx.x !== undefined };
+    const draft: Draft = { kind: "triggered", player: p.id, sourceId: t.sourceId, abilityId: t.abilityId, trigger: t.ctx, triggerId: t.id, cast: t.ctx.cast, x: t.ctx.x, xChosen: t.ctx.x !== undefined, ...(t.count && t.count > 1 ? { count: t.count, sources: t.sources } : {}) };
     if (t.delayed) draft.parts = [{ specs: [], steps: t.delayed.steps, targets: structuredClone(t.delayed.targets) }];
     let res: ReturnType<typeof advanceDraft>;
     try { res = advanceDraft(r, draft); } catch (e) {
