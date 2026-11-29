@@ -63,7 +63,8 @@ export function checkInvariants(s: GameState, opts: InvariantOptions = {}): Viol
       // a copy of a spell on the stack is listed by its stack item; anything else must be in a list
       add("orphan_object", `${name(id)} (${id}) says it is in ${o.zone} but no zone list holds it`, name(id));
     }
-    if (o.token && o.zone !== "battlefield" && o.zone !== "stack" && home.has(id)) add("token_outside_battlefield", `token ${name(id)} (${id}) persists in ${o.zone}`, name(id));
+    const isEmblem = !!o.token?.types?.includes("emblem"); // an emblem is a token-defined object that lives in the command zone for good
+    if (o.token && !isEmblem && o.zone !== "battlefield" && o.zone !== "stack" && home.has(id)) add("token_outside_battlefield", `token ${name(id)} (${id}) persists in ${o.zone}`, name(id));
     if (o.isCopy && o.zone !== "stack" && o.zone !== "battlefield" && home.has(id)) add("copy_outside_stack", `spell copy ${name(id)} (${id}) persists in ${o.zone}`, name(id));
     for (const [k, n] of Object.entries(o.counters ?? {})) if (!Number.isFinite(n) || n < 0) add("negative_counter", `${name(id)} (${id}) has ${n} ${k} counters`, name(id));
     if (!Number.isFinite(o.damage) || o.damage < 0) add("bad_damage", `${name(id)} (${id}) has damage ${o.damage}`, name(id));
@@ -107,7 +108,7 @@ export function checkInvariants(s: GameState, opts: InvariantOptions = {}): Viol
       else if (n >= 21 && !midResolution && !p.hasLost && !s.gameOver) add("commander_damage_not_lethal", `${p.id} took ${n} commander damage from ${name(cmd)} and has not lost`, name(cmd));
     }
     // a commander is in exactly one place; its flag matches
-    for (const id of p.command) { const o = s.objects[id]; if (o && !o.isCommander) add("command_not_commander", `${name(id)} (${id}) is in ${p.id}'s command zone but is not flagged as a commander`, name(id), "suspicious"); }
+    for (const id of p.command) { const o = s.objects[id]; if (o && !o.isCommander && !o.token?.types?.includes("emblem")) add("command_not_commander", `${name(id)} (${id}) is in ${p.id}'s command zone but is not flagged as a commander`, name(id), "suspicious"); }
   }
 
   // 5. conservation: nobody gains or loses real cards
