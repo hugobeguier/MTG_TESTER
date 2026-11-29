@@ -245,3 +245,20 @@ describe("stack log: events fed by hand (combat, state-based actions, life chang
     expect(text.split("\n")[1]).toBe("  Put on the stack.");
   });
 });
+
+describe("stack log: an ability with nothing to target", () => {
+  it("Mantle of the Ancients with no Aura / Equipment in the graveyard says 'No legal target', not 'No visible effect'", () => {
+    const m = mini();
+    library(m);
+    const bear = m.give("p1", "Grizzly Bears", "battlefield");
+    for (let i = 0; i < 5; i++) m.give("p1", "Plains", "battlefield");
+    const spell = m.give("p1", "Mantle of the Ancients", "hand");
+    const ks = KernelSession.fromState(m.state, { ctx });
+    const cast = ks.dispatch("p1", { type: "castSpell", player: "p1", cardId: spell, autoPay: true, targets: { t1: [bear] } });
+    expect(cast.ok, JSON.stringify(cast.error)).toBe(true);
+    drive(ks);
+    const all = ks.stackLog("p1").groups.flatMap(texts);
+    expect(all.join("\n")).toContain("No legal target: nothing happens.");
+    expect(all.join("\n")).not.toContain("No visible effect");
+  });
+});

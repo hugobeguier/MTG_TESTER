@@ -271,9 +271,13 @@ export function autoTapFor(r: Run, pid: PlayerId, need0: ParsedCost, x: number, 
   const best = new Map<ObjId, number>();
   for (const s of sources) best.set(s.o.id, Math.max(best.get(s.o.id) ?? 0, size(s)));
   const waste = (s: Src): number => (best.get(s.o.id) ?? 0) - size(s);
+  // a permanent that can make several colors (a dual land whose two abilities are separate: {T}: Add {G}. {T}: Add {U}.) goes after permanents that make one, so a single-color source takes the color it can and the dual keeps the other (otherwise G could be paid from the dual and U be left without a source)
+  const kinds = new Map<ObjId, Set<string>>();
+  for (const s of sources) { try { const pr = productionOfAbility(r, pid, s.a); const cs = "fixed" in pr ? pr.fixed : "choose" in pr ? pr.choose.options : pr.alternatives.flat(); const set = kinds.get(s.o.id) ?? new Set<string>(); for (const c of cs) set.add(c); kinds.set(s.o.id, set); } catch { /* not counted */ } }
+  const versatility = (s: Src): number => kinds.get(s.o.id)?.size ?? 0;
   // colors the rest of the hand needs: a source that makes them goes later (the policy of the suggestion / the AI; the plain automatic payment has none)
   const keepScore = (s: Src): number => { if (!policy?.keep) return 0; try { const pr = productionOfAbility(r, pid, s.a); const cs = "fixed" in pr ? pr.fixed : "choose" in pr ? pr.choose.options : pr.alternatives.flat(); return cs.reduce((n, c) => n + (policy.keep![c] ?? 0), 0); } catch { return 0; } };
-  sources.sort((s1, s2) => Number(manaAbilityOneShot(s1.a)) - Number(manaAbilityOneShot(s2.a)) || Number(manaAbilityHurts(s1.a)) - Number(manaAbilityHurts(s2.a)) || flex(s1) - flex(s2) || keepScore(s1) - keepScore(s2) || waste(s1) - waste(s2) || Number(s1.o.id.slice(1)) - Number(s2.o.id.slice(1)));
+  sources.sort((s1, s2) => Number(manaAbilityOneShot(s1.a)) - Number(manaAbilityOneShot(s2.a)) || Number(manaAbilityHurts(s1.a)) - Number(manaAbilityHurts(s2.a)) || flex(s1) - flex(s2) || versatility(s1) - versatility(s2) || keepScore(s1) - keepScore(s2) || waste(s1) - waste(s2) || Number(s1.o.id.slice(1)) - Number(s2.o.id.slice(1)));
   const used = new Set<ObjId>();
   const colorsOf = (s: Src, want?: ManaColor): ManaColor[] => {
     const prod = productionOfAbility(r, pid, s.a);

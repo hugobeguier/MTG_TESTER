@@ -42,7 +42,7 @@ export interface StackLogOptions {
   maxGroups?: number;
 }
 
-interface ItemMeta { kind: string; desc: string; level: number; cat: StackLogCat; head?: StackLogLine; rank?: number; lines: number }
+interface ItemMeta { noTargets?: boolean; kind: string; desc: string; level: number; cat: StackLogCat; head?: StackLogLine; rank?: number; lines: number }
 interface Batch { start: number; header: StackLogLine; notes: StackLogLine[]; items: Array<{ line: StackLogLine; meta: ItemMeta }>; level: number; group: StackLogGroup }
 
 const PHASE_NAME: Record<string, string> = {
@@ -302,6 +302,7 @@ export class StackLogBuilder {
     this.order = this.order.filter((i) => i !== item);
     this.resolvingItem = item;
     if (!meta || !g) { this.resolving = undefined; return; }
+    meta.noTargets = ev.noTargets === true;
     this.resolving = { item, meta };
     this.anchor = meta.level + 1;
     this.addLine(g, meta.level, meta.cat, `Resolving ${meta.rank ? `${meta.rank}. ` : ""}${meta.desc}`, { item, head: true });
@@ -338,7 +339,7 @@ export class StackLogBuilder {
       else if (where === "graveyard") text = `${name} resolves and goes to the graveyard.`;
       else if (where) text = `${name} resolves (now in ${where}).`;
       else text = `${name} resolves.`;
-    } else if (r && r.meta.lines === 0) text = "No visible effect.";
+    } else if (r && r.meta.lines === 0) text = r.meta.noTargets ? "No legal target: nothing happens." : "No visible effect.";
     this.endResolving(ev, text);
   }
 

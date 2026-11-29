@@ -160,7 +160,9 @@ function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): G
       if (action.type === "castSpell") casts++; else activations++;
       if (!watch) { const ev = evaluate(s, ctx, actor, a?.objectId); watch = { seat: actor, id: a?.objectId ?? "", sig: ev.sig, score: ev.score, name: actionCard(action), kind: action.type === "castSpell" ? "cast" : "activate" }; }
     }
-    const legalOffered = acts.some((x) => x.action === action);
+    const chosen: Action = action;
+    const bareOf = (x: Action): string => JSON.stringify({ ...x, payWith: undefined, autoPay: undefined }); // the AI attaches its planned payment (payWith) to the offered action
+    const legalOffered = acts.some((x) => x.action === chosen || (!!x.action && bareOf(x.action) === bareOf(chosen)));
     const before = s;
     const tDis = performance.now();
     const res = ks.dispatch(actor, action);
@@ -179,6 +181,7 @@ function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): G
     }
     if (!res.ok) {
       log.push(`    REFUSED ${res.error?.code}: ${res.error?.message}`);
+      watch = undefined; // a refused cast changed nothing by definition: it is reported as legal_refused, not as a no-op cast
       if (legalOffered && !res.stale) cc.add({ severity: "suspicious", detector: "legal_refused", card: actionCard(action), seat: actor, turn: s.turn.number, at: at(), message: `offered as legal but refused when dispatched: "${label}" -> ${res.error?.code}: ${(res.error?.message ?? "").slice(0, 160)}`, key: `${action.type}|${res.error?.code}|${label}` });
       const pass = acts.find((x) => x.kind === "passPriority")?.action ?? { type: "passPriority" as const, player: actor };
       if (s.pending || ks.state.pending) { reason = `refused decision`; cc.add({ severity: "error", detector: "stall", card: actionCard(action), seat: actor, turn: s.turn.number, at: at(), message: `the AI's answer to a decision was refused (${res.error?.code}: ${res.error?.message})`, key: `decision|${res.error?.code}` }); break; }
@@ -198,7 +201,7 @@ function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): G
           const types = ctx.cards(o.cardName)?.types ?? [];
           const permanent = types.some((t) => ["creature", "artifact", "enchantment", "planeswalker", "battle", "land"].includes(t));
           if (o.zone === "stack" && !after.pending && !after.stack.some((it) => it.objectId === id)) cc.add({ severity: "error", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: "spell resolved but the card is still in the stack zone", key: "stuck" });
-          else if (permanent && !o.isCopy && o.zone !== "battlefield") cc.add({ severity: "info", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: `permanent spell resolved but is now in ${o.zone} (legit if it died / was bounced / replaced at once; otherwise a bug)`, key: `perm->${o.zone}` });
+          else if (permanent && !o.isCopy && o.zone !== "battlefield" && !(o.zone === "exile" && o.onAdventure)) cc.add({ severity: "info", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: `permanent spell resolved but is now in ${o.zone} (legit if it died / was bounced / replaced at once; otherwise a bug)`, key: `perm->${o.zone}` });
           else if (!permanent && !o.isCopy && o.zone === "battlefield") cc.add({ severity: "suspicious", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: "instant / sorcery resolved and is on the battlefield", key: "spell->bf" });
           break;
         }
@@ -214,15 +217,18 @@ function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): G
     // "No visible effect." lines of the stack log (a resolution that left no trace at all)
     const groups = ks.stackLog(SPECTATOR).groups;
     for (const g of groups.slice(-2)) for (const l of g.lines) {
-      if (!l.text.includes("No visible effect")) continue;
+      if (!l.text.includes("No visible effect") && !l.text.includes("No legal target")) continue;
       const k = `${g.id}:${l.id}`; if (scannedLines.has(k)) continue; scannedLines.add(k);
       const r = l.item ? resolvingSource.get(l.item) : undefined;
       const so = r ? after.objects[r.source] : undefined;
       const card = so ? (so.token?.name ?? so.cardName) : "(unknown source)";
       const ab = so ? ctx.cards(so.cardName)?.kernel?.abilities?.find((a) => a.id === r!.ability) : undefined;
       // a trigger that opened a decision (scry, surveil, "you may", pick a land to return) shows no log line before it: not a finding; an "up to one target" / "may" ability with nothing to do is normal
-      const benign = after.pending?.prompt?.source?.card === card || before.pending?.prompt?.source?.card === card || NOISE.test(ab?.text ?? "");
-      cc.add({ severity: benign ? "info" : "suspicious", detector: benign ? "no_effect_decision" : "no_effect", card, seat: r ? after.objects[r.source]?.controller : undefined, turn: after.turn.number, at: at(), message: `${r?.kind ?? "ability"} resolved with "No visible effect": ${ab?.text ? ab.text.replace(/\s+/g, " ").slice(0, 140) : r?.ability ?? ""}`, key: `${r?.kind}|${ab?.text?.slice(0, 80) ?? r?.ability}` });
+      const benign = after.pending?.prompt?.source?.card === card || before.pending?.prompt?.source?.card === card || NOISE.test(ab?.text ?? "") || l.text.includes("No legal target"); // "No legal target": the ability asks for targets ("any number of", "up to") and none exist: normal
+      // a granted ability has an internal id ("ga:<granting object>:x"): name the granting card instead of leaking the id
+      const granted = /^ga:(#\d+):/.exec(r?.ability ?? "")?.[1];
+      const shown = ab?.text ? ab.text.replace(/\s+/g, " ").slice(0, 140) : granted ? `an ability granted by ${after.objects[granted]?.cardName ?? "a card that has left the game"}` : r?.ability ?? "";
+      cc.add({ severity: benign ? "info" : "suspicious", detector: benign ? "no_effect_decision" : "no_effect", card, seat: r ? after.objects[r.source]?.controller : undefined, turn: after.turn.number, at: at(), message: `${r?.kind ?? "ability"} resolved with "${l.text.replace(/.$/, "")}": ${shown}`, key: `${r?.kind}|${ab?.text?.slice(0, 80) ?? shown}` });
     }
     for (const v of checkInvariants(after, { cardCounts })) cc.add({ severity: v.severity, detector: "invariant", card: v.card, turn: after.turn.number, at: at(), message: `${v.code}: ${v.message}`, key: v.code });
     tm.checks += performance.now() - tChk;

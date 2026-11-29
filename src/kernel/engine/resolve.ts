@@ -76,6 +76,7 @@ function runAction(state: GameState, action: Action, ctx: EngineContext, answers
   r.s.decisionSeq += answers.length; // decision ids stay unique across the questions of one replayed action
   try {
     dispatch(r, action);
+    healAfterLoss(r);
     refreshTopLookers(r);
     return { state: r.s, events: r.events.slice(delivered), pending: viewOf(r.s.pending) };
   } catch (e) {
@@ -1415,7 +1416,7 @@ function resolveTop(r: Run): void {
   if (item.trigger?.lki && item.trigger.eventObj) r.s.lki[item.trigger.eventObj] = item.trigger.lki; // the object that left / died: "if it had counters", "put those counters"
   const src = tryObj(r, item.sourceId);
   r.s.priorityAfter = null;
-  emit(r, { type: "resolving", item: item.id, kind: item.kind, source: item.sourceId, ability: item.abilityId, controller: item.controller, ...(item.objectId ? { id: item.objectId } : {}), ...(item.count ? { count: item.count } : {}), left: r.s.stack.length }); // stack log: this item is now resolving
+  emit(r, { type: "resolving", item: item.id, kind: item.kind, source: item.sourceId, ability: item.abilityId, controller: item.controller, ...(item.objectId ? { id: item.objectId } : {}), ...(item.count ? { count: item.count } : {}), ...(item.parts.some((pt) => pt.specs.length) && item.parts.every((pt) => !Object.values(pt.targets).some((ids) => ids.length)) ? { noTargets: true } : {}), left: r.s.stack.length }); // stack log: this item is now resolving (noTargets: it asks for targets and none were chosen, e.g. "any number of target ..." with nothing to pick)
   let ok = legalizeTargets(r, item);
   const mutating = item.kind === "spell" && (item.cast?.paid ?? []).includes("mutate");
   if (!ok && mutating) ok = true; // 702.140b: a mutating spell whose target is illegal resolves as a creature spell
@@ -1556,6 +1557,34 @@ function continueExec(r: Run, ex: Exec, answerIn?: Choice): void {
   } else emit(r, { type: "ability_resolved", source: item.sourceId, kind: item.kind, item: item.id, left: r.s.stack.length });
   if (runCastNow(r)) return;
   finish(r);
+}
+
+/**
+ * 800.4 / 104.3: after any action, make sure nobody who has left the game is still asked to act. A lost player's open decision is dropped, a
+ * declaration they owed is cancelled, and priority goes to the next living player; if it was the lost player's own turn and nothing is on the
+ * stack, the turn ends right away (the game goes on with the next living player). Idempotent: a no-op while everything is consistent.
+ */
+function healAfterLoss(r: Run): void {
+  const lost = (id: PlayerId): boolean => !!r.s.players.find((p) => p.id === id)?.hasLost;
+  for (let guard = 0; guard < 50 && !r.s.gameOver; guard++) {
+    let dropped = false;
+    if (r.s.pending && lost(r.s.pending.player) && r.s.pending.ctx.t !== "replay") { r.s.pending = null; dropped = true; } // the answer can never come
+    if (r.s.pending) return;
+    const ex = r.s.combat?.expect;
+    if (ex?.kind === "attackers" && lost(ex.player)) { r.s.combat!.expect = null; dropped = true; } // the declaring player left: no attack, and their turn is over (below)
+    else if (ex?.kind === "blockers") {
+      const left = ex.players.filter((x) => !lost(x));
+      if (left.length !== ex.players.length) {
+        r.s.combat!.expect = left.length ? { kind: "blockers", players: left } : null;
+        if (!left.length) { r.s.combat!.expect = null; if (!lost(r.s.turn.active)) { openPriority(r, "declare_blockers"); continue; } dropped = true; } // every remaining blocker is gone: carry on with the step
+      }
+    }
+    if (r.s.combat?.expect) return;
+    if (!dropped && (r.s.priority === null || !lost(r.s.priority))) return;
+    if (lost(r.s.turn.active) && r.s.stack.length === 0) { advanceStep(r); continue; } // 800.4: the active player left the game, their turn ends
+    grantPriority(r, r.s.priority ?? r.s.priorityAfter ?? r.s.turn.active);
+    if (r.s.pending || (r.s.priority !== null && !lost(r.s.priority))) return;
+  }
 }
 
 function advanceStep(r: Run): void {

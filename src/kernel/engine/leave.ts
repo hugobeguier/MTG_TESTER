@@ -7,9 +7,11 @@
 //     controlled without a control-changing effect (Mind's Dilation / Bribery: it entered under their control) is exiled instead.
 //   - they are removed from combat (their attackers / blockers, and attackers that were attacking them).
 //   - turn order skips them (core.alive / nextPlayer already do); if it was their turn the turn ends (resolve.advanceStep).
-import { emit, moveObject, tick, type Run } from "./core";
+import { chars, emit, moveObject, tick, type Run } from "./core";
+import { promptForMay } from "../prompts";
 import { releaseUnexiled } from "./durable";
 import { invalidateIndex } from "./layers";
+import type { Step } from "../schema";
 import type { GameObject, PlayerId } from "./types";
 
 /** An object ceases to exist: out of every zone list, the stack, combat, effects and links. No events a trigger could see except `left_game`. */
@@ -38,6 +40,20 @@ export function leaveGame(r: Run, pid: PlayerId): void {
   const p = r.s.players.find((x) => x.id === pid);
   if (!p) return;
   const alivePlayers = r.s.players.filter((x) => !x.hasLost).map((x) => x.id);
+
+  // 0. 113.7a / 603.2: a trigger that already triggered keeps existing without its source. When its source is one of the leaving player's cards (their Aura granting
+  // "whenever this creature deals damage to an opponent, you may draw" to someone else's creature) the card is about to vanish, so the ability is frozen into the queued
+  // trigger (the delayed-trigger form: steps without a source). Only untargeted abilities: a targeted one cannot be frozen without choosing its targets.
+  for (const t of r.s.triggerQueue) {
+    if (t.delayed || t.controller === pid) continue;
+    const src = r.s.objects[t.sourceId];
+    const granter = /^ga:(#\d+):/.exec(t.abilityId)?.[1]; // an ability granted by another object's static ("ga:<granting object>:<ability>")
+    if (!src || !(src.owner === pid || (granter && r.s.objects[granter]?.owner === pid))) continue;
+    const ab = chars(r, src.id).abilities.find((x) => x.id === t.abilityId); // chars: includes granted abilities (ga:...)
+    if (!ab?.steps?.length || ab.targets?.length) continue;
+    const steps: Step[] = ab.optional ? [{ kind: "__may_sequence", steps: ab.steps, asker: t.controller, prompt: ab.prompt ?? promptForMay(t.label.split(":")[0] || "this ability", "use this ability") } as unknown as Step] : ab.steps;
+    t.delayed = { steps, targets: {} };
+  }
 
   // 1. spells and abilities on the stack: theirs cease to exist, and so does any spell whose card they own
   r.s.stack = r.s.stack.filter((i) => i.controller !== pid && !(i.objectId && r.s.objects[i.objectId]?.owner === pid));
