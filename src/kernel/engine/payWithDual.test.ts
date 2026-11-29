@@ -14,4 +14,13 @@ describe("payWith with a dual land listed before a mono-colored source", () => {
     expect(res.error).toBeUndefined();
     expect(t.obj(spell).zone).toBe("stack");
   });
+
+  it("casts {2}{G}{W}{W} with Sunpetal Grove + Brushland + Sungrass Prairie (filter land) + two colorless, whatever the order the colors are asked in", () => {
+    const t = realTable(["p1", "p2"]);
+    const picks = ["Sunpetal Grove", "Brushland", "Hall of Heliod's Generosity", "Rogue's Passage", "Sungrass Prairie"].map((n) => t.give("p1", n, "battlefield"));
+    const spell = t.give("p1", "Sigarda, Host of Herons", "hand");
+    const res = t.do({ type: "castSpell", player: "p1", cardId: spell, autoPay: true, payWith: picks });
+    expect(res.error).toBeUndefined();
+    expect(t.obj(spell).zone).toBe("stack");
+  });
 });

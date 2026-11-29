@@ -91,6 +91,10 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "sacrificed": return { seatId: seat(ev.player), message: `${P(ev.player)} sacrifices ${C(ev.id)}.` };
     case "discard": return { seatId: seat(ev.player), message: `${P(ev.player)} discards ${C(ev.id)}.` };
     case "mill": return { seatId: seat(ev.player), message: `${P(ev.player)} mills ${C(ev.id)}.` };
+    case "untap_none": return { message: num(ev.considered) > 0 ? `Nothing to untap: all ${plural(num(ev.considered), "permanent")} chosen ${num(ev.considered) === 1 ? "is" : "are"} already untapped.` : "Nothing to untap: no permanent matches." };
+    case "mutated": return { message: `${C(ev.card)} merges ${ev.over ? "over" : "under"} ${C(ev.id)} (mutate).` };
+    case "tap_none": return { message: `Nothing to tap: ${num(ev.considered) === 1 ? "the chosen permanent is" : `all ${num(ev.considered)} chosen permanents are`} already tapped.` };
+    case "mill_failed": return { seatId: seat(ev.player), message: `${P(ev.player)} has no cards left in their library: nothing to mill.` };
     case "draw": return { seatId: seat(ev.player), message: ev.hidden || !ev.id ? `${P(ev.player)} draws a card.` : `${P(ev.player)} draws ${C(ev.id)}.` };
     case "draw_failed": return { seatId: seat(ev.player), message: `${P(ev.player)} cannot draw (empty library).` };
     case "life_gain": return { seatId: seat(ev.player), message: `${P(ev.player)} gains ${num(ev.amount)} life.` };
@@ -147,7 +151,7 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "delayed_trigger_created": return { seatId: seat(ev.controller), message: `Delayed trigger created: ${str(ev.label) || `${C(ev.source)}: a delayed effect`}.` };
     case "trigger_removed": return { message: `${C(ev.source)}'s ability has no legal target and is removed.` };
     // a card returned to its owner's hand from the graveyard / exile (Heliod's ETB, Regrowth effects): no other event says so ("bounced" is the battlefield case)
-    case "zone_change": if (ev.to === "exile" && ev.from === "library") return { seatId: seat(ev.owner), message: `${P(ev.owner)} exiles ${C(ev.id)} from their library.` }; if (ev.to === "command") return { seatId: seat(ev.owner), message: `${C(ev.id)} is put into the command zone.` }; return ev.to === "hand" && (ev.from === "graveyard" || ev.from === "exile") && !ev.hidden ? { seatId: seat(ev.owner), message: `${C(ev.id)} returns from the ${str(ev.from)} to ${P(ev.owner)}'s hand.` } : undefined;
+    case "zone_change": if (ev.to === "exile" && ev.from === "library") return { seatId: seat(ev.owner), message: `${P(ev.owner)} exiles ${C(ev.id)} from their library.` }; if (ev.to === "library" && (ev.from === "graveyard" || ev.from === "exile") && !ev.hidden) return { seatId: seat(ev.owner), message: `${str(ev.name) || C(ev.id)} is put from the ${str(ev.from)} into ${P(ev.owner)}'s library.` }; if (ev.to === "command") return { seatId: seat(ev.owner), message: `${C(ev.id)} is put into the command zone.` }; return ev.to === "hand" && (ev.from === "graveyard" || ev.from === "exile") && !ev.hidden ? { seatId: seat(ev.owner), message: `${C(ev.id)} returns from the ${str(ev.from)} to ${P(ev.owner)}'s hand.` } : undefined;
     default: return undefined;
   }
 }

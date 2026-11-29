@@ -201,7 +201,7 @@ function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): G
           const types = ctx.cards(o.cardName)?.types ?? [];
           const permanent = types.some((t) => ["creature", "artifact", "enchantment", "planeswalker", "battle", "land"].includes(t));
           if (o.zone === "stack" && !after.pending && !after.stack.some((it) => it.objectId === id)) cc.add({ severity: "error", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: "spell resolved but the card is still in the stack zone", key: "stuck" });
-          else if (permanent && !o.isCopy && o.zone !== "battlefield" && !(o.zone === "exile" && o.onAdventure)) cc.add({ severity: "info", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: `permanent spell resolved but is now in ${o.zone} (legit if it died / was bounced / replaced at once; otherwise a bug)`, key: `perm->${o.zone}` });
+          else if (permanent && !o.isCopy && o.zone !== "battlefield" && !(o.zone === "exile" && o.onAdventure) && !o.mergedInto) cc.add({ severity: "info", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: `permanent spell resolved but is now in ${o.zone} (legit if it died / was bounced / replaced at once; otherwise a bug)`, key: `perm->${o.zone}` });
           else if (!permanent && !o.isCopy && o.zone === "battlefield") cc.add({ severity: "suspicious", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: "instant / sorcery resolved and is on the battlefield", key: "spell->bf" });
           break;
         }

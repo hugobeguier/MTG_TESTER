@@ -17,7 +17,7 @@ import { withCardDb } from "./carddb";
 import { castableFaces, playableFaces } from "./faces";
 import { baseChoices, isFreeOption, lifeCastLabel } from "./castopts";
 import { permissionsFor } from "./durable";
-import { attackProblem, blockProblem, defenderOptions, legalAttackers } from "./combat";
+import { attackProblem, blockProblem, defenderOptions, legalAttackers, requirementWaived } from "./combat";
 import { goadersOf, hostOf, mustAttack, restrictionsOf } from "./layers";
 import { doorCost, resolve, untapForManaProblem } from "./resolve";
 import { isManualPayer, manaAbilities, productionOfAbility } from "./mana";
@@ -299,7 +299,7 @@ function payTaps(state: GameState, r: Run, player: PlayerId, ctx: EngineContext)
 function attackDeclaration(r: Run, player: PlayerId, ctx: EngineContext): LegalAction {
   const defs = defenderOptions(r, player);
   const attackers = legalAttackers(r, player).map((id) => ({ id, defenders: defs.filter((d) => attackProblem(r, id, player, d) === null) }));
-  const must = attackers.filter((a) => mustAttack(r, a.id) || goadersOf(r, a.id).length > 0).map((a) => a.id);
+  const must = attackers.filter((a) => mustAttack(r, a.id) || goadersOf(r, a.id).length > 0).filter((a) => !requirementWaived(r, player, a.id, [], defs)).map((a) => a.id);
   // the smallest legal declaration: nothing, or just the creatures that must attack (first defender they may attack)
   const minimal: Action = { type: "declareAttackers", player, attackers: attackers.filter((a) => must.includes(a.id) && a.defenders.length).map((a) => ({ id: a.id, defender: a.defenders[0] })) };
   const ok = !resolve(r.s, minimal, ctx).error;

@@ -77,15 +77,26 @@ function attackDeclaration(a: LegalAction, state: GameState, ctx: EngineContext,
   const profile = memory.profiles?.[seat];
   const plan = planAttack(a, state, ctx, seat, { ...(memory.table ? { ledger: memory.table } : {}), ...(profile ? { profile } : {}) });
   // a declaration the engine refuses (an attack tax the seat cannot pay: "creatures can't attack you unless their controller pays ...") would be asked again for ever: try it, and send fewer attackers until it goes
-  let attackers = plan.attackers;
-  for (;;) {
+  // creatures that must attack ("attacks each combat if able", goad) always stay in: first the planned declaration plus every required creature, then fewer optional attackers, then the
+  // engine's own minimal declaration, then nobody; the last step cannot be refused, so the seat never asks again for ever
+  const must = new Set(a.mustAttack ?? []);
+  const defenderOf = (id: string): string | undefined => a.attackers?.find((x) => x.id === id)?.defenders[0];
+  const planned = [...plan.attackers];
+  for (const id of must) if (!planned.some((x) => x.id === id)) { const d = defenderOf(id); if (d) planned.push({ id, defender: d }); }
+  const tryOk = (attackers: Array<{ id: string; defender: string }>): Action | undefined => {
     const action: Action = { type: "declareAttackers", player: seat, attackers };
-    if (!attackers.length) return action;
     let ok = false;
     try { ok = !resolve(state, action, ctx).error; } catch { ok = true; }
-    if (ok) return action;
-    attackers = attackers.slice(0, -1);
+    return ok ? action : undefined;
+  };
+  const optional = planned.filter((x) => !must.has(x.id));
+  const forced = planned.filter((x) => must.has(x.id));
+  for (let n = optional.length; n >= 0; n--) {
+    const hit = tryOk([...forced, ...optional.slice(0, n)]);
+    if (hit) return hit;
   }
+  if (a.action) return a.action;
+  return { type: "declareAttackers", player: seat, attackers: [] };
 }
 
 function blockDeclaration(a: LegalAction, state: GameState, ctx: EngineContext, seat: PlayerId): Action {

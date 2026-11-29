@@ -13,7 +13,7 @@ import { protectedFrom } from "./protection";
 import type { ObjectFilter } from "../schema";
 import { attackerEntry, chars, defenderPlayer, emit, isSummoningSick, label, obj, parseManaCost, player, Reject, tick, tryObj, alive, type ParsedCost, type Run } from "./core";
 import { goadersOf, restrictionsOf } from "./layers";
-import { autoTapFor, costString, isManualPayer, payFromPool, poolShortfall } from "./mana";
+import { autoTapFor, costString, isManualPayer, payFromPool, poolShortfall, suggestTaps } from "./mana";
 import { effectivePool } from "./manapool";
 import { poolText } from "./payspec";
 import { durables } from "./durable";
@@ -125,6 +125,31 @@ function payTax(r: Run, pid: PlayerId, total: ParsedCost, a: { payWith?: ObjId[]
   emit(r, { type: "tax_paid", player: pid, what, cost: costString(total), why });
 }
 
+/** Adds the attack tax `id` owes for attacking `defender` into `into` (Propaganda family: "attacking you" with no explicit `protects` means the source's controller only); returns the reasons. */
+function attackTaxOf(r: Run, id: ObjId, defender: string, into: ParsedCost): string[] {
+  const why: string[] = [];
+  if (r.s.config.mirrorHeadless?.noAttackTax) return why;
+  for (const x of restrictionsOf(r, id)) if (x.kind === "attackTax" && covers(r, x.protects ?? "you", x.source, defender)) {
+    addCost(into, parseManaCost(x.cost));
+    why.push(`${label(r, x.source)}: pay ${x.cost} per creature attacking ${label(r, defender)}`);
+  }
+  return why;
+}
+
+/** "Attacks each combat if able" never forces a player to pay a cost (rule 508.1d): a creature whose every possible attack costs a tax the player cannot pay is not required to attack. */
+export function requirementWaived(r: Run, pid: PlayerId, id: ObjId, declared: Array<{ id: ObjId; defender: string }>, defs: string[]): boolean {
+  const options = defs.filter((d) => attackProblem(r, id, pid, d) === null && goadProblem(r, id, pid, d, defs) === null);
+  if (!options.length) return false;
+  for (const d of options) {
+    const total: ParsedCost = { generic: 0, colored: {}, x: 0, mv: 0 };
+    for (const at of declared) attackTaxOf(r, at.id, at.defender, total);
+    attackTaxOf(r, id, d, total);
+    if (total.mv === 0) return false; // an attack without a tax exists
+    if (suggestTaps(r, pid, total, 0) !== undefined) return false; // the tax can be paid
+  }
+  return true;
+}
+
 function bumpBatch(r: Run): number { r.batch = tick(r); return r.batch; }
 
 /** Applies a validated attack declaration. Returns the number of attackers. */
@@ -144,16 +169,11 @@ export function declareAttackers(r: Run, a: DeclareAttackers): number {
     if (!defs.includes(at.defender)) throw new Reject("illegal_attack", `${label(r, at.defender)} cannot be attacked by ${a.player}`);
     const why = attackProblem(r, at.id, a.player, at.defender) ?? goadProblem(r, at.id, a.player, at.defender, defs);
     if (why) throw new Reject("illegal_attack", why);
-    // Propaganda family: "attacking you" with no explicit `protects` means the source's controller only, never every defender
-    if (!r.s.config.mirrorHeadless?.noAttackTax) for (const x of restrictionsOf(r, at.id)) if (x.kind === "attackTax" && covers(r, x.protects ?? "you", x.source, at.defender)) {
-      addCost(tax, parseManaCost(x.cost));
-      const k = `${label(r, x.source)}: pay ${x.cost} per creature attacking ${label(r, at.defender)}`;
-      if (!taxWhy.includes(k)) taxWhy.push(k);
-    }
+    for (const k of attackTaxOf(r, at.id, at.defender, tax)) if (!taxWhy.includes(k)) taxWhy.push(k);
   }
-  // requirements: every creature that must attack and could attack something does
+  // requirements: every creature that must attack and could attack something does (unless the only way is paying a tax the player cannot pay)
   for (const id of legalAttackers(r, a.player)) {
-    if (mustAttackNow(r, id) && !seen.has(id)) throw new Reject("attack_requirement", `${label(r, id)} attacks each combat if able`);
+    if (mustAttackNow(r, id) && !seen.has(id) && !requirementWaived(r, a.player, id, a.attackers, defs)) throw new Reject("attack_requirement", `${label(r, id)} attacks each combat if able`);
   }
   payTax(r, a.player, tax, a, "attack", taxWhy.join("; "));
   const batch = bumpBatch(r);

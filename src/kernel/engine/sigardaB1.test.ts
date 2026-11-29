@@ -132,6 +132,16 @@ describe("granted triggers", () => {
     g.clean();
   });
 
+  it("Bear Umbra with every land already untapped says so instead of 'No visible effect'", () => {
+    const m = base(); lands(m, "p1", "Forest", "Forest", "Forest", "Forest"); const bear = m.give("p1", "Grizzly Bears", "battlefield");
+    m.give("p1", "Bear Umbra", "hand"); const g = new G(m); aura(g, "Bear Umbra", bear);
+    for (const id of g.find("Forest", "battlefield", "p1")) g.obj(id).tapped = false;
+    attack(g, bear);
+    expect(g.noEffect()).toEqual([]);
+    expect(g.ks.stackLog("p1").groups.flatMap((x) => x.lines.map((l) => l.text)).some((t) => t.includes("Nothing to untap"))).toBe(true);
+    g.clean();
+  });
+
   it("Snake Umbra: damage to an opponent lets you draw (not for damage to a creature)", () => {
     const m = base(); lands(m, "p1", "Forest", "Forest", "Forest"); const bear = m.give("p1", "Grizzly Bears", "battlefield"); m.give("p1", "Snake Umbra", "hand"); const g = new G(m);
     aura(g, "Snake Umbra", bear); expect(pw(g, bear)).toBe("3/3");

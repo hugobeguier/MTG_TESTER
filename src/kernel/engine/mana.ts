@@ -253,6 +253,18 @@ function deductGeneric(work: ManaPool, n: number, keep: Record<string, number>):
  * (the net gain): that cost is paid out of the mana made by the other sources.
  */
 export function autoTapFor(r: Run, pid: PlayerId, need0: ParsedCost, x: number, only?: ObjId[], exclude: ObjId[] = [], ctx?: SpendCtx, policy?: TapPolicy): boolean {
+  if (autoTapOrdered(r, pid, need0, x, only, exclude, ctx, policy)) return true;
+  // The greedy assignment depends on the order the colors are asked in (a filter land "{1}, {T}: Add {G}{W}" or a pain dual can be spent on the wrong color first): a failure is retried
+  // with the other orders of the colors (it commits nothing when it fails), so a payment that exists is found whatever order the cost was written in.
+  const keys = Object.keys(relaxColors(r, need0).colored);
+  if (keys.length < 2 || keys.length > 4) return false;
+  const orders: string[][] = [];
+  const permute = (rest: string[], acc: string[]): void => { if (!rest.length) { orders.push(acc); return; } rest.forEach((k, i) => permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...acc, k])); };
+  permute(keys, []);
+  return orders.slice(1).some((o) => autoTapOrdered(r, pid, need0, x, only, exclude, ctx, policy, o));
+}
+
+function autoTapOrdered(r: Run, pid: PlayerId, need0: ParsedCost, x: number, only: ObjId[] | undefined, exclude: ObjId[], ctx: SpendCtx | undefined, policy: TapPolicy | undefined, colorOrder?: string[]): boolean {
   const need = relaxColors(r, need0);
   type Src = { o: GameObject; a: Ability; pay?: number };
   const sources: Src[] = r.s.battlefield
@@ -303,7 +315,7 @@ export function autoTapFor(r: Run, pid: PlayerId, need0: ParsedCost, x: number, 
     }
     return false;
   };
-  for (const [c, n] of Object.entries(need.colored)) {
+  for (const [c, n] of colorOrder ? colorOrder.map((k) => [k, need.colored[k]] as const) : Object.entries(need.colored)) {
     while (poolNow()[c as ManaColor] < n) {
       if (!take((z) => { const pr = productionOfAbility(r, pid, z.a); return "fixed" in pr ? pr.fixed.includes(c as ManaColor) : "choose" in pr ? pr.choose.options.includes(c as ManaColor) : false; }, c as ManaColor)) return false;
     }

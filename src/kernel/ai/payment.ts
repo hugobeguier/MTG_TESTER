@@ -6,7 +6,7 @@
 //     when it would leave the AI at or below its life floor
 // Pure and deterministic: no randomness, no clock; the rehearsal costs a handful of `resolve` calls.
 import { resolve } from "../engine/resolve";
-import { suggestTaps, type TapPolicy } from "../engine/mana";
+import { autoTapFor, suggestTaps, type TapPolicy } from "../engine/mana";
 import { parseManaCost, type Run } from "../engine/core";
 import type { Action, EngineContext, GameState, ObjId, PlayerId } from "../engine/types";
 import type { ScriptEntry } from "./simulate";
@@ -60,9 +60,19 @@ export function planPayment(state: GameState, action: Action, ctx: EngineContext
   const tries: TapPolicy[] = [{ noOneShot: true, noHurt: true, keep }, { noOneShot: true, noHurt: life <= LIFE_FLOOR, keep }, { noHurt: true, keep }, { noHurt: life <= LIFE_FLOOR, keep }];
   for (const policy of tries) {
     const picks = suggestTaps(run, seat, need, 0, undefined, policy, exclude);
-    if (picks) return picks;
+    if (picks && engineCanPay(run, seat, need, picks, exclude)) return picks;
   }
-  return undefined;
+  return undefined; // nothing the engine can realise with an explicit list: the bare cast lets the engine choose the taps itself
+}
+
+/**
+ * The engine pays an explicit `payWith` list with its own greedy assignment (autoTapFor with `only`), which is not the policy order of the suggestion: filter lands ("{1}, {T}: Add {G}{W}",
+ * Sungrass Prairie) and pain duals can make a list that the policy found impossible for the engine to realise (CANNOT_PAY on a cast offered as legal). Rehearse exactly that call on a clone.
+ */
+function engineCanPay(run: Run, seat: PlayerId, need: ReturnType<typeof parseManaCost>, picks: ObjId[], exclude: ObjId[]): boolean {
+  if (!picks.length) return true;
+  const clone: Run = { s: structuredClone(run.s), events: [], defs: run.defs, ...(run.db ? { db: run.db } : {}), scanned: 0 };
+  try { return autoTapFor(clone, seat, need, 0, picks, exclude); } catch { return false; }
 }
 
 /** `action` with the planned sources attached (payWith + autoPay), or unchanged when there is nothing to plan. */

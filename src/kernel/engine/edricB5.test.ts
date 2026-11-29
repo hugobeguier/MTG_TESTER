@@ -85,6 +85,9 @@ describe("Sea-Dasher Octopus: mutate", () => {
     expect(g.find("Sea-Dasher Octopus", "battlefield").length).toBe(0); // the spell's card is not a second permanent
     expect(g.obj(bears).mutateStack?.length).toBe(2);
     expect(g.events.some((e) => (e as { type?: string }).type === "mutated")).toBe(true);
+    const lines = g.ks.stackLog("p1").groups.flatMap((x) => x.lines.map((l) => l.text)); // an honest log: it merges, it is not "now in exile"
+    expect(lines.some((l) => /merges over/.test(l))).toBe(true);
+    expect(lines.some((l) => /now in exile/.test(l))).toBe(false);
   });
   it("under: keeps the original's name, but has the Octopus's abilities", () => {
     const { g, bears, oct } = setup();

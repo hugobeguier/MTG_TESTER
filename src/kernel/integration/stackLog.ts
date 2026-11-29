@@ -336,6 +336,7 @@ export class StackLogBuilder {
       const where = this.opts.where?.(str(ev.id));
       const name = this.C(ev.id);
       if (where === "battlefield") text = `${name} resolves and enters the battlefield.`;
+      else if (where === "merged") text = `${name} resolves and merges with its target.`;
       else if (where === "graveyard") text = `${name} resolves and goes to the graveyard.`;
       else if (where) text = `${name} resolves (now in ${where}).`;
       else text = `${name} resolves.`;

@@ -317,7 +317,7 @@ const STEPS: Record<string, StepSpec> = {
       for (const pid of players(r, ex.env, step)) {
         for (let i = 0; i < n; i++) {
           const id = player(r, pid).library[0];
-          if (!id) break;
+          if (!id) { emit(r, { type: "mill_failed", player: pid, missing: n - i }); break; } // an honest log line instead of "No visible effect"
           moveObject(r, id, "graveyard");
           emit(r, { type: "mill", player: pid, id });
           r.s.turnLog.push({ type: "mill", player: pid, id, ts: r.s.clock });
@@ -333,11 +333,14 @@ const STEPS: Record<string, StepSpec> = {
   tap_target: {
     fields: ["target", "all", "filter"],
     run: (r, ex, step) => {
+      let n = 0, seen = 0;
       for (const t of (step.all ? objectsMatching(r, (step.filter ?? {}) as ObjectFilter, ex.env) : refs(r, ex.env, step))) { // all + filter = a group ("tap all creatures your opponents control")
-        if (r.entering?.id === t) { r.entering.tapped = true; continue; } // "enters tapped" decided while it is entering
+        seen++;
+        if (r.entering?.id === t) { r.entering.tapped = true; n++; continue; } // "enters tapped" decided while it is entering
         const o = tryObj(r, t);
-        if (o && o.zone === "battlefield" && !o.tapped) { o.tapped = true; emit(r, { type: "tap", id: t }); }
+        if (o && o.zone === "battlefield" && !o.tapped) { o.tapped = true; n++; emit(r, { type: "tap", id: t }); }
       }
+      if (!n && seen) emit(r, { type: "tap_none", considered: seen }); // honest log line: it was already tapped
       return "done";
     }
   },
@@ -345,7 +348,9 @@ const STEPS: Record<string, StepSpec> = {
     fields: ["target", "all", "filter"],
     run: (r, ex, step) => {
       const ids = step.all ? objectsMatching(r, (step.filter ?? {}) as ObjectFilter, ex.env) : refs(r, ex.env, step);
-      for (const t of ids) { const o = tryObj(r, t); if (o && o.zone === "battlefield" && o.tapped) untapObject(r, o); }
+      let n = 0;
+      for (const t of ids) { const o = tryObj(r, t); if (o && o.zone === "battlefield" && o.tapped) { n++; untapObject(r, o); } }
+      if (!n) emit(r, { type: "untap_none", considered: ids.length }); // honest log line: nothing was tapped (Bear Umbra with every land untapped)
       return "done";
     }
   },

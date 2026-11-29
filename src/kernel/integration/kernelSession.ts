@@ -213,7 +213,7 @@ export class KernelSession {
   stackLog(viewer: PlayerId): StackLogBuilder { let b = this.stackLogs.get(viewer); if (!b) { b = this.newStackLog(); this.stackLogs.set(viewer, b); } return b; }
   private newStackLog(): StackLogBuilder {
     return new StackLogBuilder({
-      where: (id) => (id ? this.st.objects[id]?.zone : undefined),
+      where: (id) => { const o = id ? this.st.objects[id] : undefined; return o?.mergedInto ? "merged" : o?.zone; }, // a mutate spell merged into its target is no longer anywhere itself
       textOf: (id) => { const o = id ? this.st.objects[id] : undefined; if (!o) return undefined; const n = o.token?.name ?? o.cardName; return this.opts.display?.(n)?.oracleText ?? this.ctx.db?.card(n)?.oracle ?? this.ctx.cards(n)?.kernel?.abilities?.map((x) => x.text).filter(Boolean).join("\n"); }
     });
   }
