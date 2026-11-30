@@ -35,6 +35,8 @@ export function TurnIndicator(props: IndicatorInput) {
       <div className={`turn-status${v.humanPriority ? " is-mine" : ""}`} data-testid="turn-status" role="status" aria-live="polite" aria-atomic="true">
         <strong>{v.status}</strong>
         {v.stackLine ? <span className="turn-stack">{v.stackLine}</span> : null}
+        {v.explainLine ? <span className="turn-explain" data-testid="turn-explain">{v.explainLine}</span> : null}
+        {v.passHint ? <span className="turn-pass-hint">{v.passHint}</span> : null}
       </div>
     </div>
   );

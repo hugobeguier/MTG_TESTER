@@ -19,9 +19,17 @@ export interface WindowVerdict {
 
 const RESPONSE_KINDS = new Set<LegalAction["kind"]>(["castSpell", "activateAbility", "turnFaceUp", "castPrepared"]);
 
+/** an "activated" ability whose whole effect is adding mana (a Treasure, a conditional mana rock): a mana ability in the rules, never an answer to the stack */
+export function isManaOnlyAbility(label: string): boolean {
+  const text = label.includes(": ") ? label.slice(label.indexOf(": ") + 2) : label;
+  const colon = text.indexOf(":");
+  const effect = colon >= 0 ? text.slice(colon + 1).trim() : text.trim();
+  return /^add\b/i.test(effect) && !/\btarget\b/i.test(effect);
+}
+
 /** does the human have anything to do besides passing and tapping for mana? (a land drop only counts on their own empty-stack turn) */
 export function hasResponse(legal: LegalAction[], ownEmptyStack: boolean): boolean {
-  return legal.some((a) => (RESPONSE_KINDS.has(a.kind) && !a.isMana) || (ownEmptyStack && a.kind === "playLand"));
+  return legal.some((a) => (RESPONSE_KINDS.has(a.kind) && !a.isMana && !(a.kind === "activateAbility" && isManaOnlyAbility(a.label))) || (ownEmptyStack && a.kind === "playLand"));
 }
 
 function targetsMe(s: GameState, human: PlayerId, item: GameState["stack"][number]): boolean {

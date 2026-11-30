@@ -18,6 +18,7 @@ import { chooseAiAction, freshMemory, quickAiAction, type AiMemory } from "./ker
 import { adoptMemory, fromWire, toWire, type AiRunner } from "./kernelAiWork";
 import { freshLedger, observeTable, type TableLedger } from "@/kernel/ai/table";
 import { evaluateWindow, hasResponse, type WindowVerdict } from "./kernelStops";
+import { buildPriorityExplain, type PriorityExplain } from "./priorityExplain";
 import { DEFAULT_STOP_SETTINGS, stopKey, type PriorityStopSettings } from "@/lib/priorityStops";
 import { toggleYield, type SeatYield } from "@/engine/yieldPolicy";
 import { stackSession, type StackIndex } from "./tokenStacks";
@@ -977,6 +978,14 @@ export class KernelGameController {
     if (s.pending || s.combat?.expect || s.priority !== this.human) return undefined;
     const v = this.windowVerdict();
     return v.stop ? v.reason : undefined;
+  }
+
+  /** why the human is stopped and what they can respond with (undefined when not stopped); the table prints it so a stop is never a mystery */
+  priorityExplain(): PriorityExplain | undefined {
+    const s = this.ks.state;
+    if (s.pending || s.combat?.expect || s.priority !== this.human) return undefined;
+    const v = this.windowVerdict();
+    return buildPriorityExplain(s, this.legalNow(), v, this.human, !v.stop && !this.needsStep());
   }
 
   stops(): PriorityStopSettings { return this.stopSettings; }

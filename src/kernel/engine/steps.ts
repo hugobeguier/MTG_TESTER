@@ -224,7 +224,7 @@ export const refs = (r: Run, env: Env, step: Step, key = "target"): string[] => 
 const STEPS: Record<string, StepSpec> = {
   draw_cards: {
     fields: ["amount", "who"],
-    run: (r, ex, step) => { const n = qty(r, ex.env, step); for (const p of players(r, ex.env, step)) drawCards(r, p, n); return "done"; }
+    run: (r, ex, step) => { const n = qty(r, ex.env, step); for (const p of players(r, ex.env, step)) { if (n <= 0) emit(r, { type: "zero_amount", what: "cards", player: p }); else drawCards(r, p, n); } return "done"; } // zero: an honest log line instead of "No visible effect"
   },
   life_change: {
     fields: ["lifeDelta", "amount", "who", "lose"],
@@ -232,7 +232,7 @@ const STEPS: Record<string, StepSpec> = {
       const raw = step.lifeDelta !== undefined ? evalQuantity(r, step.lifeDelta as never, ex.env) : qty(r, ex.env, step, "amount", 0);
       const delta = step.lose ? -Math.abs(raw) : raw;
       let lost = 0;
-      for (const p of players(r, ex.env, step)) { const before = player(r, p).life; changeLife(r, ex.env, p, delta); if (delta < 0) lost += Math.max(0, before - player(r, p).life); }
+      for (const p of players(r, ex.env, step)) { const before = player(r, p).life; if (delta === 0) emit(r, { type: "zero_amount", what: step.lose ? "life_loss" : "life", player: p }); changeLife(r, ex.env, p, delta); if (delta < 0) lost += Math.max(0, before - player(r, p).life); }
       if (delta < 0) ex.env.lastLifeLost = lost; // "you gain life equal to the life lost this way" (all players together)
       return "done";
     }
@@ -462,6 +462,7 @@ const STEPS: Record<string, StepSpec> = {
       env.created = [];
       for (const pid of players(r, env, step)) {
         // the creation is ONE event ("tokens would be created"): replacement effects see all of it at once
+        if (n <= 0) emit(r, { type: "zero_amount", what: "tokens", player: pid, name: def.name });
         const ev = applyReplacements(r, { kind: "tokens", player: pid, groups: n > 0 ? [{ def, count: n, tapped: !!step.tokenTapped }] : [] });
         if (!ev.cancelled && ev.kind === "tokens") for (const g of ev.groups) for (let i = 0; i < g.count; i++) createToken(r, pid, g.def, !!g.tapped, env.created);
         runAfter(r, ev);
@@ -619,7 +620,7 @@ export function addPlayerCounters(r: Run, pids: string[], kind: string, n: numbe
     const p = player(r, pid);
     const counters = (p.counters ??= {});
     counters[kind] = Math.max(0, (counters[kind] ?? 0) + n);
-    emit(r, { type: "player_counters", player: pid, kind, amount: n });
+    emit(r, { type: "player_counters", player: pid, kind, amount: n, total: counters[kind] });
   }
 }
 

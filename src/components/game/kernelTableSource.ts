@@ -11,6 +11,7 @@ import type { Choice } from "@/kernel/engine/types";
 import type { PriorityStopSettings } from "@/lib/priorityStops";
 import type { VisibleCard } from "@/lib/types";
 import type { KernelGameController } from "./kernelController";
+import type { PriorityExplain } from "./priorityExplain";
 
 export type CardAction = { id: string; label: string; title?: string };
 
@@ -34,6 +35,7 @@ export interface KernelTableSource {
   /** the "L" stack / trigger log as this seat may see it (the host's live builder, or a friend's read-only copy); undefined when there is none */
   stackLogView(): StackLogView | undefined;
   stops(): PriorityStopSettings;
+  priorityExplain(): PriorityExplain | undefined;
   isYielding(): boolean;
   isHoldArmed(): boolean;
   manaChoice(): { cardName: string; choices: never[]; hints: Record<string, string> } | undefined;
@@ -67,6 +69,8 @@ export interface KernelSeatUi {
   stops: PriorityStopSettings;
   yielding: boolean;
   holdArmed: boolean;
+  /** why the seat is stopped at a priority window and what it can respond with */
+  priorityExplain?: PriorityExplain;
   manaChoice?: { cardName: string; choices: never[]; hints: Record<string, string> };
   commanderCast: { castable: boolean; cardId?: string; reason?: string };
   cardActions: Record<string, CardAction[]>;
@@ -107,7 +111,9 @@ export function buildSeatUi(c: KernelGameController, host?: { thinking?: string 
   const mana = c.manaChoice();
   const degraded = c.degradedWhy();
   const art = c.decisionSourceArt();
+  const explain = c.priorityExplain();
   return {
+    ...(explain ? { priorityExplain: explain } : {}),
     human: c.human, ...(thinking ? { thinking } : {}), ...(degraded ? { degraded } : {}), phase: c.turnPhase(),
     ...(boardPick ? { boardPick } : {}), handHints: c.handHints(), paying: c.paying(), stackFeed: c.stackFeed(), stops: c.stops(),
     yielding: c.isYielding(), holdArmed: c.isHoldArmed(), ...(mana ? { manaChoice: mana } : {}), commanderCast: c.commanderCast(), cardActions,

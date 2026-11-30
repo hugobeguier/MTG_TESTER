@@ -344,7 +344,10 @@ export function countLog(r: Run, event: string, q: QCtx, filter?: ObjectFilter, 
       if (f.types && !f.types.every((t) => (e.types ?? []).includes(t.toLowerCase()))) return false;
       if (f.notTypes && f.notTypes.some((t) => (e.types ?? []).includes(t.toLowerCase()))) return false;
       if (f.token !== undefined && !!e.token !== f.token) return false;
-      const extra = Object.keys(f).filter((k) => !["types", "notTypes", "token"].includes(k));
+      // the entry's player is the controller of the object when it entered / died ("under your control")
+      if (f.controller === "you" && e.player !== q.controller) return false;
+      if (f.controller === "opponent" && (e.player === undefined || e.player === q.controller)) return false;
+      const extra = Object.keys(f).filter((k) => !["types", "notTypes", "token", "controller"].includes(k) || (k === "controller" && f.controller !== "you" && f.controller !== "opponent"));
       if (extra.length) throw new Unsupported(`filter:${extra[0]}@turn_log`);
     }
     return true;

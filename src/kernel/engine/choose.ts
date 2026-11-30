@@ -146,7 +146,7 @@ export const chooseStep: StepSpec = {
       // behold (CR 701.4x): choose a permanent you control OR reveal a card from your hand: a card chosen in the hand is revealed
       if (step.behold) { const shown = ids.filter((id) => tryObj(r, id)?.zone === "hand"); if (shown.length) revealCards(r, chooser, shown, env.source); }
     };
-    if (cands.length === 0 || max === 0) { count_([]); return "done"; }
+    if (cands.length === 0 || max === 0) { count_([]); if (optionalCount) emit(r, { type: "choose_none", player: chooser, why: "no_candidates" }); return "done"; } // honest log line instead of "No visible effect"
     if (min === max && max === cands.length) { count_(cands); return "done"; } // nothing to choose
     const spec: AskSpec = {
       kind: "choose_cards", player: chooser,
@@ -157,6 +157,7 @@ export const chooseStep: StepSpec = {
     if ("ask" in d) return d;
     count_(d.ids);
     emit(r, { type: "cards_chosen", player: chooser, count: d.ids.length });
+    if (optionalCount && d.ids.length === 0) emit(r, { type: "choose_none", player: chooser, why: "chose_none" });
     return "done";
   }
 };

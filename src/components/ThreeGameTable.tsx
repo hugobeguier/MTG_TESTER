@@ -1,6 +1,7 @@
 "use client";
 
 import { BatchMarkerControl } from "./game/BatchMarkerControl";
+import { explainLine, type PriorityExplain } from "./game/priorityExplain";
 import {
   Component,
   useCallback,
@@ -280,6 +281,8 @@ interface ThreeGameTableProps {
   /** Kernel mode: hand card ids that can be cast / played right now (a glow) and the reason shown on the others */
   kernelCastableIds?: string[];
   kernelHandReasons?: Record<string, string>;
+  /** kernel: why the human's priority window stopped and what they can respond with (undefined = not stopped) */
+  kernelPriorityExplain?: PriorityExplain;
   // Kernel mode: whether the commander in the command zone can be cast right now (timing + full cost incl. tax from sources and/or the pool). Castable -> it can be dragged onto the battlefield like a hand card.
   kernelCommanderCast?: { castable: boolean; cardId?: string; reason?: string };
   /** Kernel mode: extra buttons for a card's detail view (turn face up, cast prepared, flashback / alternative-cost casts) that only the kernel lists, and what they do */
@@ -345,6 +348,8 @@ interface StackDockProps {
   canRespondSelected: boolean;
   onPass?: () => void;
   passLabel?: string;
+  /** kernel: the stop reason + responses (printed under "You have priority.") */
+  explain?: PriorityExplain;
   onRespond?: () => void;
   onRespondSelected?: () => void;
   onResolveTrigger?: () => void;
@@ -448,6 +453,7 @@ function StackDock(props: StackDockProps) {
           <span className={props.humanHasPriority && hasPrompts ? "stack-respond-now" : undefined}>
             {props.humanHasPriority ? (hasPrompts ? "Your chance to respond, before the choice appears." : "You have priority.") : `${props.seats.find((seat) => seat.id === props.prioritySeatId)?.name ?? "An agent"} has priority.`}
           </span>
+          {props.humanHasPriority && props.explain ? <span className="stack-dock-explain" data-testid="stack-dock-explain">{explainLine(props.explain)}</span> : null}
           <div className="stack-dock-buttons">
             <button type="button" className="stack-dock-pass" title={props.passLabel ? "Pass priority (Space): passes once; the game moves on only when every player passes in turn" : "Pass priority (Space)"} disabled={!props.humanHasPriority} onClick={props.onPass}>{props.passLabel ?? "Pass Priority"}</button>
             <button type="button" disabled={!props.humanHasPriority || !props.canRespondSelected} onClick={props.onRespondSelected}>Respond Selected</button>
@@ -1944,6 +1950,7 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
           pendingDecisionSeatId={props.kernelWaiting?.seatId}
           pendingKind={props.kernelWaiting?.kind}
           gameOver={props.session.status === "complete"}
+          explainLine={props.kernelPriorityExplain ? explainLine(props.kernelPriorityExplain) : undefined}
         />
         {props.kernelHudExtras}
       </div>
@@ -2229,6 +2236,7 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
         canRespondSelected={Boolean(props.selectedCardCanRespond)}
         onPass={props.onPassPriority}
         passLabel={props.kernelTurnNumber !== undefined ? "Pass priority (Space)" : undefined}
+        explain={props.kernelPriorityExplain}
         onRespond={props.onRespond}
         onRespondSelected={props.onRespondWithSelectedCard}
         onResolveTrigger={props.onResolvePendingTrigger}

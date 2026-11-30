@@ -746,7 +746,8 @@ function paymentPlan(r: Run, d: Draft, a: Ability | undefined): PaymentPlan | un
 
 function commitDraft(r: Run, d: Draft, a: Ability | undefined): void {
   const pid = d.player;
-  const src = obj(r, d.sourceId);
+  // a delayed trigger outlives its source ("sacrifice it at end of combat" from a decayed token that already died): the object is only read by spells / activations
+  const src = d.kind === "triggered" ? (tryObj(r, d.sourceId) as GameObject) : obj(r, d.sourceId);
   let spellCard: GameObject | undefined;
   let paidCosts: ReturnType<typeof payAbilityCosts> | undefined;
   let spend: SpendCtx | undefined;

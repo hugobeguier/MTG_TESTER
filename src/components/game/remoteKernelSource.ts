@@ -12,6 +12,7 @@ import { canConfirm, confirmLabel, selectionHint } from "./kernelDecisionView";
 import type { TableState } from "@/kernel/integration/tableState";
 import type { VisibleCard } from "@/lib/types";
 import type { CardAction, KernelTableSource } from "./kernelTableSource";
+import type { PriorityExplain } from "./priorityExplain";
 
 /** may return a Promise resolving to an error text when the intent could not be delivered to the host; the table toasts it instead of swallowing the click */
 export type KernelIntentSend = (name: string, args: unknown[]) => unknown;
@@ -83,6 +84,7 @@ export class RemoteKernelSource implements KernelTableSource {
   stackFeed = (): StackFeedEntry[] => this.ui?.stackFeed ?? [];
   stackLogView = () => this.snap.stackLog;
   stops = (): PriorityStopSettings => this.ui?.stops ?? DEFAULT_STOP_SETTINGS;
+  priorityExplain = (): PriorityExplain | undefined => this.ui?.priorityExplain;
   isYielding = (): boolean => this.ui?.yielding ?? false;
   isHoldArmed = (): boolean => this.ui?.holdArmed ?? false;
   manaChoice = () => this.ui?.manaChoice;

@@ -140,6 +140,7 @@ export function steps7(base: Record<string, StepSpec>): void {
       if (step.linkExile) { addLink(r, env.source, t, env.item.trigger?.sourceTs); (env.linkedNow ??= []).push(t); }
       if (dur === "while_source_on_battlefield" && srcObj) addDurable(r, { owner: env.controller, source: env.source, expires: { ev: "never" }, unexile: { objectId: t, objectTs: after.timestamp, sourceId: env.source, sourceTs: srcObj.timestamp } });
     }
+    if (exiled === 0 && !(step.filter && !step.target) && refs(r, env, step).length > 0) emit(r, { type: "move_none", why: "gone", targeted: true, ids: refs(r, env, step).filter((t) => tryObj(r, t)?.zone === "exile" || (!!tryObj(r, t) && tryObj(r, t)!.zone !== "stack")) }); // the target (a myriad token that died in combat) is already gone: an honest log line
     setResult(env, step.id, exiled);
     return "done";
   });

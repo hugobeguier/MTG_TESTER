@@ -106,6 +106,7 @@ function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): G
   const recentLabels: string[] = [];
   const scannedLines = new Set<string>();
   const resolvingSource = new Map<string, { source: string; ability: string; kind: string }>();
+  const delayedLabels = new Map<string, string>(); // stack item -> the label of a delayed trigger ("Scurry of Squirrels: at the beginning of the end of combat, exile ..."), so a finding names it instead of "delayed"
 
   const describe = (a: Action, acts: ReturnType<KernelSession["legal"]>): string => {
     const hit = acts.find((x) => x.action === a);
@@ -221,7 +222,7 @@ function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): G
           break;
         }
         case "etb": { const o = id ? after.objects[id] : undefined; if (o && !o.token) { const u = useOf(o.owner, o.cardName); if (u) u.etb++; } break; }
-        case "trigger_on_stack": { const o = typeof ev.source === "string" ? after.objects[ev.source] : undefined; if (o && !o.token) { const u = useOf(o.owner, o.cardName); if (u) u.trig++; } break; }
+        case "trigger_on_stack": { if (ev.delayed === true && typeof ev.item === "string" && typeof ev.label === "string") delayedLabels.set(ev.item, ev.label); const o = typeof ev.source === "string" ? after.objects[ev.source] : undefined; if (o && !o.token) { const u = useOf(o.owner, o.cardName); if (u) u.trig++; } break; }
         case "ability_activated": { const o = typeof ev.source === "string" ? after.objects[ev.source] : undefined; if (o && !o.token) { const u = useOf(o.owner, o.cardName); if (u) u.act++; } break; }
         case "resolving": if (typeof ev.item === "string") resolvingSource.set(ev.item, { source: String(ev.source ?? ""), ability: String(ev.ability ?? ""), kind: String(ev.kind ?? "") }); break;
         default: break;
@@ -242,7 +243,8 @@ function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): G
       const benign = after.pending?.prompt?.source?.card === card || before.pending?.prompt?.source?.card === card || NOISE.test(ab?.text ?? "") || l.text.includes("No legal target"); // "No legal target": the ability asks for targets ("any number of", "up to") and none exist: normal
       // a granted ability has an internal id ("ga:<granting object>:x"): name the granting card instead of leaking the id
       const granted = /^ga:(#\d+):/.exec(r?.ability ?? "")?.[1];
-      const shown = ab?.text ? ab.text.replace(/\s+/g, " ").slice(0, 140) : granted ? `an ability granted by ${after.objects[granted]?.cardName ?? "a card that has left the game"}` : r?.ability ?? "";
+      const delayedLabel = r?.ability === "delayed" && l.item ? delayedLabels.get(l.item) : undefined;
+      const shown = delayedLabel ? `a delayed trigger, ${delayedLabel}` : ab?.text ? ab.text.replace(/\s+/g, " ").slice(0, 140) : granted ? `an ability granted by ${after.objects[granted]?.cardName ?? "a card that has left the game"}` : r?.ability ?? "";
       cc.add({ severity: benign ? "info" : "suspicious", detector: benign ? "no_effect_decision" : "no_effect", card, seat: r ? after.objects[r.source]?.controller : undefined, turn: after.turn.number, at: at(), message: `${r?.kind ?? "ability"} resolved with "${l.text.replace(/.$/, "")}": ${shown}`, key: `${r?.kind}|${ab?.text?.slice(0, 80) ?? shown}` });
     }
     for (const v of checkInvariants(after, { cardCounts })) cc.add({ severity: v.severity, detector: "invariant", card: v.card, turn: after.turn.number, at: at(), message: `${v.code}: ${v.message}`, key: v.code });

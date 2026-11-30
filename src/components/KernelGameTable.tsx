@@ -169,6 +169,7 @@ export function KernelGameTable({ controller, onBack, group, remote = false, tim
         hoverLogCards
         kernelCastableIds={hints.castable}
         kernelHandReasons={hints.reasons}
+        kernelPriorityExplain={controller.priorityExplain()}
         kernelCommanderCast={controller.commanderCast()}
         kernelCardActions={(id) => controller.cardActions(id)}
         onKernelCardAction={onKernelCardAction}

@@ -98,8 +98,17 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
       if (ev.why === "empty_zone") return { seatId: seat(ev.player), message: `${P(ev.player)}'s ${str(ev.zone)} is empty: nothing ${ev.to === "exile" ? "exiled" : "moved"}.` };
       const ids = Array.isArray(ev.ids) ? (ev.ids as string[]) : [];
       const from = str(ev.from) || "battlefield";
+      if (ev.targeted === true) return { message: ids.length ? `${ids.map((i) => C(i)).join(" and ")} is no longer where it was: nothing happens.` : "The target is already gone: nothing happens." };
       return { message: ids.length ? `${ids.map((i) => C(i)).join(" and ")} is no longer on the ${from}: nothing happens.` : "The card it was following already left: nothing happens." };
     }
+    case "became_copy": return { message: `${str(ev.was) || C(ev.id)} becomes a copy of ${str(ev.name) || C(ev.of)}${ev.untilEot === true ? " until end of turn" : ""}.` };
+    case "choose_none": return { seatId: seat(ev.player), message: ev.why === "no_candidates" ? `${P(ev.player)} has nothing to choose: none chosen.` : `${P(ev.player)} chooses none.` };
+    case "zero_amount": {
+      if (ev.what === "copies") return { seatId: seat(ev.player), message: "The number of copies is 0 (storm counts the spells cast before this one this turn): no copies are made." };
+      const what = ev.what === "tokens" ? `${str(ev.name) || "tokens"} tokens` : ev.what === "cards" ? "cards" : ev.what === "life_loss" ? "life lost" : "life";
+      return { seatId: seat(ev.player), message: `${P(ev.player)}: the amount is 0, so no ${what}${ev.what === "tokens" ? " are created" : ev.what === "cards" ? " are drawn" : ev.what === "life_loss" ? "" : " is gained"}.` };
+    }
+    case "player_counters": return num(ev.amount) !== 0 ? { seatId: seat(ev.player), message: `${P(ev.player)} ${num(ev.amount) > 0 ? `gets ${plural(num(ev.amount), `${str(ev.kind)} counter`)}` : `loses ${plural(-num(ev.amount), `${str(ev.kind)} counter`)}`}${typeof ev.total === "number" ? ` (now ${ev.total})` : ""}.` } : undefined;
     case "mill_failed": return { seatId: seat(ev.player), message: `${P(ev.player)} has no cards left in their library: nothing to mill.` };
     case "draw": return { seatId: seat(ev.player), message: ev.hidden || !ev.id ? `${P(ev.player)} draws a card.` : `${P(ev.player)} draws ${C(ev.id)}.` };
     case "draw_failed": return { seatId: seat(ev.player), message: `${P(ev.player)} cannot draw (empty library).` };
@@ -157,7 +166,7 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "delayed_trigger_created": return { seatId: seat(ev.controller), message: `Delayed trigger created: ${str(ev.label) || `${C(ev.source)}: a delayed effect`}.` };
     case "trigger_removed": return { message: `${C(ev.source)}'s ability has no legal target and is removed.` };
     // a card returned to its owner's hand from the graveyard / exile (Heliod's ETB, Regrowth effects): no other event says so ("bounced" is the battlefield case)
-    case "zone_change": if (ev.to === "exile" && ev.from === "library") return { seatId: seat(ev.owner), message: `${P(ev.owner)} exiles ${C(ev.id)} from their library.` }; if (ev.to === "library" && (ev.from === "graveyard" || ev.from === "exile") && !ev.hidden) return { seatId: seat(ev.owner), message: `${str(ev.name) || C(ev.id)} is put from the ${str(ev.from)} into ${P(ev.owner)}'s library.` }; if (ev.to === "command") return { seatId: seat(ev.owner), message: `${C(ev.id)} is put into the command zone.` }; return ev.to === "hand" && (ev.from === "graveyard" || ev.from === "exile") && !ev.hidden ? { seatId: seat(ev.owner), message: `${C(ev.id)} returns from the ${str(ev.from)} to ${P(ev.owner)}'s hand.` } : undefined;
+    case "zone_change": if (ev.to === "exile" && ev.from === "graveyard") return { seatId: seat(ev.owner), message: `${str(ev.name) || C(ev.id)} is exiled from ${P(ev.owner)}'s graveyard.` }; if (ev.to === "exile" && ev.from === "library") return { seatId: seat(ev.owner), message: `${P(ev.owner)} exiles ${C(ev.id)} from their library.` }; if (ev.to === "library" && (ev.from === "graveyard" || ev.from === "exile") && !ev.hidden) return { seatId: seat(ev.owner), message: `${str(ev.name) || C(ev.id)} is put from the ${str(ev.from)} into ${P(ev.owner)}'s library.` }; if (ev.to === "command") return { seatId: seat(ev.owner), message: `${C(ev.id)} is put into the command zone.` }; return ev.to === "hand" && (ev.from === "graveyard" || ev.from === "exile") && !ev.hidden ? { seatId: seat(ev.owner), message: `${C(ev.id)} returns from the ${str(ev.from)} to ${P(ev.owner)}'s hand.` } : undefined;
     default: return undefined;
   }
 }

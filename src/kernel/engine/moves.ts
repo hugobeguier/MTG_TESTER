@@ -103,6 +103,7 @@ export const moveStep: StepSpec = {
       const gy = typeof step.what === "string" ? /^graveyard_of_(t\d+)$/.exec(step.what) : null;
       if (gy) { for (const p of targetPlayers(r, env, gy[1])) emit(r, { type: "move_none", why: "empty_zone", player: p, zone: "graveyard", to }); }
       else if (step.what === "__c" || step.target === "__c") emit(r, { type: "move_none", why: "gone", ids: (env.targets.__c ?? []).filter((id) => !!tryObj(r, id)), from: (step.from ?? step.moveFrom) as string | undefined });
+      else { const tk = (typeof step.what === "string" && /^t\d+$/.test(step.what) ? step.what : typeof step.target === "string" && /^t\d+$/.test(step.target) ? step.target : undefined); if (tk) emit(r, { type: "move_none", why: "gone", targeted: true, ids: (env.targets[tk] ?? []).filter((id) => !!tryObj(r, id)) }); } // a chosen target that left / was put elsewhere (Parting Gust after the commander rule)
     }
 
     // ---- order of cards going to a library

@@ -97,10 +97,11 @@ function becomeStep(r: Run, ex: { env: import("./types").Env }, step: Step): "do
     const o = tryObj(r, id);
     if (!o) continue;
     if (o.zone !== "battlefield" && !(r.entering && r.entering.id === id) && o.zone !== "stack") continue;
+    const was = label(r, id);
     o.copyDef = structuredClone(def);
     o.copyUntilEot = step.duration === "until_end_of_turn" ? true : undefined;
     invalidateIndex(r);
-    emit(r, { type: "became_copy", id, of: copied.id });
+    emit(r, { type: "became_copy", id, of: copied.id, was, name: label(r, copied.id), ...(step.duration === "until_end_of_turn" ? { untilEot: true } : {}) });
   }
   return "done";
 }
@@ -149,6 +150,7 @@ export const copyStep: StepSpec = {
     const sources = ref === "self" ? [env.source] : resolveObjs(r, ref, env);
     const n = step.count === undefined ? 1 : Math.max(0, Number(typeof step.count === "number" ? step.count : evalQuantity(r, step.count as never, env)));
     const who: PlayerId = resolvePlayers(r, (step.controller ?? step.who ?? "you") as never, env)[0];
+    if (n === 0 && step.count !== undefined) emit(r, { type: "zero_amount", what: "copies", player: who }); // storm with no earlier spell: an honest log line
     env.created = [];
     const copiedItems: string[] = [];
     for (const id of sources) {

@@ -19,6 +19,8 @@ export interface IndicatorInput {
   pendingDecisionSeatId?: string;
   pendingKind?: "choice" | "attackers" | "blockers";
   gameOver?: boolean;
+  /** kernel only: why the human's window stopped and what they can respond with (priorityExplain.explainLine) */
+  explainLine?: string;
 }
 
 export type SeatMarker = "active" | "priority" | "both" | "none";
@@ -35,6 +37,9 @@ export interface IndicatorView {
   /** the one-line status; `tone` drives colour and the pulse (humanPriority) */
   status: string;
   stackLine?: string;
+  /** shown only while the human holds priority in a kernel stop: the reason line and the "nothing to do" hint */
+  explainLine?: string;
+  passHint?: string;
   humanPriority: boolean;
   /** polite live-region text: only changes when somebody else's turn / priority / decision changes */
   announcement: string;
@@ -98,6 +103,7 @@ export function buildIndicatorView(i: IndicatorInput): IndicatorView {
     : undefined;
   return {
     banner, ...(i.globalTurn !== undefined ? { bannerTitle: `Round ${i.turnNumber}; ${i.globalTurn} player turn${i.globalTurn === 1 ? "" : "s"} played so far (every player's turn counts once)` } : {}), bannerSeatId:i.activeSeatId, seats, phases: phaseTrack(i.phase), phaseLabel, status, stackLine, humanPriority,
+    ...(humanPriority && i.explainLine ? { explainLine: i.explainLine, passHint: "Nothing to do? Press Space or click Pass priority." } : {}),
     announcement: i.gameOver ? "Game over" : `${banner}. ${phaseLabel}. ${status}.${stackLine ? ` ${stackLine}.` : ""}`
   };
 }
