@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import type { CardRecord } from "./types";
+import { FLAVOR_NAMES } from "./cardAliases";
 
 export interface CardCatalog {
   cards: CardRecord[];
@@ -28,12 +29,65 @@ export function loadCardCatalog(): CardCatalog {
   if (existsSync(CATALOG_PATH)) {
     cachedCatalogMtimeMs = currentMtimeMs;
     const stored = JSON.parse(readFileSync(CATALOG_PATH, "utf8")) as StoredCardCatalog;
-    cachedCatalog = buildCatalog(stored.cards, stored.importedAt, "generated");
+    cachedCatalog = buildCatalog(withExtraCards(stored.cards), stored.importedAt, "generated");
     return cachedCatalog;
   }
 
-  cachedCatalog = buildCatalog(BUILTIN_CARDS, undefined, "builtin");
+  cachedCatalog = buildCatalog(withExtraCards(BUILTIN_CARDS), undefined, "builtin");
   return cachedCatalog;
+}
+
+const EXTRA_CARDS_PATH = path.join(process.cwd(), "data", "kernel-drafts", "extra-cards.json");
+
+interface ExtraCardRow {
+  name: string;
+  typeLine: string;
+  manaCost?: string;
+  colors?: string[];
+  colorIdentity?: string[];
+  manaValue?: number;
+  power?: string;
+  toughness?: string;
+  loyalty?: string;
+  oracleText: string;
+  id?: string;
+  oracleId?: string;
+  imageUris?: CardRecord["imageUris"];
+  legalities?: Record<string, string>;
+}
+
+/** Cards the card database lacks (data/kernel-drafts/extra-cards.json, text from Scryfall) join the catalog, so deck validation and display know them. Real catalog rows always win. */
+export function withExtraCards(cards: CardRecord[]): CardRecord[] {
+  let rows: ExtraCardRow[] = [];
+  try {
+    if (existsSync(EXTRA_CARDS_PATH)) rows = JSON.parse(readFileSync(EXTRA_CARDS_PATH, "utf8")) as ExtraCardRow[];
+  } catch {
+    rows = [];
+  }
+  if (rows.length === 0) return cards;
+  const known = new Set(cards.map((card) => normalizeCardName(card.name)));
+  const extra: CardRecord[] = [];
+  for (const row of rows) {
+    if (known.has(normalizeCardName(row.name))) continue;
+    const colors = row.colors ?? [];
+    extra.push({
+      id: row.id ?? `extra-${normalizeCardName(row.name).replace(/[^a-z0-9]+/g, "-")}`,
+      ...(row.oracleId ? { oracleId: row.oracleId } : {}),
+      name: row.name,
+      typeLine: row.typeLine,
+      oracleText: row.oracleText,
+      ...(row.manaCost ? { manaCost: row.manaCost } : {}),
+      manaValue: row.manaValue ?? 0,
+      colors,
+      colorIdentity: row.colorIdentity ?? colors,
+      ...(row.power !== undefined ? { power: row.power } : {}),
+      ...(row.toughness !== undefined ? { toughness: row.toughness } : {}),
+      ...(row.loyalty !== undefined ? { loyalty: row.loyalty } : {}),
+      ...(row.imageUris ? { imageUris: row.imageUris } : {}),
+      legalities: row.legalities ?? { commander: "legal" }
+    });
+  }
+  return extra.length ? [...cards, ...extra] : cards;
 }
 
 export function getCatalogStatus() {
@@ -81,6 +135,12 @@ export function buildCatalog(cards: CardRecord[], loadedAt: string | undefined, 
         }
       }
     }
+  }
+  // a flavor name a deck may list (I Hate Mondays) resolves to its oracle card (Beast Within); the deck then carries the oracle name
+  for (const [alias, oracleName] of Object.entries(FLAVOR_NAMES)) {
+    const target = byName.get(normalizeCardName(oracleName));
+    const key = normalizeCardName(alias);
+    if (target && !byName.has(key)) byName.set(key, target);
   }
   return { cards, byName, loadedAt, source };
 }

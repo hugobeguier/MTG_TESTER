@@ -47,9 +47,22 @@ export interface DigestOptions {
   oracle?: (card: string) => string | undefined;
   /** replay file path (as shown to the reader) for a game dir */
   replayPath?: (g: GameInfo) => string | undefined;
-  /** shell command that reruns just one seed */
-  reproCommand?: (seed: number) => string;
+  /** shell command that reruns exactly one game (same seed, same decks in the same seat order) */
+  reproCommand?: (g: GameInfo) => string;
   maxZeroUsePerDeck?: number;
+  /** coverage section: only the decks with the most unused cards (default 8) */
+  maxCoverageDecks?: number;
+  /** which decks of that game's pod contain the card (a card can be in several seated decks); empty for "(engine)"-style areas */
+  decksOfCard?: (card: string, seed: number) => string[];
+}
+
+/** Per-deck results over the batch: games played, wins, finished games and findings attributed to the deck's cards. */
+export function deckTable(games: readonly GameInfo[], findings: readonly Finding[], decksOfCard?: (card: string, seed: number) => string[]): Array<{ deck: string; games: number; wins: number; finished: number; errors: number; suspicious: number }> {
+  const rows = new Map<string, { deck: string; games: number; wins: number; finished: number; errors: number; suspicious: number }>();
+  const row = (d: string) => { let r = rows.get(d); if (!r) rows.set(d, (r = { deck: d, games: 0, wins: 0, finished: 0, errors: 0, suspicious: 0 })); return r; };
+  for (const g of games) for (const d of new Set(g.decks)) { const r = row(d); r.games++; if (g.finished) r.finished++; if (g.finished && g.winner === d) r.wins++; }
+  if (decksOfCard) for (const f of findings) for (const d of decksOfCard(f.card, f.seed)) { const r = rows.get(d); if (!r) continue; if (f.severity === "error") r.errors++; else if (f.severity === "suspicious") r.suspicious++; }
+  return [...rows.values()].sort((a, b) => b.errors - a.errors || b.suspicious - a.suspicious || a.deck.localeCompare(b.deck));
 }
 
 /** Findings of all games -> one group per card, issues deduped (detector + normalised key), sorted by severity then frequency. */
@@ -108,12 +121,21 @@ export function renderDigest(games: readonly GameInfo[], findings: readonly Find
   if (!groups.length) L.push("No findings.", "");
   for (const g of shown) {
     L.push(`### ${g.card} — ${SEV_TAG[g.severity]}, ${g.games}/${games.length} games`);
+    if (o.decksOfCard) {
+      const ds = new Set<string>();
+      for (const f of findings) if (f.card === g.card) for (const d of o.decksOfCard(f.card, f.seed)) ds.add(d);
+      if (ds.size) L.push(`Deck${ds.size === 1 ? "" : "s"}: ${trunc([...ds].join(" | "), 200)}`);
+    }
     const text = g.card.startsWith("(") ? undefined : o.oracle?.(g.card);
     if (text) L.push(`> ${trunc(text.replace(/\s*\n\s*/g, " / "), 420)}`);
     const withEx = g.issues.filter((i) => i.severity !== "info");
     g.issues.slice(0, maxIssues).forEach((i, idx) => {
       const gi = games.find((x) => x.seed === i.first.seed);
       L.push(`- **${SEV_TAG[i.severity]}** \`${i.detector}\`: ${trunc(i.message, 260)} — x${i.total} in ${i.games} game${i.games === 1 ? "" : "s"}; first: seed ${i.first.seed}${i.first.seat ? ` ${i.first.seat}` : ""}${i.first.turn !== undefined ? ` turn ${i.first.turn}` : ""}${gi && o.replayPath?.(gi) ? `, replay ${o.replayPath(gi)}` : ""}`);
+      if (gi && i.severity !== "info" && o.reproCommand) {
+        const ds = o.decksOfCard?.(g.card, gi.seed) ?? [];
+        L.push(`  pod: ${gi.decks.join(" | ")}${ds.length ? ` (card in: ${ds.join(" | ")})` : ""}; repro: \`${o.reproCommand(gi)}\``);
+      }
       if (i.severity !== "info" && withEx.indexOf(i) < 3 && i.first.excerpt?.length) {
         const ex = i.first.excerpt.slice(-maxEx);
         if (i.first.excerpt.length > ex.length) truncated.push(`excerpt of ${g.card}/${i.detector} cut to ${maxEx} lines`);
@@ -125,10 +147,21 @@ export function renderDigest(games: readonly GameInfo[], findings: readonly Find
     L.push("");
   }
 
+  const table = deckTable(games, findings, o.decksOfCard);
+  if (table.length > 1) {
+    L.push("## Per deck", "", "| deck | games | wins | finished | errors | suspicious |", "|---|---|---|---|---|---|");
+    for (const r of table) L.push(`| ${r.deck} | ${r.games} | ${r.wins} | ${r.finished} | ${r.errors} | ${r.suspicious} |`);
+    L.push("", "errors / suspicious = findings (one per issue per game) on cards of that deck; a card present in several seated decks counts for each.", "");
+  }
+
   const zu = zeroUse(cov);
-  const decks = [...new Set(zu.map((z) => z.deck))];
-  const perDeck = o.maxZeroUsePerDeck ?? 30;
-  L.push("## Coverage: cards never used in the whole batch", "", "A card is \"used\" when it was cast, entered the battlefield, had an ability activated or triggered at least once. `seen` = games in which it reached a hand (so unseen = just never drawn).", "");
+  const allDecks = [...new Set(zu.map((z) => z.deck))];
+  const byUnused = (d: string) => zu.filter((z) => z.deck === d).length;
+  const maxDecks = o.maxCoverageDecks ?? 8;
+  const decks = allDecks.sort((a, b) => byUnused(b) - byUnused(a) || a.localeCompare(b)).slice(0, maxDecks);
+  if (allDecks.length > decks.length) truncated.push(`coverage of ${allDecks.length - decks.length} decks with fewer unused cards not shown`);
+  const perDeck = o.maxZeroUsePerDeck ?? 12;
+  L.push("## Coverage: cards never used in the whole batch", "", "A card is \"used\" when it was cast, entered the battlefield, had an ability activated or triggered at least once. `seen` = games in which it reached a hand (so unseen = just never drawn). Only the decks with the most unused cards are listed.", "");
   if (!zu.length) L.push("Every card of every deck was used at least once.", "");
   for (const d of decks) {
     const list = zu.filter((z) => z.deck === d);
@@ -137,7 +170,7 @@ export function renderDigest(games: readonly GameInfo[], findings: readonly Find
     const lines = seenNever.slice(0, perDeck).map((z) => `${z.card} (seen ${z.seenGames}/${z.games})`);
     if (lines.length) L.push(`- drawn, never used: ${lines.join("; ")}`);
     if (seenNever.length > perDeck) truncated.push(`${seenNever.length - perDeck} drawn-but-unused cards of ${d}`);
-    if (unseen.length) L.push(`- never drawn: ${trunc(unseen.map((z) => z.card).join(", "), 260)}`);
+    if (unseen.length) L.push(`- never drawn: ${trunc(unseen.map((z) => z.card).join(", "), 160)}`);
     L.push("");
   }
 

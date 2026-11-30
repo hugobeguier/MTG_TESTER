@@ -7,7 +7,7 @@ import { useMemo, useState, type MutableRefObject } from "react";
 import type { Choice } from "@/kernel/engine/types";
 import type { DecisionView } from "@/kernel/integration/tableState";
 import {
-  awayName, awayTitle, canConfirmPlacement, emptyPlacement, keepAllAnswer, placementChoice, previewLine, putAwayLabel, putOnTop, putTopLabel, sendAway, slotLabel,
+  awayName, awayTitle, canConfirmPlacement, emptyPlacement, keepAllAnswer, keepRestLabel, placementChoice, previewLine, putAwayLabel, putOnTop, putTopLabel, sendAway, slotLabel,
   stackTitle, undoPlacement, unplace, unplacedIds, type PlacementState
 } from "./game/kernelPlacement";
 import { CardTile, type CardPreviewApi } from "./KernelCardView";
@@ -85,7 +85,7 @@ export function PlacementBody({ decision, onAnswer, api, answerRef }: { decision
       <div className="modal-actions">
         <button type="button" disabled={p.history.length === 0} onClick={() => { setP(undoPlacement(p)); setArmed(undefined); }}>Undo last placement</button>
         <button type="button" disabled={p.top.length + p.away.length === 0} onClick={() => { setP(emptyPlacement()); setArmed(undefined); }}>Reset</button>
-        <button type="button" onClick={() => { setP(keepAllAnswer(decision)); setArmed(undefined); }}>Keep all on top in this order</button>
+        <button type="button" disabled={unplaced.length === 0} onClick={() => { setP(keepAllAnswer(decision, p)); setArmed(undefined); }}>{keepRestLabel(decision)}</button>
         <button type="button" disabled={!ready} onClick={() => onAnswer(decision.id, placementChoice(decision, p))}>
           {ready ? "Confirm" : `Confirm (place ${unplaced.length} more card${unplaced.length === 1 ? "" : "s"})`}
         </button>

@@ -60,11 +60,16 @@ export function placementChoice(d: PlaceDecision, p: PlacementState): Choice {
 }
 
 /** the default stack the player starts from when they just want "leave it as it is": every card on top in the current order */
-export function keepAllAnswer(d: PlaceDecision): PlacementState { return d.options.reduce((s, o) => putOnTop(d, s, o.id), emptyPlacement()); }
+/** With `p` given, cards the player already placed (stack or bottom/graveyard) stay exactly where they are and only the still-unplaced cards are appended, in their current order. */
+export function keepAllAnswer(d: PlaceDecision, p: PlacementState = emptyPlacement()): PlacementState {
+  return unplacedIds(d, p).reduce((s, id) => putOnTop(d, s, id), p);
+}
+/** the "place the rest as they are" button */
+export function keepRestLabel(d: PlaceDecision): string { return d.placement?.stack === "bottom" ? "Put the rest on the bottom in the order shown" : "Put the rest on top in the order shown"; }
 
 /** "Next draw (top of library)", "2nd", "3rd", "4th" ... (for a stack that goes to the bottom: nearest the top of the bottom group first) */
 export function slotLabel(d: PlaceDecision, i: number): string {
-  if (d.placement?.stack === "bottom") return i === 0 ? "1st (nearest the top of the bottom group)" : i === 1 ? "2nd" : i === 2 ? "3rd" : `${i + 1}th`;
+  if (d.placement?.stack === "bottom") return i === 0 ? "1st (drawn first of these cards)" : i === 1 ? "2nd" : i === 2 ? "3rd" : `${i + 1}th`;
   return i === 0 ? "Next draw (top of library)" : i === 1 ? "2nd" : i === 2 ? "3rd" : `${i + 1}th`;
 }
 export function stackTitle(d: PlaceDecision): string { return d.placement?.stack === "bottom" ? "Bottom of the library, in this order" : "Top of library (first = next card you draw)"; }
@@ -72,7 +77,7 @@ export function awayTitle(d: PlaceDecision): string { return d.placement?.to ===
 
 /** the button labels for one unplaced card */
 export function putTopLabel(d: PlaceDecision, p: PlacementState): string {
-  if (d.placement?.stack === "bottom") return p.top.length === 0 ? "Put first (nearest the top of the bottom group)" : "Put next in the bottom order";
+  if (d.placement?.stack === "bottom") return p.top.length === 0 ? "Put first (drawn first of these cards)" : "Put next (drawn after the ones already placed)";
   return p.top.length === 0 ? "Put on top (next draw)" : "Put on top (after the ones already placed)";
 }
 export function putAwayLabel(d: PlaceDecision): string | undefined { const a = awayName(d); return a === "bottom" ? "Put on the bottom" : a === "graveyard" ? "Put into the graveyard" : undefined; }

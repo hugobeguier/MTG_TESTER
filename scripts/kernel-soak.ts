@@ -1,6 +1,7 @@
 // Kernel soak test: many unattended kernel AI-vs-AI games (ZERO LLM calls), per-game logs + replay files, automatic detectors, one compact digest.
 //
 //   npm run kernel:soak -- [--games 6] [--seed 1000] [--turns 40] [--decks "Tatyova, Benthic Druid;Sigarda, Host of Herons;Edric, Spymaster of Trest"]
+//                          [--pool all|"A;B;C;D;E" [--pod 4]] (pod rotation: each game draws --pod decks from the pool, balanced + seeded) [--no-rotate] (keep --decks order)
 //                          [--fourth ["The Ur Dragon"]] [--watchdog-ms 300000 (silence, not game length)] [--startup-ms 120000] [--jobs 2] [--out data/soak/<timestamp>]
 // Game i uses seed S + i and rotates the seating. Every game runs in its own child process under a no-progress watchdog (heartbeats every 25 steps; a child that never reports ready is retried once and reported as a startup failure).
 // Output (see src/kernel/integration/README.md): <out>/digest.md (read this), <out>/g<NN>-s<seed>/{replay.json, stacklog.txt, game.log.txt, summary.json, findings.json, coverage.json}.
@@ -21,6 +22,7 @@ import { draftHash } from "../src/kernel/integration/draftHash";
 import { SPECTATOR } from "../src/kernel/integration/toSession";
 import { checkInvariants, countCards } from "../src/kernel/soak/invariants";
 import { FindingCollector, type Finding } from "../src/kernel/soak/findings";
+import { drawPods } from "../src/kernel/soak/pods";
 import { TriggerAudit } from "../src/kernel/soak/triggerAudit";
 import { renderDigest, type CardUse, type GameCoverage, type GameInfo } from "../src/kernel/soak/digest";
 import type { Action, GameEvent, GameState, PlayerId } from "../src/kernel/engine/types";
@@ -39,6 +41,19 @@ const NOISE = /\bup to \w+ target|\bmay\b/i;
 function parseArgs(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (let i = 0; i < argv.length; i++) if (argv[i].startsWith("--")) { const n = argv[i + 1]; if (n !== undefined && !n.startsWith("--")) { out[argv[i].slice(2)] = n; i++; } else out[argv[i].slice(2)] = "1"; }
+  return out;
+}
+/** deck names of the kernel packs that are ready: every public/kernel-packs/<slug>.json (its `deck` / `decks[0]`), minus packs that index.json marks `ready: false` (index.json may list only some packs). */
+function kernelReadyDecks(): string[] {
+  const dir = path.resolve("public", "kernel-packs");
+  let idx: Array<{ slug: string; ready?: boolean }> = [];
+  try { idx = (JSON.parse(fs.readFileSync(path.join(dir, "index.json"), "utf8")) as { packs: typeof idx }).packs; } catch { /* no index */ }
+  const notReady = new Set(idx.filter((p) => p.ready === false).map((p) => p.slug));
+  const out: string[] = [];
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".json") && x !== "index.json").sort()) {
+    if (notReady.has(f.replace(/\.json$/, ""))) continue;
+    try { const p = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")) as { deck?: string; decks?: Array<string | { name?: string }> }; const d0 = p.decks?.[0]; const name = p.deck ?? (typeof d0 === "string" ? d0 : d0?.name); if (name) out.push(name); } catch (e) { process.stderr.write(`pool: cannot read pack ${f} (${String(e).slice(0, 80)})\n`); }
+  }
   return out;
 }
 const slugOf = (deck: string): string => deck.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -267,7 +282,7 @@ function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): G
   w("game.log.txt", log.slice(0, 250000).join("\n") + "\n");
   w("findings.json", JSON.stringify(findings, null, 1));
   w("coverage.json", JSON.stringify(cov));
-  w("summary.json", JSON.stringify({ ...info, capHits, activations, aiMs: Math.round(tm.ai), dispatchMs: Math.round(tm.dispatch), detectorMs: Math.round(tm.checks), repro: `npm run kernel:soak -- --games 1 --seed ${spec.seed} --turns ${spec.turns} --decks "${spec.decks.join(";")}"` }, null, 1));
+  w("summary.json", JSON.stringify({ ...info, capHits, activations, aiMs: Math.round(tm.ai), dispatchMs: Math.round(tm.dispatch), detectorMs: Math.round(tm.checks), repro: `npm run kernel:soak -- --games 1 --seed ${spec.seed} --turns ${spec.turns} --no-rotate --decks "${spec.decks.join(";")}"` }, null, 1));
   return info;
 }
 
@@ -326,9 +341,22 @@ async function main(): Promise<void> {
   const games = Number(args.games ?? 6), seed = Number(args.seed ?? 1000), turns = Number(args.turns ?? 40), watchdog = Number(args["watchdog-ms"] ?? 300000), startupMs = Number(args["startup-ms"] ?? 120000);
   // default: 2 at most, fewer on a small / nearly full machine (a game child needs ~1 GB of RAM and a core; --jobs overrides)
   const jobs = Math.max(1, Number(args.jobs ?? Math.min(2, Math.max(1, os.cpus().length - 1), Math.max(1, Math.floor(os.freemem() / 2 ** 30)))));
-  const decks = (args.decks ?? DEFAULT_DECKS.join(";")).split(/[;]/).map((d) => d.trim()).filter(Boolean);
-  if (args.fourth) decks.push(args.fourth === "1" ? DEFAULT_FOURTH : args.fourth);
-  for (const d of decks) deckNames(d); // fails early on an unknown deck
+  const poolMode = args.pool !== undefined;
+  const podSize = Math.max(2, Number(args.pod ?? 4));
+  let decks: string[];
+  let pods: string[][] | undefined;
+  if (poolMode) {
+    // pod rotation: every game draws its decks from the pool (balanced, seeded); --decks / --fourth are ignored
+    const wanted = args.pool === "all" || args.pool === "1" ? kernelReadyDecks() : args.pool.split(";").map((d) => d.trim()).filter(Boolean);
+    decks = wanted.filter((d) => { try { deckNames(d); return true; } catch (e) { process.stderr.write(`pool: excluding "${d}" (${e instanceof Error ? e.message : String(e)})\n`); return false; } });
+    if (decks.length < 2) throw new Error(`pool has ${decks.length} usable deck(s); need at least 2`);
+    pods = drawPods(decks, podSize, games, seed);
+  } else {
+    decks = (args.decks ?? DEFAULT_DECKS.join(";")).split(/[;]/).map((d) => d.trim()).filter(Boolean);
+    if (args.fourth) decks.push(args.fourth === "1" ? DEFAULT_FOURTH : args.fourth);
+    for (const d of decks) deckNames(d); // fails early on an unknown deck
+  }
+  const noRotate = !!args["no-rotate"];
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const out = path.resolve(args.out ?? path.join("data", "soak", stamp));
   fs.mkdirSync(out, { recursive: true });
@@ -336,18 +364,19 @@ async function main(): Promise<void> {
   const infos: Array<GameInfo | undefined> = new Array(games).fill(undefined);
   const all: Finding[] = [];
   const covs: GameCoverage[] = [];
+  const covBySeed = new Map<number, GameCoverage>();
   let next = 0, finished = 0;
   const worker = async (): Promise<void> => {
     for (;;) {
       const i = next++;
       if (i >= games) return;
-      const rot = i % decks.length;
-      const order = [...decks.slice(rot), ...decks.slice(0, rot)];
+      const rot = pods || noRotate ? 0 : i % decks.length;
+      const order = pods ? pods[i] : [...decks.slice(rot), ...decks.slice(0, rot)];
       const dir = path.join(out, `g${String(i + 1).padStart(2, "0")}-s${seed + i}`);
       const r = await runChild({ seed: seed + i, decks: order, turns, dir }, watchdog, startupMs);
       infos[i] = r.info;
       try { all.push(...(JSON.parse(fs.readFileSync(path.join(dir, "findings.json"), "utf8")) as Finding[])); } catch { /* hang / crash: no file */ }
-      try { covs.push(JSON.parse(fs.readFileSync(path.join(dir, "coverage.json"), "utf8")) as GameCoverage); } catch { /* same */ }
+      try { const cv = JSON.parse(fs.readFileSync(path.join(dir, "coverage.json"), "utf8")) as GameCoverage; covs.push(cv); covBySeed.set(seed + i, cv); } catch { /* same */ }
       if (r.extra) all.push(r.extra);
       if (r.info.reason === "hang" || r.info.reason === "child exited" || r.info.reason === "startup failed") r.info.replay = undefined;
       finished++;
@@ -360,14 +389,19 @@ async function main(): Promise<void> {
   const gpm = games / (wallMs / 60000);
   const { markdown, groups } = renderDigest(list, all, covs, {
     header: [
-      `Run: ${new Date().toISOString()} | decks: ${decks.join(" | ")} | seeds ${seed}..${seed + games - 1} | turn cap ${turns} | jobs ${jobs} | wall ${(wallMs / 1000).toFixed(0)}s (${gpm.toFixed(1)} games/min)`,
-      `Out dir: ${path.relative(process.cwd(), out)} | rerun one seed: \`npm run kernel:soak -- --games 1 --seed <seed> --turns ${turns} --decks "${decks.join(";")}"\` (seating rotates with the game index, so game 1 of that run starts like game 1 here).`
+      poolMode
+        ? `Run: ${new Date().toISOString()} | pod rotation: pool of ${decks.length} decks, pods of ${Math.min(podSize, decks.length)} | seeds ${seed}..${seed + games - 1} | turn cap ${turns} | jobs ${jobs} | wall ${(wallMs / 1000).toFixed(0)}s (${gpm.toFixed(1)} games/min)`
+        : `Run: ${new Date().toISOString()} | decks: ${decks.join(" | ")} | seeds ${seed}..${seed + games - 1} | turn cap ${turns} | jobs ${jobs} | wall ${(wallMs / 1000).toFixed(0)}s (${gpm.toFixed(1)} games/min)`,
+      ...(poolMode ? [`Pool: ${decks.join(" | ")}`] : []),
+      `Out dir: ${path.relative(process.cwd(), out)} | rerun one game exactly (same pod, same seat order): the \`repro\` line of a finding, or \`npm run kernel:soak -- --games 1 --seed <seed> --turns ${turns} --no-rotate --decks "<decks in seat order, as listed under Games>"\`.`
     ],
+    decksOfCard: (card, sd) => { const cv = covBySeed.get(sd); return cv ? Object.keys(cv).filter((d) => cv[d][card]) : []; },
+    reproCommand: (g) => `npm run kernel:soak -- --games 1 --seed ${g.seed} --turns ${turns} --no-rotate --decks "${g.decks.join(";")}"`,
     oracle: (c) => ctx.db?.card(c)?.oracle,
     replayPath: (g) => (g.replay ? `npm run kernel:replay -- ${path.relative(process.cwd(), path.join(out, g.dir, g.replay)).replace(/\\/g, "/")}` : undefined)
   });
   fs.writeFileSync(path.join(out, "digest.md"), markdown, "utf8");
-  fs.writeFileSync(path.join(out, "batch.json"), JSON.stringify({ games: list, wallMs, decks, seed, turns }, null, 1), "utf8");
+  fs.writeFileSync(path.join(out, "batch.json"), JSON.stringify({ games: list, wallMs, decks, seed, turns, ...(pods ? { pool: decks, podSize: Math.min(podSize, decks.length), pods } : {}) }, null, 1), "utf8");
   const c = (sev: string) => groups.reduce((n, g) => n + g.issues.filter((i) => i.severity === sev).length, 0);
   console.log(`\nkernel:soak ${list.length} games in ${(wallMs / 1000).toFixed(0)}s (${gpm.toFixed(1)} games/min), ${list.filter((g) => g.finished).length} finished, ${list.filter((g) => g.reason === "hang").length} hung, ${list.filter((g) => g.reason === "startup failed").length} startup failures`);
   console.log(`issues: ${c("error")} error, ${c("suspicious")} suspicious, ${c("info")} info; top cards: ${groups.slice(0, 6).map((g) => `${g.card} (${g.severity[0].toUpperCase()}${g.issues.length})`).join(", ") || "none"}`);

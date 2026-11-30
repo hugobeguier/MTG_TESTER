@@ -38,6 +38,9 @@ export interface DecisionView {
   placement?: PendingView["placement"];
   /** yes / no questions about specific cards ("cast the card exiled with Mind's Dilation?"): those cards with their art and text, and whose they are, for the dialog to show */
   subjects?: DecisionSubjectView[];
+  /** custom button texts of a yes / no question (the draft's prompt.yesLabel / noLabel) */
+  yesLabel?: string;
+  noLabel?: string;
 }
 export interface DecisionSubjectView { card: VisibleCard; /** the card's owner (seat id) and name */ ownerSeatId: string; ownerName: string; /** where it is now ("exile", "hand", ...) */ zone: string }
 export interface WaitingFor { player: PlayerId; kind: DecisionKind; title: string }
@@ -143,7 +146,7 @@ export function decisionView(state: GameState, viewer: PlayerId, env: ToSessionE
   }
   return {
     decision: {
-      id: p.id, kind: p.kind, player: p.player, title, instruction: p.prompt?.instruction ?? "", ...(p.prompt?.source ? { source: p.prompt.source } : {}), ...(sourceCard ? { sourceCard } : {}), ...(subjects.length ? { subjects } : {}), options, min: p.min, max: p.max, cancellable: p.cancellable,
+      id: p.id, kind: p.kind, player: p.player, title, instruction: p.prompt?.instruction ?? "", ...(p.prompt?.source ? { source: p.prompt.source } : {}), ...(sourceCard ? { sourceCard } : {}), ...(subjects.length ? { subjects } : {}), ...(p.kind === "choose_yes_no" && p.prompt?.yesLabel ? { yesLabel: p.prompt.yesLabel } : {}), ...(p.kind === "choose_yes_no" && p.prompt?.noLabel ? { noLabel: p.prompt.noLabel } : {}), options, min: p.min, max: p.max, cancellable: p.cancellable,
       ...(p.repeatable ? { repeatable: true } : {}), ...(p.numeric ? { numeric: true } : {}), ...(p.amounts ? { amounts: p.amounts } : {}), ...(p.mana ? { mana: p.mana } : {}), ...(p.counters ? { counters: p.counters } : {}), ...(p.placement ? { placement: p.placement } : {})
     }
   };

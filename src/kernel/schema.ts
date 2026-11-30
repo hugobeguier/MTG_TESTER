@@ -99,6 +99,9 @@ const srcField = int.min(0).optional();
 export const PromptSchema = z.object({
   title: z.string().min(1),
   instruction: z.string().min(1),
+  // optional button texts for a yes / no question ("as many times as you choose" loops, optional steps)
+  yesLabel: z.string().min(1).optional(),
+  noLabel: z.string().min(1).optional(),
   // the card/ability the decision comes from (filled by the generator)
   source: z.object({ card: z.string().optional(), ability: z.string().optional() }).strict().optional()
 }).strict();

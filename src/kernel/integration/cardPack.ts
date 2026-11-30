@@ -5,6 +5,7 @@
 import type { CardDb, CardDef, CardInfo, CardLookup } from "../engine/types";
 import type { CardImageUris, CardFaceRecord } from "../../lib/types";
 import type { TokenSpec } from "../../lib/tokenArt";
+import { FLAVOR_NAMES } from "../../lib/cardAliases";
 import { tokenArtResolver, type TokenPrintings } from "./tokenArt";
 
 /** The part of the legacy CardRecord the table renders. */
@@ -81,6 +82,8 @@ export function packKit(packs: readonly CardPack[]): PackKit {
   for (const n of names) { const f = n.split(" / ")[0].split(" // ")[0]; if (f !== n && !cards.has(f) && !front.has(f)) front.set(f, n); }
   const real = (name: string): string => {
     if (cards.has(name)) return name;
+    const oracle = FLAVOR_NAMES[name];
+    if (oracle && cards.has(oracle)) return oracle;
     if (front.has(name)) return front.get(name)!;
     // "Find / Finality" (single slash) is the pack's "Find // Finality"; "A, x / B" resolves by its front face
     const faces = name.split(/\s+\/\/?\s+/);

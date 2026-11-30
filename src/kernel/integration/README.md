@@ -185,7 +185,16 @@ the legacy oracle-text parsers for activated abilities of cards the PACK does no
 ```
 npm run kernel:soak -- [--games 6] [--seed 1000] [--turns 40] [--decks "Tatyova, Benthic Druid;Sigarda, Host of Herons;Edric, Spymaster of Trest"]
                        [--fourth ["The Ur Dragon"]] [--watchdog-ms 300000] [--jobs 2] [--out data/soak/<timestamp>]
+                       [--pool all|"A;B;C;D;E" [--pod 4]] [--no-rotate]
 ```
+
+**Pod rotation** (`--pool all` or `--pool "A;B;C;D;E"`, `--pod 3|4`, default 4; `--decks` / `--fourth` are then ignored): every game seats a pod drawn from the pool.
+`all` = every `public/kernel-packs/<slug>.json` (its `deck` / `decks[0]`; index.json only lists some packs, so it is only used to skip packs marked `ready:false`); decks that
+`deckNames()` cannot load are excluded with a warning (currently "Meren"). Draw (`src/kernel/soak/pods.ts`, `drawPods`): game i (seed S+i) shuffles the pool with a PRNG seeded
+from S+i, takes the decks that have appeared LEAST so far in the batch (ties random), then shuffles the seat order. Deterministic and prefix-stable (the first k pods do not
+depend on `--games`); 40 games x 4 seats touch each of 17 decks 9-10 times; no deck twice in a pod (a pool smaller than the pod gives a smaller pod). `batch.json` records
+`pool`, `podSize` and `pods`. `--no-rotate` keeps the `--decks` order for every game (without it, non-pool mode rotates the seating with the game index). Every `summary.json`
+and every non-info finding in the digest carries a repro (`--games 1 --seed <S+i> --no-rotate --decks "<seat order>"`) that reproduces the exact pod and seating.
 
 Default pod: the three newest decks, 3 seats (`--fourth` adds a 4th seat, bare flag = The Ur Dragon). Game i uses seed S+i and rotates the seating; every game runs in
 its own child process under a wall-clock watchdog (a hang or crash becomes a finding, not a stuck batch); `--jobs` games run in parallel (about 6 s of start-up each).
@@ -205,4 +214,5 @@ Detectors (severity error / suspicious / info):
 
 Digest: header (run settings, games/min), findings grouped BY CARD (oracle text, issue lines with games count and first seed, log excerpt of the first occurrence), sorted by
 severity then number of games; top 40 cards, 4 issue types per card, 12-line excerpts for the first 3 non-info issues of a card (a "Truncated" section says what was cut);
-zero-use coverage; one line per game with the replay command. A known AI limitation is not a finding: only add detectors whose hits are engine / card-data problems.
+a "Per deck" table (games, wins, finished, errors / suspicious attributed to the deck's cards), a "Deck(s)" line under each finding (every seated deck containing the card) and pod + repro for each non-info issue;
+zero-use coverage (only the 8 decks with the most unused cards, 12 drawn-never-used cards each); one line per game with the replay command. A known AI limitation is not a finding: only add detectors whose hits are engine / card-data problems.

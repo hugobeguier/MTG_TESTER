@@ -218,11 +218,12 @@ export function KernelDecisionDialog({ decision, onAnswer, sourceArt, onBoard, h
     );
   } else if (cls.layout === "yes_no") {
     const pay = decision.kind === "pay_unless";
+    const bigBtn: React.CSSProperties | undefined = decision.yesLabel || decision.noLabel ? { flex: "1 1 240px", padding: "14px 16px", fontSize: "1rem" } : undefined;
     body = (
       <div className="modal-actions">
         {cancel}
-        <button type="button" onClick={() => onAnswer(decision.id, { yes: false })}>{pay ? "Don't pay" : "No"}</button>
-        <button type="button" onClick={() => onAnswer(decision.id, { yes: true })}>{pay ? "Pay" : "Yes"}</button>
+        <button type="button" style={bigBtn} onClick={() => onAnswer(decision.id, { yes: false })}>{decision.noLabel ?? (pay ? "Don't pay" : "No")}</button>
+        <button type="button" style={bigBtn} onClick={() => onAnswer(decision.id, { yes: true })}>{decision.yesLabel ?? (pay ? "Pay" : "Yes")}</button>
       </div>
     );
   } else {
@@ -267,18 +268,17 @@ export function KernelDecisionDialog({ decision, onAnswer, sourceArt, onBoard, h
           </div>
         </header>
         {decision.subjects?.length ? (
-          <div data-testid="decision-subjects" style={{ display: "flex", flexWrap: "wrap", gap: 12, margin: "8px 0" }}>
-            {decision.subjects.map((s) => (
-              <div key={s.card.id} data-testid="decision-subject" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                <CardTile card={s.card} api={api} width={160} />
-                <div className="kernel-source-text" style={{ maxWidth: 260 }}>
-                  <strong>{s.card.name}</strong> {s.card.manaCost ?? ""}
-                  <div>{s.card.typeLine}</div>
-                  {s.card.oracleText ? <div style={{ whiteSpace: "pre-wrap" }}>{s.card.oracleText}</div> : null}
-                  <em className="kernel-hint" data-testid="subject-owner">{subjectWhere(s)}</em>
+          <div data-testid="decision-subjects" className="kernel-grid" style={{ margin: "8px 0" }}>
+            {decision.subjects.map((s) => {
+              // the card's text is in the hover preview; whose card / where it is only matters when it is not the deciding player's own
+              const own = s.ownerSeatId === decision.player && (s.zone === "library" || s.zone === "hand");
+              return (
+                <div key={s.card.id} data-testid="decision-subject">
+                  <CardTile card={s.card} api={api} width={tileWidth({ ...decision, options: decision.subjects!.map((x) => ({ card: x.card })) as never })} />
+                  {own ? null : <em className="kernel-hint" data-testid="subject-owner">{subjectWhere(s)}</em>}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : null}
         {body}

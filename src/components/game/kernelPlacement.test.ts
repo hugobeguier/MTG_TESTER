@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { classifyDecision } from "./kernelDecisionView";
 import {
-  canConfirmPlacement, emptyPlacement, escapeCancels, keepAllAnswer, placementChoice, previewLine, putAwayLabel, putOnTop, putTopLabel, resetPlacement, sendAway, slotLabel, undoPlacement, unplace,
+  canConfirmPlacement, emptyPlacement, escapeCancels, keepAllAnswer, keepRestLabel, placementChoice, previewLine, putAwayLabel, putOnTop, putTopLabel, resetPlacement, sendAway, slotLabel, undoPlacement, unplace,
   unplacedIds, type PlaceDecision
 } from "./kernelPlacement";
 
@@ -55,6 +55,13 @@ describe("building the top of the library", () => {
     expect(sendAway(putBack, emptyPlacement(), "#A").away).toEqual([]);
     expect(putAwayLabel(putBack)).toBeUndefined();
     expect(placementChoice(putBack, keepAllAnswer(putBack))).toEqual({ place: { top: ["#A", "#B", "#C"] } });
+  });
+  it("keepAllAnswer only places the cards still unplaced; the player's own placements stay", () => {
+    let p = putOnTop(putBack, emptyPlacement(), "#C");
+    p = keepAllAnswer(putBack, p);
+    expect(p.top).toEqual(["#C", "#A", "#B"]);
+    expect(keepRestLabel({ ...putBack, placement: { to: "none", stack: "bottom" } })).toMatch(/bottom/);
+    expect(keepRestLabel(putBack)).toMatch(/top/);
   });
   it("ids that are not options are ignored", () => {
     expect(putOnTop(scry, emptyPlacement(), "#Z").top).toEqual([]);

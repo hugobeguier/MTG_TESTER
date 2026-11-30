@@ -3,14 +3,50 @@
     "name": "Yavimaya Hollow",
     "typeLine": "Legendary Land",
     "oracleText": "{T}: Add {C}.\n{G}, {T}: Regenerate target creature.",
-    "source": "Scryfall API api.scryfall.com/cards/named?exact=Yavimaya Hollow (card absent from data/cards.db)"
+    "source": "Scryfall API api.scryfall.com/cards/named?exact=Yavimaya Hollow (card absent from data/cards.db)",
+    "id": "d9fdbc02-7ab7-4f77-8a89-5a9e01eb32f5",
+    "oracleId": "53d6113d-acdb-4754-9641-f7991a96c7b9",
+    "manaValue": 0,
+    "colorIdentity": [
+      "G"
+    ],
+    "imageUris": {
+      "small": "https://cards.scryfall.io/small/front/d/9/d9fdbc02-7ab7-4f77-8a89-5a9e01eb32f5.jpg?1783939212",
+      "normal": "https://cards.scryfall.io/normal/front/d/9/d9fdbc02-7ab7-4f77-8a89-5a9e01eb32f5.jpg?1783939212",
+      "large": "https://cards.scryfall.io/large/front/d/9/d9fdbc02-7ab7-4f77-8a89-5a9e01eb32f5.jpg?1783939212",
+      "png": "https://cards.scryfall.io/png/front/d/9/d9fdbc02-7ab7-4f77-8a89-5a9e01eb32f5.png?1783939212",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/d/9/d9fdbc02-7ab7-4f77-8a89-5a9e01eb32f5.jpg?1783939212",
+      "borderCrop": "https://cards.scryfall.io/border_crop/front/d/9/d9fdbc02-7ab7-4f77-8a89-5a9e01eb32f5.jpg?1783939212"
+    },
+    "legalities": {
+      "commander": "legal"
+    }
   },
   {
     "name": "Triumph of the Hordes",
     "typeLine": "Sorcery",
     "manaCost": "{2}{G}{G}",
-    "colors": ["G"],
+    "colors": [
+      "G"
+    ],
     "oracleText": "Until end of turn, creatures you control get +1/+1 and gain trample and infect. (Creatures with infect deal damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
-    "source": "Scryfall API api.scryfall.com/cards/named?exact=Triumph of the Hordes (card absent from data/cards.db)"
+    "source": "Scryfall API api.scryfall.com/cards/named?exact=Triumph of the Hordes (card absent from data/cards.db)",
+    "id": "0a0f64d3-187c-41ff-a771-3a65da995341",
+    "oracleId": "3ded0c0c-40ce-4d14-a9a6-b023bc19ee0e",
+    "manaValue": 4,
+    "colorIdentity": [
+      "G"
+    ],
+    "imageUris": {
+      "small": "https://cards.scryfall.io/small/front/0/a/0a0f64d3-187c-41ff-a771-3a65da995341.jpg?1783941263",
+      "normal": "https://cards.scryfall.io/normal/front/0/a/0a0f64d3-187c-41ff-a771-3a65da995341.jpg?1783941263",
+      "large": "https://cards.scryfall.io/large/front/0/a/0a0f64d3-187c-41ff-a771-3a65da995341.jpg?1783941263",
+      "png": "https://cards.scryfall.io/png/front/0/a/0a0f64d3-187c-41ff-a771-3a65da995341.png?1783941263",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/0/a/0a0f64d3-187c-41ff-a771-3a65da995341.jpg?1783941263",
+      "borderCrop": "https://cards.scryfall.io/border_crop/front/0/a/0a0f64d3-187c-41ff-a771-3a65da995341.jpg?1783941263"
+    },
+    "legalities": {
+      "commander": "legal"
+    }
   }
 ]

@@ -141,7 +141,7 @@ describe("yield, full control, stop next, settings", () => {
   });
 
   it("a spell that targets the human cancels a yield", () => {
-    const { ks, c } = game({ active: "p2", aiHand: ["Go for the Throat"], humanBoard: ["Gravecrawler"], humanHand: [] });
+    const { ks, c } = game({ active: "p2", aiHand: ["Go for the Throat"], aiBoard: ["Undead Augur"], humanBoard: ["Gravecrawler"], humanHand: ["Go for the Throat"] }); // an instant to answer with: otherwise the window is passed for them
     c.toggleYieldIntent();
     let n = 0;
     while (n++ < 60 && c.needsStep()) c.step();

@@ -49,8 +49,8 @@ function draftFiles(root: string): Map<string, string> {
   return (nameToFile = m);
 }
 
-/** Secret Lair / Universes Beyond flavor names that decks list instead of the oracle name (the printed card is the oracle card). */
-export const FLAVOR_NAMES: Record<string, string> = { "I Hate Mondays": "Beast Within" };
+import { FLAVOR_NAMES } from "../../lib/cardAliases";
+export { FLAVOR_NAMES };
 
 /** Basic lands have no draft file: the kernel derives their mana ability from the land type, so a stub IS their full definition. */
 const BASIC_LANDS = /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest)$|^Wastes$/;

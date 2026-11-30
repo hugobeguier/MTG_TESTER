@@ -77,7 +77,9 @@ export const INTERNAL7: Record<string, Handler> = {
     const rounds = Number(step.rounds ?? 0);
     if (rounds >= 100 || (cost && player(r, ex.env.controller).life < cost)) return "done";
     const prompt = (step.prompt as Prompt | undefined) ?? fallbackPromptOf(r, ex.env, "repeat", "Do this (again)?");
-    const d = decide({ kind: "choose_yes_no", player: ex.env.controller, prompt, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], min: 1, max: 1 }, answer);
+    // the question is about the cards the player is looking at right now: list them so the dialog can show them (private to the deciding player)
+    const looked = lookedLive(r, ex.env);
+    const d = decide({ kind: "choose_yes_no", player: ex.env.controller, prompt, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], min: 1, max: 1, ...(looked.length ? { subjects: looked } : {}) }, answer);
     if ("ask" in d) return d;
     return d.yes ? { push: [...(step.inner as Step[]), { ...step, rounds: rounds + 1 } as Step] } : "done";
   },

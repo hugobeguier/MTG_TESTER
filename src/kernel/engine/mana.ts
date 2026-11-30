@@ -110,7 +110,7 @@ export const manaAbilityOneShot = (a: Ability): boolean => (a.costs ?? []).some(
 export interface TapPolicy { noOneShot?: boolean; noHurt?: boolean; keep?: Partial<Record<ManaColor, number>> }
 
 /** Mana abilities of an object (kind "mana"). */
-export const manaAbilities = (r: Run, o: GameObject): Ability[] => abilitiesOf(r, o).filter((a) => a.kind === "mana" && !(continuing(r) && continueHooks.unusable?.(a))); // continue mode: a mana ability the engine cannot run is never used by automatic payment (activating it by hand reports it)
+export const manaAbilities = (r: Run, o: GameObject): Ability[] => abilitiesOf(r, o).filter((a) => a.kind === "mana" && !(continuing(r) && continueHooks.unusable?.(a)) && (a.timing?.only ?? []).every((pr) => evalPredicate(r, pr, { controller: o.controller, source: o.id }))); // "Activate only if you control a Swamp" (Tainted Field, Verges): a source whose condition fails produces nothing, so the legal-action probe / auto-pay never count it // continue mode: a mana ability the engine cannot run is never used by automatic payment (activating it by hand reports it)
 
 /** Forsaken Monument: "Whenever you tap a permanent for {C}, add an additional {C}." One extra {C} per Monument the player controls when a mana ability that makes {C} is paid by tapping. */
 export function withTapBonus(r: Run, pid: PlayerId, colors: ManaColor[], tapped?: ObjId): ManaColor[] {

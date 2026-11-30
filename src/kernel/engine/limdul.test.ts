@@ -57,14 +57,10 @@ describe("Lim-Dûl's Vault", () => {
   it("one iteration: pay 1 life, bottom the five in the chosen order, look at the next five", () => {
     const { t, ids } = setup();
     t.answer({ yes: true });
-    expect(pend(t)).toMatchObject({ kind: "order_library", min: 5, max: 5 });
-    expect(optIds(t).sort()).toEqual(ids.slice(0, 5).sort());
+    // the order of the bottomed cards is not asked (the library is shuffled afterwards); they go in the order they were looked at
     expect(t.state.players[0].life).toBe(39);
-    const bottom = [ids[3], ids[1], ids[4], ids[0], ids[2]];
-    t.answer({ place: { top: bottom } }); // the placement here is "to the bottom": answered in the same shape
-    const q = t.state.pending;
-    expect(q).toMatchObject({ kind: "choose_yes_no" });
-    expect(lib(t).slice(-5)).toEqual(bottom);
+    expect(pend(t)).toMatchObject({ kind: "choose_yes_no" });
+    expect(lib(t).slice(-5)).toEqual(ids.slice(0, 5));
     t.answer({ yes: false });
     expect(optIds(t).sort()).toEqual(ids.slice(5, 10).sort());
     t.answer({ place: { top: ids.slice(5, 10) } });
@@ -74,7 +70,7 @@ describe("Lim-Dûl's Vault", () => {
 });
 
 describe("Lim-Dûl's Vault: life, short libraries, answers", () => {
-  const loop = (t: T, n: number) => { for (let i = 0; i < n; i++) { t.answer({ yes: true }); t.answer({ place: { top: optIds(t) } }); } };
+  const loop = (t: T, n: number) => { for (let i = 0; i < n; i++) { t.answer({ yes: true }); } };
   it("three iterations pay 3 life and the last five looked at are put on top", () => {
     const { t } = setup(20);
     loop(t, 3);
@@ -89,7 +85,6 @@ describe("Lim-Dûl's Vault: life, short libraries, answers", () => {
     const { t } = setup(12, 1);
     t.answer({ yes: true });
     expect(t.state.players[0].life).toBe(0);
-    t.answer({ place: { top: optIds(t) } });
     expect(pend(t)).toMatchObject({ kind: "order_library" }); // no further 'pay 1 life?' question: the five cards are put back
     t.answer({ place: { top: optIds(t) } });
     expect(t.state.players[0].hasLost).toBe(true);
@@ -104,7 +99,6 @@ describe("Lim-Dûl's Vault: life, short libraries, answers", () => {
   it("seven cards: after bottoming, the next look overlaps the bottomed cards", () => {
     const { t, ids } = setup(7);
     t.answer({ yes: true });
-    t.answer({ place: { top: ids.slice(0, 5) } });
     t.answer({ yes: false });
     expect(optIds(t).sort()).toEqual([ids[5], ids[6], ids[0], ids[1], ids[2]].sort());
     t.answer({ place: { top: optIds(t) } });
@@ -140,7 +134,56 @@ describe("Lim-Dûl's Vault: life, short libraries, answers", () => {
     expect(optIds(t).sort()).toEqual(ids.slice(0, 5).sort());
   });
   it("deterministic: the same answers give the same final library", () => {
-    const run = () => { const { t } = setup(20); t.answer({ yes: true }); t.answer({ place: { top: optIds(t) } }); t.answer({ yes: false }); t.answer({ place: { top: optIds(t) } }); return lib(t).join(","); };
+    const run = () => { const { t } = setup(20); t.answer({ yes: true }); t.answer({ yes: false }); t.answer({ place: { top: optIds(t) } }); return lib(t).join(","); };
     expect(run()).toBe(run());
+  });
+});
+
+describe("Lim-Dûl's Vault: the prompts show what you are looking at, and the full flow", () => {
+  const view = (t: T, seat: string) => toTableState(t.state, seat, { ctx, display: () => undefined } as never);
+  it("the 'again?' question lists the five looked-at cards for the caster (and round-trips through JSON like a snapshot)", () => {
+    const { t, ids } = setup();
+    const d = JSON.parse(JSON.stringify(view(t, "p1"))).decision;
+    expect(d.kind).toBe("choose_yes_no");
+    expect(d.yesLabel).toBe("Pay 1 life, look at 5 other cards");
+    expect(d.noLabel).toMatch(/on top/);
+    expect(d.subjects.map((s: { card: { id: string } }) => s.card.id)).toEqual(ids.slice(0, 5));
+    expect(d.subjects.every((s: { zone: string }) => s.zone === "library")).toBe(true);
+  });
+  it("after a Yes the next question lists the NEW five; another seat's view has no decision and never contains the ids", () => {
+    const { t, ids } = setup();
+    t.answer({ yes: true });
+    const d = view(t, "p1").decision!;
+    expect(d.subjects!.map((s) => s.card.id)).toEqual(ids.slice(5, 10));
+    const other = view(t, "p2");
+    expect(other.decision).toBeUndefined();
+    const json = JSON.stringify(other) + JSON.stringify(pendingFor(t.state.pending, "p2"));
+    for (const id of ids.slice(0, 10)) expect(json).not.toContain(`"${id}"`);
+  });
+  it("yes once then no: 1 life paid, first five at the bottom in the chosen order, last five on top in the chosen order, rest shuffled between", () => {
+    const { t, ids } = setup(14);
+    t.answer({ yes: true });
+    expect(t.state.players[0].life).toBe(39);
+    expect(lib(t).slice(-5)).toEqual(ids.slice(0, 5)); // no order prompt: looked-at order, deterministic
+    t.answer({ yes: false });
+    const seen = ids.slice(5, 10);
+    expect(optIds(t).sort()).toEqual([...seen].sort());
+    expect(pend(t)).toMatchObject({ kind: "order_library", placement: { stack: "top" } });
+    const top = [seen[3], seen[0], seen[4], seen[2], seen[1]];
+    t.answer({ place: { top } });
+    expect(pend(t)).toBeFalsy();
+    expect(lib(t).slice(0, 5)).toEqual(top);
+    expect(lib(t)).toHaveLength(14);
+    expect([...lib(t)].sort()).toEqual([...ids].sort());
+    expect(t.state.players[0].life).toBe(39);
+  });
+  it("no at once: five stay on top in the chosen order, no life paid, the rest is only shuffled", () => {
+    const { t, ids } = setup(14);
+    t.answer({ yes: false });
+    const top = [ids[1], ids[3], ids[0], ids[4], ids[2]];
+    t.answer({ place: { top } });
+    expect(lib(t).slice(0, 5)).toEqual(top);
+    expect([...lib(t).slice(5)].sort()).toEqual(ids.slice(5).sort());
+    expect(t.state.players[0].life).toBe(40);
   });
 });

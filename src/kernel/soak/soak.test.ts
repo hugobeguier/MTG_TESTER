@@ -5,7 +5,8 @@ import "../engine/resolve";
 import { mini } from "../integration/testgame";
 import { checkInvariants, countCards } from "./invariants";
 import { FindingCollector, normaliseKey, type Finding } from "./findings";
-import { groupFindings, renderDigest, zeroUse, type GameCoverage, type GameInfo } from "./digest";
+import { drawPods } from "./pods";
+import { deckTable, groupFindings, renderDigest, zeroUse, type GameCoverage, type GameInfo } from "./digest";
 
 const codes = (m: ReturnType<typeof mini>, cardCounts?: Record<string, number>): string[] => checkInvariants(m.state, { cardCounts }).map((v) => v.code);
 
@@ -122,5 +123,38 @@ describe("soak findings and digest", () => {
     expect(markdown.split("### ").length - 1).toBe(10);
     expect(truncated.join(" ")).toContain("50 lower-ranked card groups");
     expect(markdown.length).toBeLessThan(20000);
+  });
+});
+
+describe("soak pod rotation", () => {
+  const pool = Array.from({ length: 18 }, (_, i) => `Deck ${i}`);
+  it("is deterministic from the seed and prefix-stable", () => {
+    expect(drawPods(pool, 4, 40, 1000)).toEqual(drawPods(pool, 4, 40, 1000));
+    expect(drawPods(pool, 4, 40, 1000)).not.toEqual(drawPods(pool, 4, 40, 1001));
+    expect(drawPods(pool, 4, 10, 1000)).toEqual(drawPods(pool, 4, 40, 1000).slice(0, 10));
+  });
+  it("covers every deck about equally and never repeats a deck inside a pod", () => {
+    const pods = drawPods(pool, 4, 40, 7);
+    const n = new Map<string, number>();
+    for (const p of pods) { expect(p).toHaveLength(4); expect(new Set(p).size).toBe(4); for (const d of p) n.set(d, (n.get(d) ?? 0) + 1); }
+    expect(n.size).toBe(18);
+    expect(Math.max(...n.values()) - Math.min(...n.values())).toBeLessThanOrEqual(1); // 160 seats / 18 decks = 8.9
+    expect(drawPods(pool, 3, 6, 1).flat().length).toBe(18);
+    expect(new Set(drawPods(pool, 3, 6, 1).flat()).size).toBe(18); // 6 pods of 3 = every deck exactly once
+  });
+  it("shrinks the pod when the pool is smaller, and varies the seat order", () => {
+    expect(drawPods(["A", "B", "C"], 4, 3, 1).every((p) => p.length === 3 && new Set(p).size === 3)).toBe(true);
+    expect(new Set(drawPods(pool, 4, 20, 3).map((p) => p[0])).size).toBeGreaterThan(5);
+  });
+  it("digest attributes findings to decks and renders a per-deck table", () => {
+    const games: GameInfo[] = [{ seed: 1, dir: "g1", decks: ["X", "Y"], finished: true, winner: "X", reason: "won", turns: 5, actions: 9, ms: 1, findings: 1, casts: 0, noopCasts: 0 }];
+    const f = [finding({ seed: 1, card: "Shared", severity: "error" })];
+    const t = deckTable(games, f, () => ["X", "Y"]);
+    expect(t.find((r) => r.deck === "X")).toMatchObject({ games: 1, wins: 1, errors: 1 });
+    expect(t.find((r) => r.deck === "Y")).toMatchObject({ wins: 0, errors: 1 });
+    const { markdown } = renderDigest(games, f, [], { decksOfCard: () => ["X", "Y"], reproCommand: (g) => `repro ${g.seed}` });
+    expect(markdown).toContain("Decks: X | Y");
+    expect(markdown).toContain("| X | 1 | 1 | 1 | 1 | 0 |");
+    expect(markdown).toContain("repro 1");
   });
 });

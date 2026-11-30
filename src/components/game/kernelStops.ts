@@ -71,14 +71,17 @@ export function evaluateWindow(i: WindowInput): WindowVerdict {
   }
   const ended = yieldEnded ? { yieldEnded } : {};
 
-  // the human is the target of an opponent's spell / ability: always worth a look (even with nothing to respond with), unless they turned the rule off
-  if (targeted && settings.stopOnTargeted) return { stop: true, reason: "targeted_me", ...ended };
+  const ownEmpty = own && !top;
+  // does the human have anything to DO in this window (cast, activate, play a land on their own empty-stack turn)? On SOMEONE ELSE's turn nobody says "I pass priority" when they have nothing to do:
+  // without a real action that window is passed for them. Their own turn keeps its ticked stops, and Full Control / Stop Next open every window
+  const response = hasResponse(i.legal, ownEmpty);
+
+  // the human is the target of an opponent's spell / ability: worth a look when there is something to answer it with, unless they turned the rule off
+  if (targeted && settings.stopOnTargeted && response) return { stop: true, reason: "targeted_me", ...ended };
 
   if (i.holdOnce) return { stop: true, reason: "hold_once", ...ended }; // "Stop Next": the very next window opens, response or not
-  const ownEmpty = own && !top;
-  const response = hasResponse(i.legal, ownEmpty);
   if (ownEmpty) {
-    // the human's own steps with nothing on the stack: Full Control and Stop Next always open the window, otherwise the ticked steps (default: both main phases, declare attackers)
+    // the human's OWN steps with nothing on the stack: Full Control and the ticked steps (default: both main phases, declare attackers) always open the window, even with nothing to do
     if (settings.fullControl) return { stop: true, reason: "full_control", ...ended };
     if (settings.phaseStops[stopKey(phase, seatIndex)]) return { stop: true, reason: "own_turn", ...ended };
     return { stop: false, ...ended };

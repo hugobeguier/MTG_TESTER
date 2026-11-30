@@ -27,7 +27,6 @@
               "what": "rest_of_looked_cards",
               "moveTo": "library",
               "position": "bottom",
-              "ordered": "any_order",
               "src": 1
             },
             {
@@ -38,7 +37,9 @@
           ],
           "prompt": {
             "title": "Lim-Dûl's Vault",
-            "instruction": "Pay 1 life, put these cards on the bottom of your library in any order, and look at the top five cards again?",
+            "instruction": "You are looking at these cards.",
+            "yesLabel": "Pay 1 life, look at 5 other cards",
+            "noLabel": "Put on top (choose the order next)",
             "source": {
               "card": "Lim-Dûl's Vault",
               "ability": "a1"
