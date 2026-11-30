@@ -44,6 +44,14 @@ export class TriggerAudit {
       if (st) st.fired += typeof ev.count === "number" ? ev.count : 1; // a batch of identical triggers is one stack item standing for `count`
     }
     // what was met: for every audited ability of every battlefield permanent (plus the dying / leaving permanent itself)
+    // a trigger that waited behind a decision (ordering several triggers, another trigger's target) is removed in a LATER action than the one that met its condition:
+    // credit it to the earlier "met" of that card (otherwise the audit says "the trigger never went on the stack" although the engine saw it and found no legal target)
+    for (const src of removed) {
+      const o = s.objects[src];
+      if (!o || o.token) continue;
+      const open = [...this.stats.values()].find((st) => st.card === o.cardName && st.met > st.fired && /\btarget\b/i.test(st.text));
+      if (open) open.fired++;
+    }
     const interesting = events.filter((e) => EVENT_MAP[evName(e)] !== undefined || false);
     if (!interesting.length) return;
     const sources = new Set<ObjId>(s.battlefield);

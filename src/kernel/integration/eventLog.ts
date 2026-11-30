@@ -94,6 +94,12 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "untap_none": return { message: num(ev.considered) > 0 ? `Nothing to untap: all ${plural(num(ev.considered), "permanent")} chosen ${num(ev.considered) === 1 ? "is" : "are"} already untapped.` : "Nothing to untap: no permanent matches." };
     case "mutated": return { message: `${C(ev.card)} merges ${ev.over ? "over" : "under"} ${C(ev.id)} (mutate).` };
     case "tap_none": return { message: `Nothing to tap: ${num(ev.considered) === 1 ? "the chosen permanent is" : `all ${num(ev.considered)} chosen permanents are`} already tapped.` };
+    case "move_none": {
+      if (ev.why === "empty_zone") return { seatId: seat(ev.player), message: `${P(ev.player)}'s ${str(ev.zone)} is empty: nothing ${ev.to === "exile" ? "exiled" : "moved"}.` };
+      const ids = Array.isArray(ev.ids) ? (ev.ids as string[]) : [];
+      const from = str(ev.from) || "battlefield";
+      return { message: ids.length ? `${ids.map((i) => C(i)).join(" and ")} is no longer on the ${from}: nothing happens.` : "The card it was following already left: nothing happens." };
+    }
     case "mill_failed": return { seatId: seat(ev.player), message: `${P(ev.player)} has no cards left in their library: nothing to mill.` };
     case "draw": return { seatId: seat(ev.player), message: ev.hidden || !ev.id ? `${P(ev.player)} draws a card.` : `${P(ev.player)} draws ${C(ev.id)}.` };
     case "draw_failed": return { seatId: seat(ev.player), message: `${P(ev.player)} cannot draw (empty library).` };

@@ -98,6 +98,13 @@ export const moveStep: StepSpec = {
     if (step.linkExile && to === "exile") env.linkedNow ??= [];
     let ids = liveIds(r, env, sourceCards(r, env, step)).filter((id) => { const o = tryObj(r, id); return !!o && (o.zone !== "stack" || ((to === "exile" || to === "library") && env.item.kind === "spell" && env.item.objectId === id)); }); // the resolving spell may exile ITSELF ("Exile Perch Protection") or put itself into a library (Approach of the Second Sun)
 
+    // honest log lines instead of "No visible effect": the graveyard being exiled is empty (Bojuka Bog), or the saved card a delayed effect follows already left (Hellkite Courser)
+    if (ids.length === 0) {
+      const gy = typeof step.what === "string" ? /^graveyard_of_(t\d+)$/.exec(step.what) : null;
+      if (gy) { for (const p of targetPlayers(r, env, gy[1])) emit(r, { type: "move_none", why: "empty_zone", player: p, zone: "graveyard", to }); }
+      else if (step.what === "__c" || step.target === "__c") emit(r, { type: "move_none", why: "gone", ids: (env.targets.__c ?? []).filter((id) => !!tryObj(r, id)), from: (step.from ?? step.moveFrom) as string | undefined });
+    }
+
     // ---- order of cards going to a library
     if (to === "library" && ids.length > 1) {
       if (step.ordered === "any_order" || step.order === "chosen") {

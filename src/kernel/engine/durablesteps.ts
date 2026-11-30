@@ -64,6 +64,7 @@ export const delayedStep: StepSpec = {
     let steps = (step.steps ?? []) as Step[];
     if (JSON.stringify(steps).includes('"chosen"')) {
       targets.__c = (env.chosen[env.lastChosen ?? "chosen"] ?? []).filter((id) => id.startsWith("#")); // the chosen cards themselves (they may have moved since: the delayed effect follows them)
+      if (targets.__c.length === 0) return "done"; // nothing was chosen (no commander in the command zone, "you may" declined): a delayed trigger about no card would only clutter the stack with a do-nothing item
       ctx.delayedObjectTs = Object.fromEntries(targets.__c.map(id => [id, tryObj(r, id)?.timestamp ?? -1]));
       steps = JSON.parse(JSON.stringify(steps).replace(/"(target|what)":"chosen"/g, '"$1":"__c"'));
     }
