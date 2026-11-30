@@ -7,7 +7,7 @@ import { phaseOut } from "./phasing";
 import type { ObjectFilter, PlayerRef, Prompt, Step } from "../schema";
 import { promptForMay } from "../prompts";
 import {
-  abilitiesOf, chars, continueHooks, opponentsOf, targetHooks, continuing, drawCards, emit, label, moveObject, NeedAsk, newObject, obj, parseManaCost, player, shuffleInPlace, takeAnswer, tick, tryObj, Unsupported, Reject, type Run
+  abilitiesOf, chars, defenderPlayer, continueHooks, opponentsOf, targetHooks, continuing, drawCards, emit, label, moveObject, NeedAsk, newObject, obj, parseManaCost, player, shuffleInPlace, takeAnswer, tick, tryObj, Unsupported, Reject, type Run
   , untapObject, stunLocked
 } from "./core";
 import { evalPredicate, evalQuantity, matchesFilter, objectsMatching, resolveObjs, resolvePlayers, type QCtx } from "./query";
@@ -266,6 +266,7 @@ const STEPS: Record<string, StepSpec> = {
       // "to each OTHER opponent" (Parapet Thrasher): the scope minus excludeWho
       if (step.excludeWho) { const out = resolvePlayers(r, step.excludeWho as never, env); targets = targets.filter((t) => !out.includes(t)); }
       if (step.divided && targets.length > 1 && amount > 0) return { push: [{ kind: "__divide_damage" as never, targets, amount, source: src, prompt: step.prompt } as Step] };
+      if (amount <= 0 && targets.length) emit(r, { type: "zero_amount", what: "damage", ...(src ? { source: src } : {}) }); // honest log line (Dragonhawk: every exiled card was played, so 2 x 0)
       for (const t of targets) {
         if (step.excessTo === undefined) { dealDamage(r, env, src, t, amount); continue; }
         if (step.excessTo !== "controller_of_target") throw new Unsupported(`field:damage_target.excessTo=${String(step.excessTo)}`);
@@ -285,7 +286,7 @@ const STEPS: Record<string, StepSpec> = {
   destroy_target: { fields: ["target", "noRegenerate"], run: (r, ex, step) => { let n = 0; for (const t of refs(r, ex.env, step)) if (destroyObject(r, t)) n++; setResult(ex.env, step.id, n); return "done"; } }, // the result = how many died ("if that creature dies this way")
   destroy_all: {
     fields: ["filter", "noRegenerate", "targetType"],
-    run: (r, ex, step) => { let n = 0; const f = (step.filter ?? (step.targetType ? { types: [String(step.targetType)] } : {})) as ObjectFilter; for (const id of objectsMatching(r, f, ex.env)) if (destroyObject(r, id)) n++; setResult(ex.env, step.id, n); return "done"; }
+    run: (r, ex, step) => { let n = 0; const f = (step.filter ?? (step.targetType ? { types: [String(step.targetType)] } : {})) as ObjectFilter; const all = objectsMatching(r, f, ex.env); if (!all.length) emit(r, { type: "destroy_none" }); for (const id of all) if (destroyObject(r, id)) n++; setResult(ex.env, step.id, n); return "done"; }
   },
   exile_target: {
     fields: ["target"],
@@ -460,14 +461,22 @@ const STEPS: Record<string, StepSpec> = {
       const def = tokenDefFromStep(r, env, step);
       const n = qty(r, env, step, "tokenCount");
       env.created = [];
-      for (const pid of players(r, env, step)) {
+      const onAttackedOpp = step.tokenAttacking === "attacked_opponent" && !!r.s.combat; // Combat Calligrapher: one token group per opponent of the controller the batch attacked, entering attacking that opponent
+      const oppDefs: Array<string | undefined> = onAttackedOpp ? [...new Set((env.defenders ?? []).map((d) => defenderPlayer(r, d)).filter((p): p is string => !!p && p !== env.controller))] : [undefined];
+      if (onAttackedOpp && !oppDefs.length) throw new Unsupported("field:create_tokens.attackTarget", "no attacked opponent in this trigger");
+      const attackedBy: Array<{ id: string; defender: string }> = [];
+      if (step.who === "owner_of_linked_exile" && !players(r, env, step).length) emit(r, { type: "create_none", name: def.name, why: "no_linked_exile" }); // Skyclave Apparition: the exiled card already left exile (honest log line)
+      for (const oppDef of oppDefs) for (const pid of players(r, env, step)) {
+        const before = env.created.length;
         // the creation is ONE event ("tokens would be created"): replacement effects see all of it at once
         if (n <= 0) emit(r, { type: "zero_amount", what: "tokens", player: pid, name: def.name });
         const ev = applyReplacements(r, { kind: "tokens", player: pid, groups: n > 0 ? [{ def, count: n, tapped: !!step.tokenTapped }] : [] });
         if (!ev.cancelled && ev.kind === "tokens") for (const g of ev.groups) for (let i = 0; i < g.count; i++) createToken(r, pid, g.def, !!g.tapped, env.created);
         runAfter(r, ev);
+        if (oppDef) for (const id of env.created.slice(before)) attackedBy.push({ id, defender: oppDef });
       }
-      if (step.tokenAttacking && r.s.combat) {
+      for (const { id, defender } of attackedBy) { const o = tryObj(r, id); if (o && o.zone === "battlefield" && r.s.combat) r.s.combat.attackers.push({ id, ts: o.timestamp, defender, blockers: [], blocked: false }); }
+      if (step.tokenAttacking && !onAttackedOpp && r.s.combat) {
         // "tapped and attacking that player" (Soaring Lightbringer): enters attacking (never declared: no attack triggers); only the defending player of the triggering attack is modelled
         if (step.attackTarget !== "that_player" || !env.eventPlayer) throw new Unsupported("field:create_tokens.attackTarget");
         for (const id of env.created) { const o = tryObj(r, id); if (o && o.zone === "battlefield") r.s.combat.attackers.push({ id, ts: o.timestamp, defender: env.eventPlayer, blockers: [], blocked: false }); }
@@ -642,7 +651,7 @@ export function addCounters(r: Run, ids: string[], kind: string, n: number): voi
     const next = Math.max(0, (o.counters[kind] ?? 0) + n);
     o.counters[kind] = next;
     if (next === 0) delete o.counters[kind];
-    emit(r, { type: n >= 0 ? "counter_added" : "counter_removed", id, kind, amount: Math.abs(n) });
+    emit(r, { type: n >= 0 ? "counter_added" : "counter_removed", id, kind, amount: Math.abs(n), ...(n < 0 ? { left: next } : {}) });
   }
 }
 
@@ -852,7 +861,7 @@ export function startExec(item: StackItem): Exec {
     frames: [{ steps, i: 0 }], partIndex: 0,
     env: {
       item, source: item.sourceId, controller: item.controller, x: item.x, targets: {}, chosen: {}, done: [], created: [],
-      eventObj: item.trigger?.eventObj, eventPlayer: item.trigger?.eventPlayer, amount: item.trigger?.amount, sacrificed: item.sacrificed, batchObjs: item.trigger?.batchObjs
+      eventObj: item.trigger?.eventObj, eventPlayer: item.trigger?.eventPlayer, amount: item.trigger?.amount, sacrificed: item.sacrificed, batchObjs: item.trigger?.batchObjs, defenders: item.trigger?.defenders
     }
   };
 }

@@ -105,10 +105,16 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "choose_none": return { seatId: seat(ev.player), message: ev.why === "no_candidates" ? `${P(ev.player)} has nothing to choose: none chosen.` : `${P(ev.player)} chooses none.` };
     case "zero_amount": {
       if (ev.what === "copies") return { seatId: seat(ev.player), message: "The number of copies is 0 (storm counts the spells cast before this one this turn): no copies are made." };
+      if (ev.what === "damage") return { message: `${ev.source ? `${C(ev.source)}: t` : "T"}he amount is 0, so no damage is dealt.` };
       const what = ev.what === "tokens" ? `${str(ev.name) || "tokens"} tokens` : ev.what === "cards" ? "cards" : ev.what === "life_loss" ? "life lost" : "life";
       return { seatId: seat(ev.player), message: `${P(ev.player)}: the amount is 0, so no ${what}${ev.what === "tokens" ? " are created" : ev.what === "cards" ? " are drawn" : ev.what === "life_loss" ? "" : " is gained"}.` };
     }
     case "player_counters": return num(ev.amount) !== 0 ? { seatId: seat(ev.player), message: `${P(ev.player)} ${num(ev.amount) > 0 ? `gets ${plural(num(ev.amount), `${str(ev.kind)} counter`)}` : `loses ${plural(-num(ev.amount), `${str(ev.kind)} counter`)}`}${typeof ev.total === "number" ? ` (now ${ev.total})` : ""}.` } : undefined;
+    case "cast_offered": return { seatId: seat(ev.player), message: `${P(ev.player)} may cast ${C(ev.id)}${ev.free === true ? " without paying its mana cost" : ""} now.` };
+    case "put_in_hand": return { seatId: seat(ev.player), message: `${P(ev.player)} puts a card from their library into their hand.` };
+    case "create_none": return { message: `No ${str(ev.name) || "token"} is created: the exiled card is no longer in exile.` };
+    case "destroy_none": return { message: "There is nothing to destroy: no permanent matches." };
+    case "miracle_result": return { seatId: seat(ev.player), message: ev.result === "lost" ? `${P(ev.player)}'s drawn card left their hand: the miracle is lost.` : `${P(ev.player)} does not cast the drawn card for its miracle cost.` };
     case "mill_failed": return { seatId: seat(ev.player), message: `${P(ev.player)} has no cards left in their library: nothing to mill.` };
     case "draw": return { seatId: seat(ev.player), message: ev.hidden || !ev.id ? `${P(ev.player)} draws a card.` : `${P(ev.player)} draws ${C(ev.id)}.` };
     case "draw_failed": return { seatId: seat(ev.player), message: `${P(ev.player)} cannot draw (empty library).` };
@@ -117,6 +123,7 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "damage": return num(ev.amount) > 0 ? { message: `${C(ev.source)} deals ${num(ev.amount)} damage to ${typeof ev.target === "string" && ev.target.startsWith("#") ? C(ev.target) : P(ev.target)}${ev.combat ? " (combat)" : ""}.` } : undefined;
     case "attackers_declared": return num(ev.count) > 0 ? { seatId: seat(ev.player), message: `${P(ev.player)} attacks with ${plural(num(ev.count), "creature")}.` } : { seatId: seat(ev.player), message: `${P(ev.player)} does not attack.` };
     case "blockers_declared": return num(ev.count) > 0 ? { seatId: seat(ev.player), message: `${P(ev.player)} blocks with ${plural(num(ev.count), "creature")}.` } : undefined;
+    case "counter_removed": return num(ev.amount) > 0 ? { message: `${C(ev.id)} loses ${plural(num(ev.amount), `${str(ev.kind)} counter`)}${typeof ev.left === "number" ? ` (${ev.left} left)` : ""}.` } : undefined;
     case "counter_added": return { message: `${plural(num(ev.amount), `${str(ev.kind)} counter`)} put on ${C(ev.id)}.` };
     case "reveal": return { seatId: seat(ev.player), message: `${P(ev.player)} reveals ${Array.isArray(ev.names) ? (ev.names as string[]).join(", ") : "a card"}.` };
     case "looked_at": return { seatId: seat(ev.player), message: `You look at ${Array.isArray(ev.names) ? (ev.names as string[]).join(", ") : "a card"}.` };

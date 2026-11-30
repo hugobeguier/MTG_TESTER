@@ -216,3 +216,40 @@ Digest: header (run settings, games/min), findings grouped BY CARD (oracle text,
 severity then number of games; top 40 cards, 4 issue types per card, 12-line excerpts for the first 3 non-info issues of a card (a "Truncated" section says what was cut);
 a "Per deck" table (games, wins, finished, errors / suspicious attributed to the deck's cards), a "Deck(s)" line under each finding (every seated deck containing the card) and pod + repro for each non-info issue;
 zero-use coverage (only the 8 decks with the most unused cards, 12 drawn-never-used cards each); one line per game with the replay command. A known AI limitation is not a finding: only add detectors whose hits are engine / card-data problems.
+
+## 7. Prompt audit: `npm run kernel:prompt-audit` (what a human is SHOWN, unattended, zero LLM calls)
+
+The soak plays AI against AI, so no prompt is ever shown to anybody. The prompt audit seats a scripted HUMAN at p1 (the others are kernel AI) and reads every screen the table
+would show, through the same `KernelGameController` the UI uses (`table().decision`, `boardPick()`, `paymentPick()`, `declaration()` / `combatProps()`, `priorityExplain()`,
+`commanderCast()`, `manaChoice()`, `handHints()`, the controller's refusal messages) and answers through its own entry points (`doOption`, board toggles + confirm,
+`answer()`, `toggleAttacker` / `confirmAttackers`, `toggleBlocker` / `confirmCurrentBlock`, the payment banner's Auto-pay, `advanceTurn`). Seat p1 is a `human` seat, so it pays
+by hand (the payment banner appears), exactly like the app. The policy (`humanPolicy.ts`) exercises rather than plays well: casts / activates whatever it can, attacks and blocks
+at random, says yes to "may" questions about half the time, picks the smallest valid selection, sometimes cancels; deterministic from the seed.
+
+```
+npm run kernel:prompt-audit -- [--games 6] [--seed 1000] [--turns 30] [--pool all|"A;B;C;D"] [--pod 4] [--decks "A;B;C" [--no-rotate]] [--jobs 1] [--out dir]
+npm run kernel:prompt-audit -- --cards "Lim-Dûl's Vault;Cultivate" [--seed N] [--turns 4]     # scenarios (see below)
+npm run kernel:prompt-audit -- --deck "Aminatou"                                              # a scenario for every non-land card of a deck
+```
+
+Output `data/soak/prompt-<timestamp>/` (git-ignored): `gallery.html` (self-contained: every distinct prompt as a mock dialog grouped by card, filter box, finding badges, card art
+from the packs, plus the REAL `KernelDecisionDialog` markup of the first two prompts of each layout / kind through `react-dom/server`, unstyled because the app CSS is not loaded),
+`digest.md` (findings by kind and by card, run problems, prompts per decision kind, units, then "cards that can prompt but were not seen prompting"), `coverage.json`,
+`batch.json`, and per unit `prompts.json`, `summary.json`, `replay.json` (`npm run kernel:replay -- <file>`). Games run in child processes under a no-progress watchdog like the soak.
+
+**Recorded** (deduped by card + decision kind + title + instruction, with a count and the first unit / seed / turn): decisions (kind, layout class from `classifyDecision`, title,
+instruction, source card, options, subject cards, min / max, cancellable, custom yes / no labels, board banner texts, placement button labels from `kernelPlacement.ts`), the
+payment banner, attack / block declarations (per attacker), priority-window explanations, commander "cannot cast" reasons, hand-card tooltips, "which mana" choosers and the
+controller's refusal messages. **Checked** (`checks.ts`; error / warn / info): leaks of internal ids (`#123`, `__x`, `ga:`, `trigger_`, `ability:`, `undefined`, `null`, `[object`,
+`$x`, raw `a1`, raw seat ids `p2`, snake / camelCase), empty title / instruction, yes / no about specific cards with no `subjects`, bare Yes / No on a very short question,
+pick prompts with no options or bare-id labels, identical labels for different objects, choose-cards options that show no card, numeric prompts without a range, cancellable
+decisions whose real markup has no Cancel, the printed rules text used as the prompt, very long instructions, a title naming a card the decision does not carry as `source`.
+
+**Scenario mode** (`--cards` / `--deck`): no full game; a hand-built table (`scenarioSession`, `runner.ts`): the human has the card in hand (and, for permanents, a second scenario
+with it on the battlefield), 15 lands of every colour, two creatures; the opponent has creatures, an artifact, an enchantment and a graveyard as targets; libraries hold real cards of the
+card's deck. The policy puts actions on that card first and the run ends shortly after the card's own prompt was shown (or at the turn cap, default 4). This is the mode for per-card review.
+
+Limits: layout and CSS are not covered (the real markup is rendered unstyled; nothing here says whether a dialog looks good, only what it says); only seat p1 is the human, so
+friend-only paths (`RemoteKernelSource`) are not exercised (they show the same `DecisionView`); the scripted policy does not reach conditional triggers (a card whose prompt needs a
+specific board stays in the "never prompted" list; the digest says whether the human at least cast / saw it); heuristics (e.g. "yes / no about cards") are word lists and can miss
+or over-flag. Code: `scripts/kernel-prompt-audit.ts` (runner), `src/kernel/promptaudit/` (`capture`, `humanPolicy`, `checks`, `book`, `runner`, `gallery`, `digest`, `coverage`, tests).

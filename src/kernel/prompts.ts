@@ -409,7 +409,7 @@ export function describeStep(step: Step, targets: Map<string, TargetSpec> = new 
     case "damage_target": {
       const src = step.source ? `${refName(String(step.source), targets)} deals` : "deal";
       const excess = step.excessTo ? `, excess damage is dealt to ${refName(String(step.excessTo), targets)} instead` : "";
-      return `${src} ${amt(step)} damage ${step.divided ? "divided as you choose among " : "to "}${t()}${excess}`;
+      return `${src} ${amt(step)} damage ${step.divided ? "divided as you choose among " : "to "}${!step.target && step.who && !step.all ? whoPhrase(step.who) : t()}${excess}`;
     }
     case "discard": return `${step.who && step.who !== "you" ? whoPhrase(step.who) : "you"} discard ${cards(amt(step))}`.replace(/^you discard/, "discard");
     case "tap_target": return `tap ${t()}`;

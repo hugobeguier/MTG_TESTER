@@ -365,11 +365,11 @@ export function steps7(base: Record<string, StepSpec>): void {
   INTERNAL7.__miracle = (r, ex, step, answer) => {
     const id = String(step.card), pid = ex.env.controller;
     const o = tryObj(r, id);
-    if (!o || o.zone !== "hand" || o.timestamp !== Number(step.ts) || !o.owner || o.owner !== pid) return "done"; // it left the hand: the miracle is lost
+    if (!o || o.zone !== "hand" || o.timestamp !== Number(step.ts) || !o.owner || o.owner !== pid) { emit(r, { type: "miracle_result", player: pid, result: "lost" }); return "done"; } // it left the hand: the miracle is lost
     const spec: AskSpec = { kind: "choose_yes_no", player: pid, prompt: { title: "Miracle", instruction: "Reveal the card you just drew and cast it for its miracle cost?" }, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], min: 1, max: 1, subjects: [id] };
     const d = decide(spec, answer);
     if ("ask" in d) return d;
-    if (d.yes) { emit(r, { type: "reveal", player: pid, ids: [id], names: [label(r, id)] }); (r.castNow ??= []).push({ player: pid, id, ts: o.timestamp, withoutPaying: false, option: String(step.option) }); }
+    if (d.yes) { emit(r, { type: "reveal", player: pid, ids: [id], names: [label(r, id)] }); (r.castNow ??= []).push({ player: pid, id, ts: o.timestamp, withoutPaying: false, option: String(step.option) }); } else emit(r, { type: "miracle_result", player: pid, result: "declined" });
     return "done";
   };
   INTERNAL7.__untap_pick = (r, ex, step, answer) => {

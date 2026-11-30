@@ -151,6 +151,8 @@ export const moveStep: StepSpec = {
         moved.push(id);
         // "return a land you control to its owner's hand": the same public line as the bounce step (no other event says a permanent went back to a hand)
         if (to === "hand" && fromZone === "battlefield" && !wasToken) emit(r, { type: "bounced", id });
+        // "put one of them into your hand" (look at the top three): public that a card moved, not which (a "No visible effect" otherwise)
+        if (to === "hand" && fromZone === "library") emit(r, { type: "put_in_hand", player: o.owner });
         // ninjutsu: "tapped and attacking" the player / planeswalker the returned attacker was attacking (enters attacking, never declared: no attack triggers)
         if (step.attackingAs === "returned_attacker" && to === "battlefield" && r.s.combat && o.ninjutsuDefender) r.s.combat.attackers.push({ id, ts: after.timestamp, defender: o.ninjutsuDefender, blockers: [], blocked: false });
         if (step.faceDown && to === "exile") after.faceDown = true;

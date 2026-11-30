@@ -68,6 +68,10 @@ export class TriggerAudit {
           if (ev.type !== map.type) continue;
           // a dying permanent still "sees" its own dies trigger; every other event needs the source on the battlefield after the action
           if (o.zone !== "battlefield" && !(ev.type === "dies" && ev.id === src)) continue;
+          // the game ended in this very action (the last creature died to the lethal combat damage): its trigger can never be put on the stack
+          if (s.gameOver && events.some((e) => e.type === "game_over")) continue;
+          // Elesh Norn, Mother of Machines: "Permanents entering don't cause abilities of permanents your opponents control to trigger" (their own enters-triggers included)
+          if (ev.type === "etb" && this.etbSuppressed(s, o.controller)) continue;
           if (this.matches(s, ab, o.controller, src, ev, map)) {
             // an Imprisoned-in-the-Moon / Pacifism-style "loses all abilities" permanent has no such trigger any more: the engine rightly never fires it
             if (o.zone === "battlefield" && !this.hasAbility(s, src, ab.id)) continue;
@@ -77,6 +81,14 @@ export class TriggerAudit {
         }
       }
     }
+  }
+
+  /** a permanent an opponent of `ctrl` controls says entering permanents don't make `ctrl`'s permanents trigger (scripted handler suppress_opponent_etb) */
+  private etbSuppressed(s: GameState, ctrl: string): boolean {
+    return s.battlefield.some((id) => {
+      const o = s.objects[id];
+      return !!o && !o.token && o.controller !== ctrl && this.abilitiesOf(o.cardName).some((a) => (a as { scripted?: { handler?: string } }).scripted?.handler === "suppress_opponent_etb");
+    });
   }
 
   private hasAbility(s: GameState, src: ObjId, abilityId: string): boolean {
@@ -106,7 +118,7 @@ export class TriggerAudit {
     const eo = s.objects[id];
     if (f.controller === "you" && actor !== ctrl) return false;
     if (f.controller === "opponent" && (actor === ctrl || actor === undefined)) return false;
-    const isToken = eo ? !!eo.token : ev.type === "token_created";
+    const isToken = eo ? !!eo.token : ev.type === "token_created" || !!(ev.lki as { token?: boolean } | undefined)?.token; // a dead token no longer exists as an object: its last-known info says it was one
     if (f.token === true && !isToken) return false;
     if (f.token === false && isToken) return false;
     const types = eo ? (eo.token?.types ?? this.ctx.cards(eo.cardName)?.types ?? []).map((t) => t.toLowerCase()) : ((ev.lki as { types?: string[] } | undefined)?.types ?? []).map((t) => t.toLowerCase());

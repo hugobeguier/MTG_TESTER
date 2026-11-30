@@ -596,6 +596,8 @@ export interface Env {
   sacrificedTypes?: string[];
   /** the objects of the batch that triggered this ability (TriggerContext.batchObjs) */
   batchObjs?: ObjId[];
+  /** the defenders (players / planeswalkers) of the attack batch that triggered this ability */
+  defenders?: string[];
   /** cards this resolution exiled with a link (linkExile): "the exiled card" of the same resolution means these, not older cards still linked to the source (Mind's Dilation) */
   linkedNow?: ObjId[];
   /** Tishana's Tidebinder: stack item id of a countered ability -> the permanent it came from (a later grant_effect on that target acts on the permanent) */

@@ -3,7 +3,7 @@
 
 import type { Step } from "../schema";
 import { describeStep } from "../prompts";
-import { Unsupported, tryObj, label, type Run } from "./core";
+import { Unsupported, emit, tryObj, label, type Run } from "./core";
 import { resolveObjs, resolvePlayers } from "./query";
 import { addDelayed, addDurable, expiryFor, SUPPORTED_DURABLE_DURATIONS } from "./durable";
 import type { StepSpec } from "./steps";
@@ -27,7 +27,7 @@ export const permissionStep: StepSpec = {
       const o = tryObj(r, id);
       if (!o || o.zone === "battlefield" || o.zone === "stack") continue;
       if (step.zone && step.zone !== "any" && o.zone !== step.zone) continue;
-      if (now) { (r.castNow ??= []).push({ player: owner, id, ts: o.timestamp, withoutPaying: !!(step.withoutPaying || step.withoutPayingManaCost), ...(step.elseToHand ? { elseToHand: true } : {}) }); }
+      if (now) { (r.castNow ??= []).push({ player: owner, id, ts: o.timestamp, withoutPaying: !!(step.withoutPaying || step.withoutPayingManaCost), ...(step.elseToHand ? { elseToHand: true } : {}) }); emit(r, { type: "cast_offered", player: owner, id, free: !!(step.withoutPaying || step.withoutPayingManaCost) }); } // the offer is logged (a rebound / hideaway upkeep trigger otherwise reads "No visible effect")
       addDurable(r, {
         owner, source: env.source, expires: now ? { ev: "cleanup", turn: r.s.turn.number } : expiryFor(r, dur, owner),
         permission: { objectId: id, objectTs: o.timestamp, zone: o.zone, withoutPaying: !!(step.withoutPaying || step.withoutPayingManaCost), allow }

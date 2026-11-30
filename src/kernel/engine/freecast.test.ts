@@ -32,7 +32,7 @@ describe("Omniscience (cast spells from your hand without paying their mana cost
         const c = t.give("p1", name, "hand");
         cast(t, c, "ask");
         expect(t.state.pending?.kind).toBe("choose_cast_option");
-        expect(opts(t).map((o) => o.label)).toEqual(["Cast without paying its mana cost (Omniscience)", "Pay its mana cost"]);
+        expect(opts(t).map((o) => o.label.replace(/ [(][{][^)]*[)]$/, ""))).toEqual(["Cast without paying its mana cost (Omniscience)", "Pay its mana cost"]);
         cast(t, c, "free");
         expect(t.state.pending?.kind).not.toBe("pay_mana");
         expect(t.state.stack.length).toBe(1);
@@ -119,7 +119,7 @@ describe("Dracogenesis / Rivaz of the Claw / Demon of Fate's Design / Flawless M
     const cmd = t.give("p1", "Ledger Shredder", "battlefield"); t.state.objects[cmd].isCommander = true;
     const c = t.give("p1", "Flawless Maneuver", "hand");
     cast(t, c, "ask");
-    expect(opts(t).map((o) => o.label)).toEqual(["Cast without paying its mana cost", "Pay its mana cost"]);
+    expect(opts(t).map((o) => o.label.replace(/ [(][{][^)]*[)]$/, ""))).toEqual(["Cast without paying its mana cost", "Pay its mana cost"]);
     cast(t, c, "free");
     expect(t.state.pending?.kind).not.toBe("pay_mana");
     expect(t.state.stack.length).toBe(1);

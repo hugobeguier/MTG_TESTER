@@ -24,6 +24,7 @@ import { toggleYield, type SeatYield } from "@/engine/yieldPolicy";
 import { stackSession, type StackIndex } from "./tokenStacks";
 import { paymentOf, payableSources, suggestionFor } from "./kernelPayment";
 import { timeoutChoice } from "@/lib/multiplayer/decisionTimer";
+import { castNeedsWayChoice } from "./kernelCastChooser";
 import { saveGameLog } from "./kernelGameLog";
 import type { StackLogView } from "@/kernel/integration/stackLog";
 import { DEBUG_ACTION_PREFIX, debugCardAction, debugOptionAction, type DebugInput } from "./kernelDebug";
@@ -465,6 +466,8 @@ export class KernelGameController {
       this.dropRefused(spot, this.act({ type: "castSpell", player: this.human, cardId: id }));
       return;
     }
+    // castable several ways (normal / overload / evoke ...): ask, do not silently take the normal one (the engine's own "how to cast" decision lists each way with its cost)
+    if (!lands.length && castNeedsWayChoice(casts)) { this.dropRefused(spot, this.act({ type: "castSpell", player: this.human, cardId: id })); return; }
     const pick = lands[0] ?? casts.find((a) => a.free) ?? casts.find((a) => !a.option || a.option === "normal") ?? casts[0]; // a free-cast permission (Omniscience) is the default way; "Pay its mana cost" stays in the card actions
     if (pick?.action) { this.dropRefused(spot, this.act(pick.action)); return; }
     // not listed: ask the engine directly so the player gets its reason ("wrong timing", "cannot pay", ...)

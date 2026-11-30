@@ -214,14 +214,14 @@ export const isFreeOption = (c: CastOption | null): boolean => !!c && (c.kind ==
 const grantSource = (c: CastOption): string | undefined => /^(?:free-hand|freecast1|lifecast1|grave1):(.+)$/.exec(c.id)?.[1];
 
 export function optionLabel(c: CastOption | null, r?: Run, card?: GameObject): string {
-  if (c === null) return "Pay its mana cost";
+  if (c === null) { const mc = r && card ? faceMeta(defOf(r, card)!, card).manaCost : undefined; return mc ? `Pay its mana cost (${mc})` : "Pay its mana cost"; }
   const src = r && grantSource(c) ? ` (${label(r, grantSource(c)!)})` : "";
   if (isFreeOption(c)) return `Cast without paying its mana cost${src}`;
   if (c.id.startsWith("lifecast1:")) return `Pay life equal to its mana value instead of its mana cost${src}`;
   const cost = costText(c.cost);
   const nm = c.kind === "cast_from_zone" ? `Cast from your ${c.from}` : c.kind[0].toUpperCase() + c.kind.slice(1);
-  void card;
-  return cost ? `${nm} (${cost})` : `${nm}${src}`;
+  const gloss = c.kind === "overload" ? " - each instead of one target" : "";
+  return cost ? `${nm} (${cost})${gloss}` : `${nm}${src}${gloss}`;
 }
 
 /** The option ids and kinds recorded as paid ("kicked" reads kind kicker, "was cast with escape" reads kind escape). */

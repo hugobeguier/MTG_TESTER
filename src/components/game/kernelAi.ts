@@ -117,7 +117,32 @@ function blockDeclaration(a: LegalAction, state: GameState, ctx: EngineContext, 
     used.add(b.id); taken.add(pick.id);
     blocks.push({ blocker: b.id, attacker: pick.id });
   }
-  return { type: "declareBlockers", player: seat, blocks };
+  return legalBlockDeclaration(a, state, ctx, seat, blocks);
+}
+
+/**
+ * The planned blocks, cut down to what the engine accepts: a block it refuses (menace: "must be blocked by two or more creatures", "can't be blocked except by ...", a
+ * must-be-blocked requirement) would be asked again for ever. Each blocked attacker is tried with the plan so far; if one blocker is not enough (menace) a second free blocker
+ * that may block it joins; otherwise that attacker stays unblocked. If the result is still refused, the engine's own minimal declaration, then no blocks (cannot be refused).
+ */
+export function legalBlockDeclaration(a: LegalAction, state: GameState, ctx: EngineContext, seat: PlayerId, planned: Array<{ blocker: string; attacker: string }>): Action {
+  const mk = (blocks: Array<{ blocker: string; attacker: string }>): Action => ({ type: "declareBlockers", player: seat, blocks });
+  const ok = (blocks: Array<{ blocker: string; attacker: string }>): boolean => { try { return !resolve(state, mk(blocks), ctx).error; } catch { return true; } };
+  if (ok(planned)) return mk(planned);
+  const accepted: Array<{ blocker: string; attacker: string }> = [];
+  const busy = new Set<string>();
+  for (const attacker of [...new Set(planned.map((p) => p.attacker))]) {
+    const group = planned.filter((p) => p.attacker === attacker && !busy.has(p.blocker));
+    if (!group.length) continue;
+    const extras = [{ blocker: "", attacker }, ...(a.blockers ?? []).filter((b) => b.attackers.includes(attacker) && !busy.has(b.id) && !group.some((g) => g.blocker === b.id) && !planned.some((p) => p.blocker === b.id)).map((b) => ({ blocker: b.id, attacker }))];
+    for (const extra of extras) {
+      const add = extra.blocker ? [...group, extra] : group;
+      if (ok([...accepted, ...add])) { accepted.push(...add); add.forEach((x) => busy.add(x.blocker)); break; }
+    }
+  }
+  if (ok(accepted)) return mk(accepted);
+  if (a.action && a.action.type === "declareBlockers") return a.action;
+  return mk([]);
 }
 
 /** The one action `seat` takes now, or undefined when it has nothing legal (the caller stalls loudly). Pure: reads state, never mutates it. */
