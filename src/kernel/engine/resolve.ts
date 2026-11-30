@@ -6,7 +6,7 @@ import { phaseInFor } from "./phasing";
 import type { Ability, Cost, ObjectFilter, Prompt, TargetSpec } from "../schema";
 import { withCardDb } from "./carddb";
 import { matchSimple, SIMPLE_EVENTS } from "./triggers6";
-import { promptForMay, promptForModes, promptForTarget, promptForX } from "../prompts";
+import { fixArticles, promptForMay, promptForModes, promptForTarget, promptForX } from "../prompts";
 import {
   abilitiesOf, alive, faceNames, printedAbilities, rawPrintedAbilities, apnap, chars, defOf, drawCards, emit, label, LoopDetected, makeLki, moveObject, NeedAsk, nextPlayer, obj, opponentsOf,
   parseManaCost, player, randInt, Reject, tick, tryObj, Unsupported, isSummoningSick, continuing, type Run
@@ -196,7 +196,28 @@ function runDamage(r: Run, which: "first" | "regular", assigned: Record<string, 
 
 // ================================================================ pending helpers
 
+/**
+ * Every decision that comes from a stack item / casting draft names the card (and ability) that asks, unless the card JSON's prompt already did:
+ * the table shows the card header, art and "Card - kind" eyebrow from `prompt.source`. Face-down objects stay anonymous.
+ */
+function withAskingSource(r: Run, spec: AskSpec, ctx: Pending["ctx"]): AskSpec {
+  const p = spec.prompt;
+  if (!p) return spec;
+  const c = ctx as { exec?: Exec; draft?: Draft };
+  const id = c.exec?.env.source ?? c.draft?.sourceId;
+  const ability = c.exec?.env.item.abilityId ?? c.draft?.abilityId;
+  const o = id ? r.s.objects[id] : undefined;
+  const card = p.source?.card ?? (o && !o.faceDown ? o.token?.name ?? o.cardName : undefined);
+  if (!card) return spec;
+  let title = fixArticles(p.title), instruction = fixArticles(p.instruction);
+  // a title that merely repeats the instruction ("Choose target creature" twice) says neither which card asks nor what the choice is for
+  const core = instruction.trim().replace(/[.:]+$/, "");
+  if (title.trim().replace(/[.:]+$/, "") === core && !title.startsWith(`${card}:`)) { title = `${card}: ${core.charAt(0).toLowerCase()}${core.slice(1)}`; instruction = `${core} for ${card}.`; }
+  return { ...spec, prompt: { ...p, title, instruction, source: { ...p.source, card, ...(ability && !p.source?.ability ? { ability } : {}) } } };
+}
+
 function setPending(r: Run, spec: AskSpec, ctx: Pending["ctx"], cancellable = false): void {
+  spec = withAskingSource(r, spec, ctx);
   r.s.priority = null;
   r.s.pending = { ...spec, id: `d${++r.s.decisionSeq}`, ctx, cancellable };
 }

@@ -91,6 +91,9 @@ export interface ControllerOptions {
 type Timer = ReturnType<typeof setTimeout>;
 type CardRef = { id: string; name: string };
 
+/** A message ending in exactly one full stop (engine messages sometimes end with one already). */
+const sentence = (m: string): string => { const t = m.trim(); return /[!?]$/.test(t) ? t : `${t.replace(/\.+$/, "")}.`; };
+
 export class KernelGameController {
   readonly ks: KernelSession;
   readonly human: PlayerId;
@@ -378,7 +381,7 @@ export class KernelGameController {
     const res: DispatchResult = this.ks.dispatch(this.human, action);
     if (res.ok || this.ks.version !== before) { if (action.type === "declareAttackers" || action.type === "declareBlockers") this.declTax = undefined; this.stackChosen = undefined; this.attackPicks = {}; this.blockPicks = {}; this.blockIdx = 0; this.failures = 0; this.observe(seen, action); this.bump(); return res.ok; }
     if (!res.stale) {
-      this.note(`Can't do that: ${res.error?.message ?? "the engine refused"}.`, "Rules");
+      this.note(`Can't do that: ${sentence(res.error?.message ?? "the engine refused")}`, "Rules");
       // an attack / block tax the pool does not cover: the payment banner stays up while the player taps sources, then declares again
       if ((action.type === "declareAttackers" || action.type === "declareBlockers") && res.error?.code === "cannot_pay" && /\btax\b/i.test(res.error.message)) this.declTax = { message: res.error.message, action };
     } else this.bump();
@@ -393,7 +396,7 @@ export class KernelGameController {
   answer = (decisionId: string, choice: Choice): boolean => {
     const seen = this.beforeStep();
     const res = this.ks.decide(this.human, decisionId, choice);
-    if (!res.ok && !res.stale) this.note(`That choice was refused: ${res.error?.message ?? "invalid"}.`, "Rules");
+    if (!res.ok && !res.stale) this.note(`That choice was refused: ${sentence(res.error?.message ?? "invalid")}`, "Rules");
     else { if (res.ok) this.observe(seen); this.bump(); }
     return res.ok;
   };

@@ -22,6 +22,13 @@ export function withCardName<T>(name: string, fn: () => T): T {
   currentCardName = name;
   try { return fn(); } finally { currentCardName = prev; }
 }
+/** At resolution time a target reference reads as the chosen objects ("exile Auriok Salvagers") instead of the target's kind ("exile target artifact"). */
+let namedRefs: Map<string, string> | undefined;
+export function withNamedRefs<T>(names: Map<string, string>, fn: () => T): T {
+  const prev = namedRefs;
+  namedRefs = names;
+  try { return fn(); } finally { namedRefs = prev; }
+}
 /** "this permanent" or the card's own name. */
 export function selfName(): string { return currentCardName ?? "this permanent"; }
 /** possessive: "Grave Titan's" / "this permanent's" */
@@ -132,13 +139,24 @@ export interface FilterOptions {
   spell?: boolean;
 }
 
-/** "a"/"an" in front of a noun phrase. */
+/** Words that start with a vowel LETTER but a consonant sound ("a unicorn", "a one-shot", "a European") and the silent-h ones ("an hour"). */
+const CONSONANT_SOUND = /^(?:one\b|once\b|uni|use|used|user|usual|utensil|euro|eu[lp]|ubiquit|ufo)/i;
+const VOWEL_SOUND_H = /^(?:hour|honest|honou?r|heir)/i;
+export const takesAn = (word: string): boolean => (/^[aeiou]/i.test(word) && !CONSONANT_SOUND.test(word)) || VOWEL_SOUND_H.test(word);
+
+/** "a"/"an" in front of a noun phrase (by sound: "an hour", "a unicorn"). */
 export function withArticle(phrase: string): string {
-  return /^[aeiou]/i.test(phrase) ? `an ${phrase}` : `a ${phrase}`;
+  return takesAn(phrase) ? `an ${phrase}` : `a ${phrase}`;
+}
+
+/** Repairs "a enchantment" / "a Aura" / "a opponent" in any generated or stored sentence (the article before a vowel sound is "an"). */
+export function fixArticles(text: string): string {
+  return text.replace(/\b([Aa]) (?=[A-Za-z])([A-Za-z-]+)/g, (m, a: string, w: string) => (takesAn(w) ? `${a}n ${w}` : m));
 }
 
 /** How a card/object reference reads in prose ("self" -> "this permanent"). */
 export function refName(ref: string, targets?: Map<string, TargetSpec>): string {
+  if (namedRefs?.has(ref)) return namedRefs.get(ref)!;
   if (targets?.has(ref)) return describeTarget(targets.get(ref)!);
   switch (ref) {
     case "self": return selfName();
@@ -424,7 +442,13 @@ export function describeStep(step: Step, targets: Map<string, TargetSpec> = new 
       return `${whoPhrase(step.who)} sacrifice${step.who && step.who !== "you" ? "s" : ""} ${what}`.replace(/^you sacrifice/, "sacrifice");
     }
     case "move_card_zone": return describeMove(step, t);
-    case "search_library": return `${step.who && step.who !== "you" ? `${whoPhrase(step.who)} searches` : "search"} ${step.who && step.who !== "you" ? "their" : "your"} library for ${step.filter ? `a ${describeFilter(step.filter)}` : "a card"}, put it onto ${String(step.to) === "hand" ? "your hand" : `the ${String(step.to ?? "battlefield")}`}${step.shuffle ? ", then shuffle" : ""}`;
+    case "search_library": {
+      const who = step.who && step.who !== "you";
+      const find = step.filter ? withArticle(describeFilter(step.filter)) : "a card";
+      const to = String(step.to ?? "battlefield");
+      const dest = to === "library" ? (step.position === "bottom" ? "on the bottom of your library" : "on top of your library") : to === "hand" ? "into your hand" : `onto the ${to}`;
+      return `${who ? `${whoPhrase(step.who)} searches` : "search"} ${who ? "their" : "your"} library for ${find}, ${to === "library" ? `${step.shuffle ? "shuffle, then " : ""}put it ${dest}` : `put it ${dest}${step.shuffle ? ", then shuffle" : ""}`}`;
+    }
     case "add_counters": return `put ${counterPhrase(step.amount ?? 1, String(step.counterKind ?? "").trim())} on ${step.on ? refName(String(step.on), targets) : "it"}`;
     case "remove_counters": return `remove ${counterPhrase(step.amount ?? 1, String(step.counterKind ?? "").trim())} from ${step.on ? refName(String(step.on), targets) : "it"}`;
     case "extra_turn": return "take an extra turn after this one";
@@ -503,7 +527,22 @@ export function promptForX(name: string, hint?: string): Prompt {
 }
 
 export function promptForMay(name: string, doing: string): Prompt {
+  if (doing === "shuffle") return { title: `${name}: shuffle?`, instruction: "Do you want to shuffle your library?", yesLabel: "Shuffle your library", noLabel: "Don't shuffle" };
   return { title: `${name}: optional`, instruction: `Do you want to ${doing.replace(/\byou may (?=(?:cast|play|exile|put|return|draw|discard|sacrifice|pay|have|choose|search|look|reveal|create|untap|tap|copy|gain|attach)\b)/gi, "").replace(/^may /i, "")}?` };
+}
+
+/** The yes / no question of an optional replacement effect, naming what it does ("Enter as a copy of an enchantment you control?") instead of "apply this replacement". */
+export function promptForReplacement(name: string, r: NonNullable<Ability["replacement"]>): Prompt {
+  const steps = "steps" in r.result ? r.result.steps : [];
+  const copy = steps.find((st) => st.kind === "copy" && st.asEnters);
+  if (copy && r.event === "would_enter" && copy.what && typeof copy.what === "object") {
+    const what = copy.what as ObjectFilter;
+    const noun = describeFilter({ ...what, controller: undefined, zone: undefined, anyOf: what.anyOf?.map((f) => ({ ...f, controller: undefined, zone: undefined })) });
+    const own = what.controller === "you" ? " you control" : what.controller === "opponent" ? " an opponent controls" : "";
+    const extra = copy.addAbility ? " (with the extra ability it lists)" : "";
+    return { title: `${name}: enter as a copy?`, instruction: `Do you want ${name} to enter as a copy of ${withArticle(noun)}${own}${extra}? If you do, you choose which one as it enters.`, yesLabel: `Copy ${withArticle(noun)}`, noLabel: "Enter as itself" };
+  }
+  return { title: `${name}: optional`, instruction: `Do you want to apply this replacement? ${describeReplacement(r)}.` };
 }
 
 export function promptForCost(name: string, c: Cost): Prompt | undefined {
@@ -512,13 +551,13 @@ export function promptForCost(name: string, c: Cost): Prompt | undefined {
   if ("tapOther" in c) return { title: `${name}: choose what to tap`, instruction: `Choose ${describeQuantity(c.count)} untapped ${describeFilter(c.tapOther, { plural: c.count !== 1 })} to tap.` };
   if ("exileFrom" in c && c.what !== "self") return { title: `${name}: choose what to exile`, instruction: `Choose ${describeQuantity(c.count)} ${describeFilter({ ...c.what, zone: c.what.zone ?? c.exileFrom }, { plural: c.count !== 1 })} to exile.` };
   if ("returnToHand" in c && c.returnToHand !== "self") return { title: `${name}: choose what to return`, instruction: `Choose ${describeQuantity(c.count)} ${describeFilter(c.returnToHand, { plural: c.count !== 1 })} to return to hand.` };
-  if ("reveal" in c && c.reveal !== "self") return { title: `${name}: choose what to reveal`, instruction: `Choose a ${describeFilter(c.reveal)} to reveal.` };
+  if ("reveal" in c && c.reveal !== "self") return { title: `${name}: choose what to reveal`, instruction: `Choose ${withArticle(describeFilter(c.reveal))} to reveal.` };
   return undefined;
 }
 
 export function promptForCastOption(name: string, o: CastOption): Prompt {
   const cost = o.cost.map(describeCost).join(", ");
-  if (o.kind === "gift") return { title: `${name}: gift`, instruction: `Do you want to promise ${o.gift ? `a ${o.gift}` : "a gift"} to an opponent? If you do, choose that opponent.` };
+  if (o.kind === "gift") return { title: `${name}: gift`, instruction: `Do you want to promise ${o.gift ? withArticle(String(o.gift)) : "a gift"} to an opponent? If you do, choose that opponent.` };
   if (o.kind === "escalate") return { title: `${name}: escalate`, instruction: `Do you want to pay ${cost} for each mode beyond the first?` };
   if (!o.optional) return { title: `${name}: additional cost`, instruction: `Choose how to pay the additional cost (${cost}).` };
   const verb = o.kind === "additional" || o.kind === "kicker" ? `pay the additional ${o.kind === "kicker" ? "kicker " : ""}cost` : o.kind === "cast_from_zone" ? `cast it from ${o.from}` : `cast it using its ${o.kind} cost`;
@@ -548,7 +587,7 @@ function promptForStep(name: string, step: Step, targets: Map<string, TargetSpec
   if (step.optional) return promptForMay(name, describeStep(step, targets));
   switch (step.kind) {
     case "choose": return { title: `${name}: choose`, instruction: `Choose ${describeStep(step, targets).replace(/^choose /, "")}.` };
-    case "search_library": return { title: `${name}: search`, instruction: `Choose a ${step.filter ? describeFilter(step.filter) : "card"} from the library.` };
+    case "search_library": return { title: `${name}: search`, instruction: `Choose ${withArticle(step.filter ? describeFilter(step.filter) : "card")} from the library.` };
     case "discard": return { title: `${name}: discard`, instruction: `Choose ${step.amount === undefined || step.amount === 1 ? "a card" : `${amt(step)} cards`} to discard.` };
     case "sacrifice_permanent": return { title: `${name}: sacrifice`, instruction: "Choose a permanent to sacrifice." };
     case "fight_pairs": return { title: `${name}: choose fights`, instruction: `Choose which ${step.against ? describeFilter(step.against) : "creature"} each token fights. Each token fights a different one; tokens beyond the number of creatures fight nothing.` };
@@ -583,7 +622,32 @@ function withSource(p: Prompt, card: string, ability: string): Prompt {
 
 /** Returns a copy of the card with every missing prompt filled from the structured fields. */
 export function generatePrompts(card: Card, cardName: string): Card {
-  return withCardName(cardName, () => generatePromptsFor(card, cardName));
+  return withCardName(cardName, () => polishPrompts(generatePromptsFor(card, cardName), cardName));
+}
+
+/**
+ * Wording repairs for a card loaded from a stored draft (the drafts keep the sentences an older generator wrote): articles by sound, "put it onto the library", the bare
+ * "Do you want to shuffle?" and the vague "apply this replacement" question. Applied when a draft is loaded (draftLookup / packLookup) and after generatePrompts.
+ */
+export function polishCard(card: Card, cardName: string): Card {
+  const abilities = card.abilities.map((a) => (a.replacement?.optional && a.replacement.prompt && /Do you want to apply this replacement[?]$/.test(a.replacement.prompt.instruction) ? { ...a, replacement: { ...a.replacement, prompt: withSource(promptForReplacement(cardName, a.replacement), cardName, a.id) } } : a));
+  return withCardName(cardName, () => polishPrompts(abilities.every((a, i) => a === card.abilities[i]) ? card : { ...card, abilities }, cardName));
+}
+
+/** Every prompt of the card (generated or stored by an older generator) gets its articles repaired ("a enchantment" -> "an enchantment") and its search wording corrected. */
+function polishPrompts<T>(node: T, cardName: string): T {
+  // unchanged subtrees keep their identity (a card that needs no repair comes back as the same object)
+  if (Array.isArray(node)) { const m = node.map((x) => polishPrompts(x, cardName)); return (m.every((x, i) => x === node[i]) ? node : m) as unknown as T; }
+  if (!node || typeof node !== "object") return node;
+  const o = node as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o)) out[k] = polishPrompts(v, cardName);
+  if (typeof out.title === "string" && typeof out.instruction === "string") {
+    if (out.instruction === "Do you want to shuffle?") { const p = promptForMay(cardName, "shuffle"); out.title = p.title; out.instruction = p.instruction; out.yesLabel ??= p.yesLabel; out.noLabel ??= p.noLabel; } // a bare question stored by an older generator
+    out.title = fixArticles(out.title as string);
+    out.instruction = fixArticles((out.instruction as string).replace(/, put it onto the library, then shuffle\b/g, ", then shuffle and put it on top of your library").replace(/, put it onto the library\b/g, ", put it on top of your library"));
+  }
+  return (Object.keys(out).every((k) => out[k] === o[k]) ? node : out) as T;
 }
 
 function generatePromptsFor(card: Card, cardName: string): Card {
@@ -609,7 +673,7 @@ function generatePromptsFor(card: Card, cardName: string): Card {
     if (a.replacement) {
       const r = a.replacement;
       const result = "steps" in r.result ? { ...r.result, steps: stepList(cardName, r.result.steps, abilityTargets, a.id) } : r.result;
-      out.replacement = { ...r, result, prompt: r.optional && !r.prompt ? withSource(promptForMay(cardName, "apply this replacement"), cardName, a.id) : r.prompt };
+      out.replacement = { ...r, result, prompt: r.optional && (!r.prompt || /Do you want to apply this replacement[?]$/.test(r.prompt.instruction)) ? withSource(promptForReplacement(cardName, r), cardName, a.id) : r.prompt };
     }
     if (a.costs) {
       out.costs = a.costs.map((c) => {

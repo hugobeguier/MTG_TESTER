@@ -150,6 +150,21 @@ export function requirementWaived(r: Run, pid: PlayerId, id: ObjId, declared: Ar
   return true;
 }
 
+/**
+ * The defender `id` should attack so the declaration stays payable: the first of `defenders` whose attack tax (Propaganda: "pay {2} per creature attacking you"),
+ * added to the one `declared` already owes, is zero or payable. A creature that must attack and sits next to a taxed first defender must go elsewhere (rule 508.1d: the
+ * requirement only yields when EVERY way of attacking costs more than the player can pay). Falls back to the first defender.
+ */
+export function affordableDefender(r: Run, pid: PlayerId, id: ObjId, defenders: string[], declared: Array<{ id: ObjId; defender: string }>): string | undefined {
+  for (const d of defenders) {
+    const total: ParsedCost = { generic: 0, colored: {}, x: 0, mv: 0 };
+    for (const at of declared) attackTaxOf(r, at.id, at.defender, total);
+    attackTaxOf(r, id, d, total);
+    if (total.mv === 0 || suggestTaps(r, pid, total, 0) !== undefined) return d;
+  }
+  return defenders[0];
+}
+
 function bumpBatch(r: Run): number { r.batch = tick(r); return r.batch; }
 
 /** Applies a validated attack declaration. Returns the number of attackers. */

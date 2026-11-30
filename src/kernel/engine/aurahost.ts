@@ -73,12 +73,12 @@ export function chooseAuraHost(r: Run, o: GameObject, controller: PlayerId): Aur
     const given = takeAnswer(r);
     if (given === undefined) {
       const name = label(r, o.id);
-      const prompt: Prompt = { title: `${name}: what does it enchant?`, instruction: `${name} enters the battlefield without being cast. Choose what it enchants (${spec.prompt?.instruction?.replace(/^Choose /, "").replace(/\.$/, "") ?? "a legal object"}).` };
+      const prompt: Prompt = { title: `${name}: what does it enchant?`, instruction: `${name} enters the battlefield without being cast. Choose what it enchants (${spec.prompt?.instruction?.replace(/^Choose /, "").replace(/\.$/, "") ?? "a legal object"}).`, source: { card: o.cardName } };
       const ask: AskSpec = { kind: "choose_option", player: controller, prompt, options: cands, min: 1, max: 1 };
       throw new NeedAsk(ask);
     }
     const id = given.ids?.[0];
-    if (!id || !cands.some((c) => c.id === id)) throw new NeedAsk({ kind: "choose_option", player: controller, prompt: { title: `${label(r, o.id)}: what does it enchant?`, instruction: "That is not a legal choice. Choose what the Aura enchants." }, options: cands, min: 1, max: 1 });
+    if (!id || !cands.some((c) => c.id === id)) throw new NeedAsk({ kind: "choose_option", player: controller, prompt: { title: `${label(r, o.id)}: what does it enchant?`, instruction: "That is not a legal choice. Choose what the Aura enchants.", source: { card: o.cardName } }, options: cands, min: 1, max: 1 });
     pick = id;
   }
   return r.s.objects[pick] ? { host: pick } : { player: pick };

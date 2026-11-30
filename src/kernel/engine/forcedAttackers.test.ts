@@ -51,3 +51,32 @@ describe("forced attackers and attack taxes", () => {
     expect(resolve(g.s, act as never, g.ks.ctx).error).toBeUndefined();
   });
 });
+
+// Soak stall (a creature under an "attacks each combat if able" requirement; the refusal message names every creature that way): the first listed defender is taxed (Propaganda) and the seat cannot pay, another defender is free.
+// The requirement does not yield (an untaxed attack exists), so the minimal declaration and the AI must name the free defender instead of looping on a refusal.
+describe("required attacker next to a taxed first defender", () => {
+  const world2 = () => {
+    const m = mini(["p1", "p2", "p3"], { phase: "precombat_main" });
+    const sai = m.give("p1", "Toski, Bearer of Secrets", "battlefield");
+    const other = m.give("p1", "Ledger Shredder", "battlefield");
+    m.give("p2", "Propaganda", "battlefield");
+    const g = new G(m);
+    for (let i = 0; i < 4 && g.s.turn.phase !== "declare_attackers"; i++) g.do("p1", { type: "advancePhase", player: "p1" } as never);
+    return { g, sai, other };
+  };
+  it("the engine's minimal declaration is legal and avoids the taxed defender", () => {
+    const { g, sai } = world2();
+    const a = legalActions(g.s, "p1", g.ks.ctx).find((x) => x.kind === "declareAttackers")!;
+    expect(a.mustAttack).toContain(sai);
+    expect(a.action).toBeDefined();
+    const att = (a.action as { attackers: Array<{ id: string; defender: string }> }).attackers;
+    expect(att.find((x) => x.id === sai)?.defender).toBe("p3");
+  });
+  it("AI never stalls: Toski attacks the free defender", () => {
+    const { g, sai } = world2();
+    const acts = legalActions(g.s, "p1", g.ks.ctx);
+    const act = chooseAiAction(acts, g.s, g.ks.ctx, "p1", freshMemory()) as { attackers: Array<{ id: string; defender: string }> };
+    expect(act.attackers.map((x) => x.id)).toContain(sai);
+    expect(resolve(g.s, act as never, g.ks.ctx).error).toBeUndefined();
+  });
+});

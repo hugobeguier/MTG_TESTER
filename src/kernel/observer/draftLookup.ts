@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CardSchema, type Card } from "../schema";
+import { polishCard } from "../prompts";
 import { sqliteCardDb } from "../engine/testdb";
 import type { CardDb, CardDef, CardInfo, CardLookup } from "../engine/types";
 
@@ -87,7 +88,7 @@ export function loadDraftLookup(opts: { draftsRoot?: string; dbFile?: string } =
     const file = files.get(name);
     if (file && info) {
       try {
-        const kernel: Card = CardSchema.parse(JSON.parse(fs.readFileSync(file, "utf8")));
+        const kernel: Card = polishCard(CardSchema.parse(JSON.parse(fs.readFileSync(file, "utf8"))), name); // stored drafts keep the wording of an older generator
         const { oracle: _o, name: _n, ...meta } = info;
         return { name, ...meta, kernel } as CardDef;
       } catch { /* an invalid draft file counts as no draft */ }

@@ -80,7 +80,9 @@ function attackDeclaration(a: LegalAction, state: GameState, ctx: EngineContext,
   // creatures that must attack ("attacks each combat if able", goad) always stay in: first the planned declaration plus every required creature, then fewer optional attackers, then the
   // engine's own minimal declaration, then nobody; the last step cannot be refused, so the seat never asks again for ever
   const must = new Set(a.mustAttack ?? []);
-  const defenderOf = (id: string): string | undefined => a.attackers?.find((x) => x.id === id)?.defenders[0];
+  // the engine's minimal declaration names, for each required creature, a defender whose attack tax is payable (a taxed first defender would be refused)
+  const minimal = a.action?.type === "declareAttackers" ? a.action.attackers : [];
+  const defenderOf = (id: string): string | undefined => minimal.find((x) => x.id === id)?.defender ?? a.attackers?.find((x) => x.id === id)?.defenders[0];
   const planned = [...plan.attackers];
   for (const id of must) if (!planned.some((x) => x.id === id)) { const d = defenderOf(id); if (d) planned.push({ id, defender: d }); }
   const tryOk = (attackers: Array<{ id: string; defender: string }>): Action | undefined => {
@@ -93,6 +95,12 @@ function attackDeclaration(a: LegalAction, state: GameState, ctx: EngineContext,
   const forced = planned.filter((x) => must.has(x.id));
   for (let n = optional.length; n >= 0; n--) {
     const hit = tryOk([...forced, ...optional.slice(0, n)]);
+    if (hit) return hit;
+  }
+  // the planned defender of a required creature may be taxed beyond the seat's means: send it where the engine says it can go, keep the optional attackers
+  const forcedMoved = forced.map((x) => ({ id: x.id, defender: defenderOf(x.id) ?? x.defender }));
+  for (let n = optional.length; n >= 0; n--) {
+    const hit = tryOk([...forcedMoved, ...optional.slice(0, n)]);
     if (hit) return hit;
   }
   if (a.action) return a.action;

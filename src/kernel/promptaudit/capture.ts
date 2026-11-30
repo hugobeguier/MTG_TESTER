@@ -61,7 +61,7 @@ export class Recorder {
   private decision(c: KernelGameController, d: DecisionView, turn: number): void {
     const cls = classifyDecision(d);
     const shape = shapeOfDecision(d, { layout: cls.layout, label: cls.label, board: cls.board });
-    if (shape.card === "(none)") { const pre = /^(.+?): /.exec(d.title)?.[1]; if (pre && this.o.isCardName?.(pre)) { shape.card = pre; shape.sourceMissing = true; } }
+    if (shape.card === "(none)") { const pre = /^(.+?): /.exec(d.title)?.[1]; if (pre && this.o.isCardName?.(pre)) { shape.card = pre; if (!d.sourceCard) shape.sourceMissing = true; } }
     const nameOf = (id: string): string => d.options.find((o) => o.id === id)?.label ?? id;
     const ex = shape.extra;
     if (cls.layout === "place") {

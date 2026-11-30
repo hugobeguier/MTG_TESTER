@@ -5,7 +5,7 @@
 import { protectedFrom } from "./protection";
 import { phaseOut } from "./phasing";
 import type { ObjectFilter, PlayerRef, Prompt, Step } from "../schema";
-import { promptForMay } from "../prompts";
+import { describeStep, promptForMay, withNamedRefs } from "../prompts";
 import {
   abilitiesOf, chars, defenderPlayer, continueHooks, opponentsOf, targetHooks, continuing, drawCards, emit, label, moveObject, NeedAsk, newObject, obj, parseManaCost, player, shuffleInPlace, takeAnswer, tick, tryObj, Unsupported, Reject, type Run
   , untapObject, stunLocked
@@ -42,6 +42,15 @@ import { countersTransferSteps, INTERNAL6, STEPS6, wrapRevealStep } from "./step
 export interface AskSpec { kind: DecisionKind; player: PlayerId; prompt: Prompt; options: DecisionOption[]; min: number; max: number; /** cards a yes/no question is ABOUT (the exiled / revealed card): display only, ignored by answers and the AI */ subjects?: ObjId[]; repeatable?: boolean; numeric?: boolean; mana?: { total: number; colors: string[] }; counters?: { min: number; max: number; available: Record<string, number> }; placement?: { to: "bottom" | "graveyard" | "none"; stack: "top" | "bottom" }; pay?: import("./types").PayInfo }
 export type StepResult = "done" | { ask: AskSpec } | { push: Step[] };
 export type StepStatus = { status: "done" } | { status: "ask"; spec: AskSpec };
+
+/** What a "you may ..." step without a stored prompt does, in words: "exile Auriok Salvagers" (the chosen targets are named) rather than the bare step kind ("exile target"). */
+function mayDoing(r: Run, env: Env, step: Step): string {
+  const plain = String(step.kind).replace(/_/g, " ");
+  const names = new Map<string, string>();
+  for (const [k, ids] of Object.entries(env.targets)) { const n = ids.map((id) => label(r, id)); if (n.length) names.set(k, n.join(", ")); }
+  if (typeof step.target === "string" && !names.has(step.target) && step.target !== "self") return plain;
+  try { return withNamedRefs(names, () => describeStep(step)); } catch { return plain; }
+}
 
 export const META_FIELDS = ["kind", "id", "src", "srcs", "prompt", "optional", "condition", "__asked", "unlessPay", "amountLockedOn", "optionalCost", "reflexive", "onlyPlayers"];
 
@@ -710,7 +719,7 @@ const INTERNAL: Record<string, Handler> = {
     // the card(s) the "you may ..." is about, when they are not on the battlefield (exiled / revealed / in a graveyard): the dialog shows them
     const subj: ObjId[] = [];
     const innerRef = (step.inner as Step | undefined)?.what ?? (step.inner as Step | undefined)?.target;
-    if (typeof innerRef === "string" && innerRef !== "self") { try { for (const id of resolveObjs(r, innerRef, ex.env)) { const z = tryObj(r, id)?.zone; if (z && z !== "battlefield" && !subj.includes(id)) subj.push(id); } } catch { /* a reference that does not resolve here has no subject */ } }
+    if (typeof innerRef === "string" && innerRef !== "self") { try { for (const id of resolveObjs(r, innerRef, ex.env)) { const z = tryObj(r, id)?.zone; if (z && (z !== "battlefield" || innerRef in ex.env.targets) && !subj.includes(id)) subj.push(id); } } catch { /* a reference that does not resolve here has no subject */ } }
     const spec: AskSpec = { kind: "choose_yes_no", player: (step.asker as PlayerId | undefined) ?? ex.env.controller, prompt: step.prompt!, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], min: 1, max: 1, ...(subj.length ? { subjects: subj } : {}) };
     const d = decide(spec, answer);
     if ("ask" in d) return d;
@@ -724,13 +733,17 @@ const INTERNAL: Record<string, Handler> = {
     return d.yes ? { push: [step.inner as Step] } : "done";
   },
   __may_sequence: (r, ex, step, answer) => {
+    // the chosen target(s) the optional steps work on ("you may return target enchantment card ..."): the dialog shows them
+    const subj: ObjId[] = [];
+    for (const st of (step.steps as Step[] | undefined) ?? []) { const ref = st.what ?? st.target; if (typeof ref !== "string" || !(ref in ex.env.targets)) continue; for (const id of ex.env.targets[ref]) if (isObjId(id) && tryObj(r, id) && !subj.includes(id)) subj.push(id); }
     const spec: AskSpec = {
       kind: "choose_yes_no",
       player: (step.asker as PlayerId | undefined) ?? ex.env.controller,
       prompt: step.prompt!,
       options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }],
       min: 1,
-      max: 1
+      max: 1,
+      ...(subj.length ? { subjects: subj } : {})
     };
     const d = decide(spec, answer);
     if ("ask" in d) return d;
@@ -920,7 +933,7 @@ export function runExec(r: Run, ex: Exec, answer?: Choice): StepStatus {
           }
         }
         const asker = step.kind === "search_library" || (step.kind === "choose" && step.who) ? resolvePlayers(r, step.who ?? "you", ex.env)[0] : undefined; // "its controller MAY search" / "each player MAY choose a creature": they decide
-        const may: Step = { kind: "__may" as never, inner, asker, prompt: step.prompt ?? promptForMay(label(r, ex.env.source), String(step.kind).replace(/_/g, " ")) } as Step;
+        const may: Step = { kind: "__may" as never, inner, asker, prompt: step.prompt ?? promptForMay(label(r, ex.env.source), mayDoing(r, ex.env, step)) } as Step;
         frame.steps = [...frame.steps]; frame.steps[frame.i] = may;
         continue;
       }

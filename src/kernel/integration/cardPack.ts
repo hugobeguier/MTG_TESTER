@@ -3,6 +3,7 @@
 // (type line, oracle text, art, faces) and the deck lists. Packs are produced by `npm run kernel:bundle-drafts` (Node, reads data/kernel-drafts and
 // data/cards.db) into public/kernel-packs/<deck>.json and fetched by the browser; this file is pure (no fs, no sqlite) and is what the app imports.
 import type { CardDb, CardDef, CardInfo, CardLookup } from "../engine/types";
+import { polishCard } from "../prompts";
 import type { CardImageUris, CardFaceRecord } from "../../lib/types";
 import type { TokenSpec } from "../../lib/tokenArt";
 import { FLAVOR_NAMES } from "../../lib/cardAliases";
@@ -70,7 +71,7 @@ export function packKit(packs: readonly CardPack[]): PackKit {
   const printings: TokenPrintings = {};
   for (const p of packs) {
     for (const [n, list] of Object.entries(p.tokenPrintings ?? {})) if (!printings[n]) printings[n] = list;
-    for (const [n, c] of Object.entries(p.cards)) if (!cards.has(n)) cards.set(n, c);
+    for (const [n, c] of Object.entries(p.cards)) if (!cards.has(n)) { const k = polishCard(c.kernel, n); cards.set(n, k === c.kernel ? c : { ...c, kernel: k }); } // stored drafts keep the wording of an older generator
     for (const [n, c] of Object.entries(p.info)) if (!info.has(n)) info.set(n, c);
     for (const [n, c] of Object.entries(p.display)) if (!display.has(n)) display.set(n, c);
     for (const d of p.decks) if (!decks.has(d.name)) decks.set(d.name, d);
