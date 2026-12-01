@@ -9,9 +9,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Choice } from "@/kernel/engine/types";
 import type { DecisionOptionView, DecisionSubjectView, DecisionView } from "@/kernel/integration/tableState";
 import {
-  canConfirm, causeLine, classifyDecision, clampNumber, confirmLabel, defaultDamageSplit, entriesChoice, entryText, moveItem, numberChoice, numberHint, orderEntries, pickChoice,
+  canConfirm, causeLine, classifyDecision, clampNumber, confirmLabel, defaultDamageSplit, entryText, moveItem, numberChoice, numberHint, orderEntries, pickChoice,
   selectionHint, setSplit, splitChoice, splitModel, splitSum, splitValid, toggleSelection, undoLast
 } from "./game/kernelDecisionView";
+import { displayedChoice, initialDisplayOrder, orderHint, slotLabel } from "./game/orderListModel";
 import { pileDestination } from "./game/kernelCardInfo";
 import { hideHint, keyAnswers } from "./game/kernelDialogVisibility";
 import { PlacementBody } from "./KernelPlacementBody";
@@ -91,13 +92,13 @@ function Split({ decision, onAnswer, api, answerRef }: { decision: DecisionView;
  *  Drag an entry onto a slot to put it there, or use its Up / Down buttons; when only the first one matters (max 1) drag it to the top or press "Make first". */
 function Order({ decision, onAnswer, api, answerRef }: { decision: DecisionView; onAnswer: KernelDecisionDialogProps["onAnswer"]; api: CardPreviewApi; answerRef: AnswerRef }) {
   const entries = useMemo(() => orderEntries(decision), [decision]);
-  const [order, setOrder] = useState<string[]>(() => entries.map((e) => e.key));
+  const start = useMemo(() => initialDisplayOrder(decision), [decision]); // triggers: shown in resolution order (see orderListModel.ts)
+  const [order, setOrder] = useState<string[]>(() => start);
   const [over, setOver] = useState<number | undefined>();
   const byKey = new Map(entries.map((e) => [e.key, e]));
   const first = decision.max <= 1;
-  const start = entries.map((e) => e.key);
   const changed = order.some((k, i) => k !== start[i]);
-  answerRef.current = () => onAnswer(decision.id, entriesChoice(decision, order));
+  answerRef.current = () => onAnswer(decision.id, displayedChoice(decision, order));
   const dropAt = (i: number) => (e: React.DragEvent) => {
     e.preventDefault(); setOver(undefined);
     const from = order.indexOf(e.dataTransfer.getData("text/plain"));
@@ -105,7 +106,7 @@ function Order({ decision, onAnswer, api, answerRef }: { decision: DecisionView;
   };
   return (
     <>
-      <p className="kernel-hint">{first ? "Drag the one to apply first to the top slot, or press Make first." : "Drag the entries into the order you want (first at the top), or use Up / Down. Hover a card to enlarge it."}</p>
+      <p className="kernel-hint">{orderHint(decision)}</p>
       <div className="kernel-order-list" data-testid="order-list">
         {order.map((key, i) => {
           const e = byKey.get(key)!;
@@ -114,7 +115,7 @@ function Order({ decision, onAnswer, api, answerRef }: { decision: DecisionView;
           return (
             <div key={key} className={`kernel-order-row${over === i ? " is-over" : ""}`} data-testid={`order-slot-${i}`} draggable onDragStart={(ev) => ev.dataTransfer.setData("text/plain", key)}
               onDragOver={(ev) => { ev.preventDefault(); setOver(i); }} onDragLeave={() => setOver((x) => (x === i ? undefined : x))} onDrop={dropAt(i)} style={{ alignItems: "flex-start" }}>
-              <strong>{i + 1}.</strong>
+              <strong data-testid={`order-slot-label-${i}`}>{decision.kind === "order_triggers" && !first ? `${i + 1}. ${slotLabel(decision, i, order.length)}` : `${i + 1}.`}</strong>
               {o.card ? <CardChip card={o.card} api={api} thumb={72} /> : null}
               <span className="kernel-order-label" style={{ whiteSpace: "normal", overflow: "visible", textOverflow: "clip", flex: 1 }}>
                 {o.card ? null : <strong>{o.label.split(":")[0]}: </strong>}
@@ -140,7 +141,7 @@ function Order({ decision, onAnswer, api, answerRef }: { decision: DecisionView;
       </div>
       <div className="modal-actions">
         <button type="button" disabled={!changed} onClick={() => setOrder(start)}>Reset</button>
-        <button type="button" onClick={() => onAnswer(decision.id, entriesChoice(decision, order))}>Confirm</button>
+        <button type="button" onClick={() => onAnswer(decision.id, displayedChoice(decision, order))}>Confirm</button>
       </div>
     </>
   );

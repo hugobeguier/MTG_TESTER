@@ -67,7 +67,7 @@ describe("stack log: many simultaneous triggers (Redress Fate)", () => {
     expect(trig.map((l) => l.text.match(/^(\d+)\./)?.[1])).toEqual(["1", "2", "3"]);
     for (const l of trig) { expect(l.text).toContain("entered the battlefield"); 
  expect(l.text).toMatch(/\[stack position \d+\]/); expect(l.detail).toContain("Constellation"); }
-    expect(g.lines.some((l) => /chose the order of 3 triggers/.test(l.text))).toBe(true);
+    expect(g.lines.some((l) => /orders their triggers: .* resolves first, then .*, then /.test(l.text))).toBe(true);
     expect(g.lines.find((l) => l.cat === "trigger" && !l.head)?.text).toMatch(/3 triggers put on the stack/);
   });
 

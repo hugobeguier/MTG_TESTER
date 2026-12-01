@@ -2266,7 +2266,7 @@ function placeNextTrigger(r: Run): boolean {
     if (group.length > 1 && !group.every((t) => t.ordered)) {
       setPending(r, {
         kind: "order_triggers", player: p.id,
-        prompt: { title: "Order your triggered abilities", instruction: "Choose the order to put your triggered abilities on the stack (the first one you choose goes on the stack first and resolves last)." },
+        prompt: { title: "Order your triggered abilities", instruction: "Choose the order your triggered abilities RESOLVE: the first one in the list resolves first (they go on the stack in the opposite order)." },
         options: group.map((t) => triggerOption(r, t)), min: group.length, max: group.length
       }, { t: "triggers", stage: "order", player: p.id });
       return true;

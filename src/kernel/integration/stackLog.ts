@@ -247,8 +247,11 @@ export class StackLogBuilder {
   private onOrdered(ev: KernelEvent): void {
     const list = Array.isArray(ev.order) ? (ev.order as Array<Record<string, unknown>>) : [];
     const g = this.cur ?? this.newGroup("Triggered abilities", "trigger");
-    const text = `${this.P(ev.player)} chose the order of ${plural(list.length, "trigger")} (listed bottom to top: the first goes on the stack first and resolves last).`;
-    const detail = list.map((t, i) => `${i + 1}. ${this.C(t.source)}: ${short(str(t.label).replace(/^[^:]*:\s*/, ""), 100)}`).join("\n");
+    // the engine lists placement order (first = on the stack first = resolves last); say it in resolution terms
+    const res = [...list].reverse();
+    const name = (t: Record<string, unknown>) => this.C(t.source);
+    const text = `${this.P(ev.player)} orders their triggers: ${res.map((t, i) => (i === 0 ? `${name(t)} resolves first` : `then ${name(t)}`)).join(", ")}`;
+    const detail = res.map((t, i) => `${i + 1}. ${this.C(t.source)}: ${short(str(t.label).replace(/^[^:]*:\s*/, ""), 100)}`).join("\n");
     if (this.batch && this.batch.group === g) { const note = { id: ++this.lineSeq, depth: this.batch.level, cat: "trigger" as const, text, detail }; this.batch.notes.push(note); this.rebuildBatch(); return; }
     this.openBatch(g).notes.push({ id: ++this.lineSeq, depth: this.anchorLevel(), cat: "trigger", text, detail });
     this.rebuildBatch();
