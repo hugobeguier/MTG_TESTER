@@ -201,7 +201,13 @@ const emptyZones = (): PlayerSeat["zones"] => ({ library: 0, hand: 0, battlefiel
 
 /** Floating mana per player (the table's `manaPool` prop / the snapshot's `manaPools`): plain pool only; restricted units are a gap. */
 export function manaPoolsOf(state: GameState): Record<PlayerId, GameState["players"][number]["manaPool"]> {
-  return Object.fromEntries(state.players.map((p) => [p.id, { ...p.manaPool }]));
+  // special mana lives in `manaUnits` (spending restrictions, "you don't lose this mana as steps end": Karn's upkeep mana, Powerstone / Treasure-like riders), not in the plain pool:
+  // count it too, or the table shows the pool empty while the mana is still there
+  return Object.fromEntries(state.players.map((p) => {
+    const pool = { ...p.manaPool };
+    for (const u of p.manaUnits ?? []) pool[u.color as keyof typeof pool] = (pool[u.color as keyof typeof pool] ?? 0) + 1;
+    return [p.id, pool];
+  }));
 }
 
 export function toSession(state: GameState, viewer: PlayerId, env: ToSessionEnv, previous?: GameSession): GameSession {
