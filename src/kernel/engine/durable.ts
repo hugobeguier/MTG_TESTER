@@ -29,6 +29,11 @@ export function addDurable(r: Run, e: Omit<DurableEffect, "id" | "timestamp">): 
   const d: DurableEffect = { ...e, id: `dur${r.s.nextId++}`, timestamp: tick(r) };
   durables(r).push(d);
   emit(r, { type: "durable_effect_added", id: d.id, owner: d.owner, source: d.source, kind: d.permission ? "permission" : d.replacement ? "replacement" : "flag" });
+  const rep = d.replacement;
+  if (rep && rep.event === "would_deal_damage" && rep.result.mode === "prevent") { // an honest log line for the shield itself (Selfless Squire, Spore Frog, Fog effects)
+    const rc = rep.recipient;
+    emit(r, { type: "prevention_started", owner: d.owner, source: d.source, combat: rep.damageType === "combat", recipient: rc === undefined ? "all" : rc === "you" ? "you" : "some" });
+  }
   return d;
 }
 

@@ -30,6 +30,8 @@ describe("delayed trigger on 'deals combat damage to a player' (Stensian Sanguin
     expect(g.unresolved()).toEqual([]);
     expect(g.pl("p2").life).toBeLessThan(40);
     expect(g.obj(sang).prepared).toBe(true);
+    expect(g.log().join("\n")).toMatch(/Stensian Sanguinist.* becomes prepared\./);
+    expect(g.noEffect()).toEqual([]);
     expect(g.s.delayedTriggers ?? []).toEqual([]);
     expect(g.log().join("\n")).toMatch(/when that creature deals combat damage to a player this turn/);
   });

@@ -156,6 +156,9 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "additional_beginning_phase": return { seatId: seat(ev.player), message: `${C(ev.source)}: ${P(ev.player)} gets an additional beginning phase (untap, upkeep, draw) after this phase.` };
     case "monarch_changed": return { seatId: seat(ev.player), message: `${P(ev.player)} becomes the monarch.` };
     case "control_changed": return { message: `${P(ev.to)} gains control of ${C(ev.id)}.` };
+    case "prevention_started": return { message: `All ${ev.combat ? "combat " : ""}damage that would be dealt ${ev.recipient === "you" ? `to ${P(ev.owner)} ` : ev.recipient === "some" ? "to the affected recipients " : ""}is prevented this turn.` };
+    case "damage_prevented": return num(ev.amount) > 0 ? { message: `${num(ev.amount)} damage${ev.source ? ` from ${C(ev.source)}` : ""} to ${typeof ev.target === "string" && ev.target.startsWith("#") ? C(ev.target) : P(ev.target)} is prevented.` } : undefined;
+    case "prepared": return { message: `${C(ev.id)} becomes prepared.` };
     case "control_none": return { seatId: seat(ev.player), message: `${P(ev.player)} controls no such permanents: nothing happens.` };
     case "commander_to_command_zone": return { message: `${C(ev.id)} returns to the command zone.` };
     case "transformed": return { message: `${C(ev.id)} transforms.` };
