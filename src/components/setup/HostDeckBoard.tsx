@@ -52,7 +52,7 @@ export function HostDeckBoard({ configs, library, onBuildDeck, onUpdateConfig, m
           Create or edit decks
         </button>
       </p>
-      <SeatColumns role="host" seats={columns} library={library} onChooseDeck={chooseDeck} onSeatRole={multiplayerHost ? (seatId, role) => onUpdateConfig(seatId, seatRolePatch(role)) : undefined} />
+      <SeatColumns role="host" seats={columns} library={library} kernelReady={kernelReady} onChooseDeck={chooseDeck} onSeatRole={multiplayerHost ? (seatId, role) => onUpdateConfig(seatId, seatRolePatch(role)) : undefined} />
       {editing ? <HostDeckWindow library={library} builderName={builderName} kernelReady={kernelReady} onClose={() => setEditing(false)} /> : null}
     </>
   );

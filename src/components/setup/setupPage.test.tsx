@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { deckWindowCapabilities } from "@/lib/deckView";
 import type { LobbyMessage } from "@/lib/multiplayer/lobby";
+import { DeckPicker } from "./DeckPicker";
 import { DeckWindow } from "./DeckWindow";
 import { SeatColumns } from "./SeatColumns";
 import { seatColumnsFromLobby } from "./seatColumnModels";
@@ -57,11 +58,44 @@ describe("SeatColumns markup", () => {
     expect(html).toContain("Move here");
     expect(html).toContain("Leave seat");
   });
-  it("the host sees the Load saved deck dropdown on every playing seat", () => {
+  it("the host sees the art-picker button and Change deck on every seat with a deck, and no dropdown", () => {
     const seats = seatColumnsFromLobby(lobby).filter((s) => !s.open);
     const html = renderToStaticMarkup(<SeatColumns role="host" seats={seats} library={library} />);
-    expect((html.match(/Load saved deck/g) ?? []).length).toBe(3);
-    expect(html).toContain("Aminatou");
+    expect(html).not.toContain("Load saved deck");
+    expect(html).not.toContain("<select");
+    expect((html.match(/Change deck<\/button>/g) ?? []).length).toBe(3);
     expect(html).not.toContain("Take this seat");
+  });
+  it("a host seat without a deck shows the + Choose deck tile; a friend never sees picker controls", () => {
+    const bare = [{ seatId: "x", name: "Veyra", roleLabel: "Agent seat", tone: "empty" as const, statusLabel: "No deck", savedDeckId: "", empty: false }];
+    const host = renderToStaticMarkup(<SeatColumns role="host" seats={bare} library={library} />);
+    expect(host).toContain("+ Choose deck");
+    expect(host).not.toContain("<select");
+    expect(host).not.toContain("Change deck<");
+    const guest = renderToStaticMarkup(<SeatColumns role="guest" seats={bare} />);
+    for (const hidden of ["Choose deck", "Change deck", "Random", "<select"]) expect(guest).not.toContain(hidden);
+  });
+});
+
+describe("DeckPicker markup", () => {
+  const decks = [
+    { id: "decks/a.txt", label: "Aminatou", commander: "Aminatou, the Fateshifter" },
+    { id: "decks/m.txt", label: "Meren deck", commander: "Meren of Clan Nel Toth" }
+  ];
+  const seats = [
+    { seatId: "s1", name: "You", savedDeckId: "decks/a.txt" },
+    { seatId: "s2", name: "Malik", savedDeckId: "decks/m.txt" }
+  ];
+  it("renders the search box, Random, a tile per deck with name and kernel badge, used-by and current marks", () => {
+    const html = renderToStaticMarkup(<DeckPicker title="You: choose a deck" seatId="s1" library={decks} seats={seats} selectedId="decks/a.txt" recentIds={["decks/m.txt"]} kernelReady={(deck) => deck.label === "Aminatou"} loadArt={false} onPick={noop} onClose={noop} />);
+    expect(html).toContain('aria-modal="true"');
+    expect(html).toContain('type="search"');
+    expect(html).toContain(">Random<");
+    expect(html).toContain("Aminatou</strong>");
+    expect(html).toContain("Meren deck</strong>");
+    expect(html).toContain("kernel");
+    expect(html).toContain("Used by Malik");
+    expect(html).toContain("current");
+    expect(html.indexOf("Meren deck")).toBeLessThan(html.indexOf("Aminatou</strong>")); // recently used first
   });
 });

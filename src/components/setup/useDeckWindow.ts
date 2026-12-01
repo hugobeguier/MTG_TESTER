@@ -89,7 +89,7 @@ export function useDeckWindow(args: { library: LibraryDeck[]; kernelReady: (deck
       if (draft.originalId) cache.current.delete(draft.originalId);
       resetDraftExtras();
       dispatch({ type: "saved", id: result.id });
-      setMessage(`Saved to ${result.id}. It now appears in every seat's "Load saved deck" list.`);
+      setMessage(`Saved to ${result.id}. It now appears in every seat's deck picker.`);
     } catch (error) {
       setMessage(`Save failed: ${error instanceof Error ? error.message : "unknown error"}`);
     } finally {
