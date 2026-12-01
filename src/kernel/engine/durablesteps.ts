@@ -46,7 +46,7 @@ function describeDelayed(r: Run, steps: Step[], targets: Record<string, string[]
   const named = JSON.parse(JSON.stringify(steps), (_k, v) => (typeof v === "string" && /^(td+|__c|__e|self)$/.test(v) ? nameOf(v) ?? v : v)) as Step[];
   const what = named.map((s) => { try { return describeStep(s); } catch { return String(s.kind).replace(/_/g, " "); } }).join(", then ") || "do something";
   const step = (at.step ?? "").replace(/_/g, " ");
-  const when = at.event === "begin_step" ? `at the beginning of ${at.whose === "yours" ? "your" : at.whose === "opponents" ? "an opponent's" : "the"} next ${step}` : at.event === "dies" ? "when it dies this turn" : "when it leaves the battlefield";
+  const when = at.event === "begin_step" ? `at the beginning of ${at.whose === "yours" ? "your" : at.whose === "opponents" ? "an opponent's" : "the"} next ${step}` : at.event === "dies" ? "when it dies this turn" : at.event === "deals_combat_damage_to_player" ? "when that creature deals combat damage to a player this turn" : "when it leaves the battlefield";
   return `${when}, ${what}`;
 }
 
@@ -54,8 +54,9 @@ export const delayedStep: StepSpec = {
   fields: ["at", "trigger", "steps", "duration"],
   run: (r, ex, step) => {
     const env = ex.env;
-    const at = (step.at ?? step.trigger) as { event: string; step?: string; whose?: string; next?: boolean; subject?: string } | undefined;
-    if (!at) throw new Unsupported("field:create_delayed_trigger.at");
+    // "at" may be a plain timing word ("this_combat"): the event itself is then the nested trigger (Stensian Sanguinist)
+    const at = (typeof step.at === "object" && step.at ? step.at : step.trigger ?? step.at) as { event: string; step?: string; whose?: string; next?: boolean; subject?: string } | undefined;
+    if (!at || typeof at !== "object") throw new Unsupported("field:create_delayed_trigger.at");
     const dur = step.duration;
     if (dur !== undefined && dur !== "until_end_of_turn") throw new Unsupported(`duration:${typeof dur === "string" ? dur : Object.keys(dur)[0]}`);
     const ctx: import("./types").TriggerContext = { eventObj: env.eventObj, eventPlayer: env.eventPlayer, amount: env.amount, x: env.x };
@@ -80,6 +81,9 @@ export const delayedStep: StepSpec = {
     } else if (at.event === "dies") {
       const ids = resolveObjs(r, at.subject, env);
       addDelayed(r, { ...base, at: { event: "dies", ids }, expires: expiryFor(r, (dur as "until_end_of_turn" | undefined) ?? "until_end_of_turn", env.controller) });
+    } else if (at.event === "deals_combat_damage_to_player") {
+      // "whenever that creature deals combat damage to a player this combat": fires for the named creature(s) until the end of the turn (combat damage cannot happen later)
+      addDelayed(r, { ...base, at: { event: "deals_combat_damage_to_player", ids: resolveObjs(r, at.subject, env) }, expires: expiryFor(r, "until_end_of_turn", env.controller) });
     } else if (at.event === "leaves") {
       // "when this leaves the battlefield, ..." (Animate Dead): the nested steps read the source through its last-known information
       addDelayed(r, { ...base, at: { event: "leaves", ids: resolveObjs(r, at.subject, env) } });

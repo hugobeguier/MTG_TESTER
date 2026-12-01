@@ -215,7 +215,8 @@ function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): G
           const o = id ? after.objects[id] : undefined;
           if (!o) break;
           const u = useOf(o.owner, o.cardName); if (u) u.resolved++;
-          const types = ctx.cards(o.cardName)?.types ?? [];
+          const def0 = ctx.cards(o.cardName);
+          const types = (o.face ? def0?.faces?.[o.face]?.types : undefined) ?? def0?.types ?? []; // the face that was cast (Turn Stones, the sorcery half of a prepared creature, is not a permanent spell)
           const permanent = types.some((t) => ["creature", "artifact", "enchantment", "planeswalker", "battle", "land"].includes(t));
           if (o.zone === "stack" && !after.pending && !after.stack.some((it) => it.objectId === id)) cc.add({ severity: "error", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: "spell resolved but the card is still in the stack zone", key: "stuck" });
           else if (permanent && !o.isCopy && o.zone !== "battlefield" && !(o.zone === "exile" && o.onAdventure) && !o.mergedInto) cc.add({ severity: "info", detector: "cast_zone", card: o.cardName, seat: o.controller, turn: after.turn.number, at: at(), message: `permanent spell resolved but is now in ${o.zone} (legit if it died / was bounced / replaced at once; otherwise a bug)`, key: `perm->${o.zone}` });

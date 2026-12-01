@@ -307,7 +307,7 @@ export interface DelayedTrigger {
   id: string;
   source: ObjId;
   controller: PlayerId;
-  at: { event: "begin_step"; step: Phase; whose: "yours" | "opponents" | "each" } | { event: "dies"; ids: ObjId[] } | { event: "leaves"; ids: ObjId[] };
+  at: { event: "begin_step"; step: Phase; whose: "yours" | "opponents" | "each" } | { event: "dies"; ids: ObjId[] } | { event: "leaves"; ids: ObjId[] } | { event: "deals_combat_damage_to_player"; ids: ObjId[] };
   steps: Step[];
   /** the targets of the ability that created it ("t1" keeps meaning the same object) */
   targets: Record<string, string[]>;

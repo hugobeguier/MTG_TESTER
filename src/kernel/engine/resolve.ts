@@ -2237,6 +2237,8 @@ function fireDelayed(r: Run, ev: GameEvent & Record<string, unknown>, idx: numbe
     let due = false;
     if (dt.at.event === "begin_step") {
       if (ev.type === "begin_step" && ev.step === dt.at.step) due = dt.at.whose === "each" || (dt.at.whose === "yours") === (ev.player === dt.controller);
+    } else if (dt.at.event === "deals_combat_damage_to_player") {
+      if (ev.type === "damage" && ev.combat && !isObjId(ev.target as string) && dt.at.ids.includes(ev.source as string)) due = true;
     } else if ((ev.type === "dies" || ev.type === "leaves") && dt.at.event === ev.type && dt.at.ids.includes(ev.id as string)) due = true;
     if (!due) continue;
     r.s.delayedTriggers = delayeds(r).filter((x) => x.id !== dt.id);

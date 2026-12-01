@@ -61,6 +61,7 @@ export class TriggerAudit {
       if (!o || o.token) continue; // tokens carry their abilities in the token def: not audited
       for (const ab of this.abilitiesOf(o.cardName)) {
         if (ab.kind !== "triggered" || !ab.trigger) continue;
+        if (ab.zone && ab.zone !== "battlefield") continue; // a zone-restricted trigger (Bloodghast's landfall works from the GRAVEYARD) cannot fire from the battlefield: it is not audited here
         const map = EVENT_MAP[ab.trigger.event];
         const key = `${o.cardName}:${ab.id}`;
         if (!map || !this.simple(ab)) { this.unaudited.add(key); continue; }
