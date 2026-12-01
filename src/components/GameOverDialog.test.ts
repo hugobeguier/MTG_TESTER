@@ -18,4 +18,12 @@ describe("GameOverDialog", () => {
   it("a win still names the winner", () => {
     expect(render({ winnerSeatId: "p2" })).toContain("Bo won!");
   });
+  it("offers the restart only when the host supplies one (a multiplayer host does not)", () => {
+    const s = { id: "x", createdAt: "", status: "complete", seats: [seat("p1", "Ann")] } as unknown as GameSession;
+    const props = { session: s, gameStarting: false, setupMessage: undefined, onDismiss: () => undefined, onBackToSetup: () => undefined };
+    expect(renderToStaticMarkup(createElement(GameOverDialog, { ...props, onPlayAgain: () => undefined }))).toContain("Play again (same decks)");
+    const none = renderToStaticMarkup(createElement(GameOverDialog, props));
+    expect(none).not.toContain("Play again");
+    expect(none).toContain("Back to setup");
+  });
 });

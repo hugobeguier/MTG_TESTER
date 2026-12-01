@@ -404,6 +404,9 @@ export class KernelGameController {
 
   // ------------------------------------------------------------------ pacing (kernelPacing.ts)
 
+  /** the kernel's loop watch has counted several growth rounds with everybody only passing: the automatic steps run without pauses */
+  private inRunawayLoop(): boolean { return (this.ks.state.loopWatch?.n ?? 0) >= 3; }
+
   private paceSnap(): PaceSnap {
     const s = this.ks.state;
     const atts = s.combat?.attackers ?? [];
@@ -423,7 +426,7 @@ export class KernelGameController {
     if (seen.top && seen.top.type !== "phase" && !next.stack.includes(seen.top.id)) {
       this.resolvedFeed = [{ id: seen.top.id, view: seen.top, status: "resolved" as const, resolvedAt: Date.now(), startEventId: seen.eventId }, ...this.resolvedFeed].slice(0, 3);
     }
-    if (this.yielding) { pacing.cancel(); return; } // "yield to end of turn" means: hurry
+    if (this.yielding || this.inRunawayLoop()) { pacing.cancel(); return; } // "yield to end of turn" means: hurry; a runaway loop is not worth watching round by round
     const kind = classifyChange(seen.snap, next, action);
     if (kind !== "none") pacing.note(kind, next.turn);
     if (!pacing.active) return;
@@ -1330,12 +1333,14 @@ export class KernelGameController {
       const human = this.ks.actor === this.human;
       // a visible change (a cast, a trigger, a resolution, combat) is shown for its pacing delay before anyone passes or advances; a new wait noted while a shorter timer runs re-arms
       const hold = this.pacing?.remaining() ?? 0;
+      const rush = this.inRunawayLoop(); // a mandatory loop several rounds in: no thinking pause, no pacing hold, drive it as fast as possible to the draw (or to the human's possible response)
+      if (rush) this.pacing?.cancel();
       this.timer = setT(() => {
         this.timer = undefined;
         if ((this.pacing?.remaining() ?? 0) > 0) { arm(); return; }
         if (this.aiRunner) { this.thinking = true; void this.stepAsync().catch(() => false).finally(() => { this.thinking = false; arm(); }); return; }
         this.step(); arm();
-      }, hold > 0 ? hold : this.pace(human ? 900 : 700));
+      }, rush ? 0 : hold > 0 ? hold : this.pace(human ? 900 : 700));
     };
     const unsub = this.subscribe(arm);
     arm();

@@ -105,7 +105,8 @@ function PacingControls({ controller }: { controller: KernelTableSource }) {
  * `controller` is anything that can feed the table (kernelTableSource.ts): the host's KernelGameController, or a friend's RemoteKernelSource (`remote`: no driver, no debug panel,
  * a read-only stack log, no "Save game log"; every click is an intent to the host). `group` = the host of a multiplayer game (drives the friends' seats + the decision timer); `timer` = the countdown bar everyone sees.
  */
-export function KernelGameTable({ controller, onBack, group, remote = false, timer }: { controller: KernelTableSource; onBack: () => void; group?: KernelSeatGroup | null; remote?: boolean; timer?: ReactNode }) {
+export function KernelGameTable({ controller, onBack, onPlayAgain, setupMessage, group, remote = false, timer }: { controller: KernelTableSource; onBack: () => void; /** starts a new game with the same decks and seats (absent = the game-over dialog offers no restart) */ onPlayAgain?: () => unknown; setupMessage?: string; group?: KernelSeatGroup | null; remote?: boolean; timer?: ReactNode }) {
+  const [restarting, setRestarting] = useState(false);
   useSyncExternalStore(controller.subscribe, controller.getVersion, controller.getVersion);
   const full = remote ? null : (controller as KernelGameController);
   useKernelDriver(full, group);
@@ -133,7 +134,7 @@ export function KernelGameTable({ controller, onBack, group, remote = false, tim
         </button>
       ) : null}
       {table.session.status === "complete" && !gameOverDismissed ? (
-        <GameOverDialog session={table.session} gameStarting={false} setupMessage={undefined} onPlayAgain={onBack} onDismiss={() => setGameOverDismissed(true)} onBackToSetup={onBack} />
+        <GameOverDialog session={table.session} gameStarting={restarting} setupMessage={setupMessage} onPlayAgain={onPlayAgain && (async () => { setRestarting(true); try { await onPlayAgain(); } finally { setRestarting(false); } })} onDismiss={() => setGameOverDismissed(true)} onBackToSetup={onBack} />
       ) : null}
       {table.session.status === "complete" && gameOverDismissed ? (
         <button type="button" className="choice-minimize-toggle kernel-choice-toggle is-minimized" onClick={() => setGameOverDismissed(false)} data-testid="kernel-gameover-reopen" title="Show the game result again">

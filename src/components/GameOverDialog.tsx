@@ -6,7 +6,8 @@ export function GameOverDialog({ session, gameStarting, setupMessage, onPlayAgai
   session: GameSession;
   gameStarting: boolean;
   setupMessage: string | undefined;
-  onPlayAgain: () => unknown;
+  /** absent = no restart is offered (a multiplayer host: the friends' tables are bound to the finished game) */
+  onPlayAgain?: () => unknown;
   onDismiss: () => void;
   onBackToSetup: () => void;
 }) {
@@ -25,9 +26,11 @@ export function GameOverDialog({ session, gameStarting, setupMessage, onPlayAgai
           <p>{setupMessage}</p>
         ) : null}
         <div className="modal-actions">
-          <button type="button" className="inspector-action" disabled={gameStarting} onClick={() => void onPlayAgain()}>
-            {gameStarting ? "Restarting..." : "Play again (same decks)"}
-          </button>
+          {onPlayAgain ? (
+            <button type="button" className="inspector-action" disabled={gameStarting} onClick={() => void onPlayAgain()}>
+              {gameStarting ? "Restarting..." : "Play again (same decks)"}
+            </button>
+          ) : null}
           <button type="button" className="inspector-action" onClick={() => onDismiss()}>
             Look at the board
           </button>

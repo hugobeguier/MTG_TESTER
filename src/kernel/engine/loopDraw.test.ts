@@ -41,6 +41,22 @@ describe("mandatory infinite loop is a draw", () => {
     }, 60000);
   }
 
+  it("quick draw: with nobody able to respond the draw comes after about 10 growth rounds, not 150", () => {
+    const t = arcadeLoop(26);
+    const { steps } = passUntilOver(t);
+    expect(t.state.gameOver).toMatchObject({ draw: true });
+    expect(steps).toBeLessThan(80);
+  }, 60000);
+
+  it("a player holding a possible response (a removal spell in hand) keeps the loop going past the quick-draw point", () => {
+    const t = arcadeLoop(26);
+    t.lands("p1", "Plains", 1);
+    t.give("p1", "Swords to Plowshares", "hand");
+    for (let i = 0; i < 400 && !t.state.gameOver && (t.state.loopWatch?.n ?? 0) < 40; i++) t.do({ type: "passPriority", player: t.state.priority! });
+    expect(t.state.gameOver).toBeNull();
+    expect(t.state.loopWatch?.n ?? 0).toBeGreaterThanOrEqual(40);
+  }, 60000);
+
   it("fast-forward trips the same draw", () => {
     const t = arcadeLoop(26);
     const res = t.do({ type: "passPriority", player: t.state.priority!, fastForward: true });
@@ -106,9 +122,10 @@ describe("a player can break the loop (so it is not a draw yet)", () => {
   it("any accepted player action restarts the watch (the loop only counts while everybody just passes)", () => {
     const t = arcadeLoop(26);
     t.lands("p1", "Mountain", 1);
+    const bolt = t.give("p1", "Lightning Bolt", "hand"); // a possible response: the loop is not "unstoppable", so no quick draw
     for (let i = 0; i < 60 && !(t.state.loopWatch && t.state.loopWatch.n >= 20 && t.state.priority === "p1"); i++) t.do({ type: "passPriority", player: t.state.priority! });
     expect(t.state.loopWatch?.n ?? 0).toBeGreaterThanOrEqual(20);
-    t.ok({ type: "castSpell", player: "p1", cardId: t.give("p1", "Lightning Bolt", "hand"), targets: { t1: ["p2"] } });
+    t.ok({ type: "castSpell", player: "p1", cardId: bolt, targets: { t1: ["p2"] } });
     expect(t.state.loopWatch).toBeUndefined();
   }, 60000);
 });

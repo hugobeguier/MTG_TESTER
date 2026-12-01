@@ -2,6 +2,7 @@
 // Pure and deterministic: the input state is cloned, never mutated; on any error the ORIGINAL state is returned.
 
 import { protectedFrom } from "./protection";
+import { legalActions } from "./legal";
 import { phaseInFor } from "./phasing";
 import type { Ability, Cost, ObjectFilter, Prompt, TargetSpec } from "../schema";
 import { withCardDb } from "./carddb";
@@ -1331,6 +1332,22 @@ const LOOP_GROWTH_ROUNDS = 150;
 /** A loop that has run at least LOOP_BOARD_MIN_ROUNDS rounds and put this many permanents on the battlefield ends sooner (an exponential loop would otherwise bury the table). */
 const LOOP_BOARD_CAP = 2500, LOOP_BOARD_MIN_ROUNDS = 12;
 
+/** The quick draw: after this many growth rounds, and again every LOOP_QUICK_RECHECK rounds, a loop in which NO living player could cast a spell or activate a non-mana ability is declared at once. */
+const LOOP_QUICK_ROUNDS = 10, LOOP_QUICK_RECHECK = 25;
+
+/** True when every living player's only legal moves (holding priority now) are passing / mana abilities: nobody can ever stop the loop. Expensive (probes every candidate), so watchLoop asks rarely. */
+function nobodyCanRespond(r: Run): boolean {
+  const ctx = { cards: r.defs, db: r.db };
+  for (const p of r.s.players) {
+    if (p.hasLost) continue;
+    const probe = { ...r.s, priority: p.id, passes: [] as string[], pending: null };
+    let legal;
+    try { legal = legalActions(probe, p.id, ctx); } catch { return false; }
+    if (legal.some((a) => a.kind === "castSpell" || a.kind === "turnFaceUp" || a.kind === "unlockDoor" || a.kind === "castPrepared" || (a.kind === "activateAbility" && !a.isMana))) return false;
+  }
+  return true;
+}
+
 /**
  * Mandatory infinite loop detection (CR 104.4b: a loop of mandatory actions that no player can stop is a draw; 726.4).
  * Called before each stack resolution. Every player had the chance to respond in each of these rounds (each resolution needs all passes), and any
@@ -1342,9 +1359,11 @@ function watchLoop(r: Run): void {
   const lw = r.s.loopWatch;
   if (!lw) { r.s.loopWatch = { n: 0, low: w, last: w }; return; }
   if (w < lw.low) { r.s.loopWatch = { n: 0, low: w, last: w }; return; }
-  if (w > lw.last) lw.n++;
+  const grew = w > lw.last;
+  if (grew) lw.n++;
   lw.last = w;
-  if (lw.n >= LOOP_GROWTH_ROUNDS || (lw.n >= LOOP_BOARD_MIN_ROUNDS && r.s.battlefield.length >= LOOP_BOARD_CAP)) throw new LoopDetected(`a mandatory loop keeps growing the stack (${lw.n} rounds, ${w} abilities waiting) and nobody can stop it`);
+  if (grew && lw.n >= LOOP_QUICK_ROUNDS && (lw.n === LOOP_QUICK_ROUNDS || lw.n % LOOP_QUICK_RECHECK === 0) && nobodyCanRespond(r)) throw new LoopDetected(`a mandatory loop keeps growing the stack (${lw.n} rounds, ${w} abilities waiting) and no player has anything to cast or activate that could stop it`);
+  if (lw.n >= LOOP_GROWTH_ROUNDS|| (lw.n >= LOOP_BOARD_MIN_ROUNDS && r.s.battlefield.length >= LOOP_BOARD_CAP)) throw new LoopDetected(`a mandatory loop keeps growing the stack (${lw.n} rounds, ${w} abilities waiting) and nobody can stop it`);
 }
 
 /** True for an order_triggers question whose options are all the same trigger (same text, label and cause): answering it decides nothing. */

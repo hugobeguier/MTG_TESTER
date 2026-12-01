@@ -204,7 +204,7 @@ export function AppFlow({ initialSession, ollama, multiplayerHost = false }: { i
     );
   }
 
-  if (gameStage === "kernel" && kernel.controller) return <KernelGameTable controller={kernel.controller} group={kernel.group} timer={kernelTimer} onBack={() => setMode("setup")} />;
+  if (gameStage === "kernel" && kernel.controller) return <KernelGameTable controller={kernel.controller} group={kernel.group} timer={kernelTimer} onBack={() => setMode("setup")} onPlayAgain={multiplayerHost ? undefined : startGame} setupMessage={setupMessage} />;
 
   // The host's screen shows only the prompts addressed to the HOST's seat (a friend's prompts live in their own snapshot).
   const hostPrompts = promptSlotsForSeat({ pendingRuleChoice, libraryLook, blockChoice, manaChoice, myriadTapChoice, myriadSearch, basicLandFetchSearch, manualLibrarySearch }, humanSeat.id);
