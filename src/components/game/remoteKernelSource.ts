@@ -7,6 +7,7 @@ import { DEFAULT_STOP_SETTINGS, type PriorityStopSettings } from "@/lib/priority
 import { KERNEL_INTENT_NAMES, kernelIntentArity } from "@/lib/multiplayer/kernelIntentSpecs";
 import type { KernelSeatSnapshot } from "@/lib/multiplayer/kernelSnapshot";
 import { relabelForGuest } from "@/lib/multiplayer/view";
+import { applyDragOverlay, DRAG_OVERLAY_TTL_MS, pruneDragOverlay, recordDrag, samePos, type DragOverlay } from "@/lib/multiplayer/dragOverlay";
 import type { Choice } from "@/kernel/engine/types";
 import { canConfirm, confirmLabel, selectionHint } from "./kernelDecisionView";
 import type { TableState } from "@/kernel/integration/tableState";
@@ -27,13 +28,46 @@ export class RemoteKernelSource implements KernelTableSource {
   private props?: Record<string, unknown>;
   readonly pacing = undefined;
 
-  constructor(snapshot: KernelSeatSnapshot, private send: KernelIntentSend) { this.snap = snapshot; }
+  /** `lastSeq`: the clientSeq of the intent `send` was just called with (read synchronously after the call); lets a dropped card's overlay end when the host answered that drop */
+  constructor(snapshot: KernelSeatSnapshot, private send: KernelIntentSend, private lastSeq?: () => number) { this.snap = snapshot; }
+
+  // Optimistic card drag (lib/multiplayer/dragOverlay.ts): while the friend drags one of their permanents, and until the host's snapshot shows it there, the table
+  // shows the card at the local position. Only the DROP is sent (one intent), never every mouse move.
+  private drag: DragOverlay = {};
+  private dragTimer?: ReturnType<typeof setTimeout>;
+  private armDragTimer(): void {
+    if (this.dragTimer) clearTimeout(this.dragTimer);
+    this.dragTimer = Object.keys(this.drag).length ? setTimeout(() => { this.dragTimer = undefined; this.pruneDrag(); this.touch(); }, DRAG_OVERLAY_TTL_MS + 50) : undefined;
+  }
+  private pruneDrag(): void {
+    if (!Object.keys(this.drag).length) return;
+    this.drag = pruneDragOverlay(this.drag, this.snap.view.table.session, this.human, this.snap.ack?.seq, Date.now());
+    this.armDragTimer();
+  }
+  private moveCard(seatId: unknown, cardId: unknown, position: unknown, phase: unknown): void {
+    const pos = position as { x?: unknown; z?: unknown } | undefined;
+    if (this.spectator || seatId !== this.human || typeof cardId !== "string" || typeof pos?.x !== "number" || typeof pos?.z !== "number") return;
+    const p = { x: pos.x, z: pos.z };
+    if (phase !== "drop") { // dragging: local only
+      if (samePos(this.drag[cardId]?.pos, p)) return;
+      this.drag = recordDrag(this.drag, cardId, p, false, Date.now());
+      this.touch();
+      return;
+    }
+    this.drag = recordDrag(this.drag, cardId, p, true, Date.now());
+    this.armDragTimer();
+    this.emit("onMoveBattlefieldCard", [seatId, cardId, p]);
+    const seq = this.lastSeq?.();
+    if (seq !== undefined && this.drag[cardId]?.dropped && samePos(this.drag[cardId].pos, p) && this.drag[cardId].seq === undefined) this.drag = { ...this.drag, [cardId]: { ...this.drag[cardId], seq } }; // (a host that answered synchronously already released it)
+    this.touch();
+  }
 
   /** the host published a newer snapshot (or the sender changed): show it */
   apply(snapshot: KernelSeatSnapshot): void {
     const keepPick = this.pickOverlay && (this.pickInFlight > 0 || snapshot.ack?.seq === this.pickOverlay.ackAtClick);
     this.snap = snapshot;
     this.overlay = {};
+    this.pruneDrag();
     if (!keepPick) this.dropOverlay();
     if (this.localRefusal && snapshot.ack && snapshot.ack.seq > 0) this.localRefusal = undefined; // a newer host answer replaces a delivery failure
     this.ver++;
@@ -66,14 +100,15 @@ export class RemoteKernelSource implements KernelTableSource {
   set inspectedCard(v: VisibleCard | undefined) { this.overlay.inspected = { v }; }
   get refusal(): { id: number; message: string } | undefined { return this.localRefusal ?? (this.snap.ack?.error ? { id: this.snap.ack.seq, message: this.snap.ack.error } : this.ui?.refusal); }
 
-  private shown?: { snap: KernelSeatSnapshot; table: TableState };
+  private shown?: { snap: KernelSeatSnapshot; drag: DragOverlay; table: TableState };
   /** the table UI treats the first human seat as "me": relabel so that is this friend's seat (a spectator watches from the first human's chair, hand hidden), as the legacy guest does */
   table = (): TableState => {
-    if (this.shown?.snap === this.snap) return this.shown.table;
+    if (this.shown?.snap === this.snap && this.shown.drag === this.drag) return this.shown.table;
     const t = this.snap.view.table;
     const me = this.human;
-    const table = me && t.session.seats.some((seat) => seat.id === me) ? { ...t, session: relabelForGuest(t.session, me) } : t;
-    this.shown = { snap: this.snap, table };
+    const base = me ? applyDragOverlay(t.session, me, this.drag) : t.session;
+    const table = me && base.seats.some((seat) => seat.id === me) ? { ...t, session: relabelForGuest(base, me) } : base === t.session ? t : { ...t, session: base };
+    this.shown = { snap: this.snap, drag: this.drag, table };
     return table;
   };
   thinkingSeat = (): string | undefined => this.ui?.thinking;
@@ -166,6 +201,7 @@ export class RemoteKernelSource implements KernelTableSource {
         if (name === "onSelectHandCard") { const id = String(idOf(args[0])); this.selectedCardId = this.selectedCardId === id ? undefined : id; this.touch(); this.emit(name, [id]); return; }
         if (name === "onInspectCard") { this.inspectedCard = args[0] as VisibleCard; this.touch(); this.emit(name, [idOf(args[0])]); return; }
         if (name === "onCloseInspectCard") { this.closeInspect(); return; }
+        if (name === "onMoveBattlefieldCard") { this.moveCard(args[0], args[1], args[2], args[3]); return; }
         this.emit(name, args);
       };
     }

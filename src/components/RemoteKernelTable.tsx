@@ -7,10 +7,10 @@ import { KernelGameTable } from "./KernelGameTable";
 import { KernelTimerBar } from "./KernelTimerBar";
 import { RemoteKernelSource, type KernelIntentSend } from "./game/remoteKernelSource";
 
-export function RemoteKernelTable({ snapshot, send, onLeave }: { snapshot: KernelSeatSnapshot; send: KernelIntentSend; onLeave: () => void }) {
+export function RemoteKernelTable({ snapshot, send, lastSeq, onLeave }: { snapshot: KernelSeatSnapshot; send: KernelIntentSend; lastSeq?: () => number; onLeave: () => void }) {
   const sendRef = useRef(send);
   sendRef.current = send;
-  const [source] = useState(() => new RemoteKernelSource(snapshot, (name, args) => sendRef.current(name, args)));
+  const [source] = useState(() => new RemoteKernelSource(snapshot, (name, args) => sendRef.current(name, args), lastSeq));
   const applied = useRef(snapshot);
   useEffect(() => {
     if (applied.current === snapshot) return;

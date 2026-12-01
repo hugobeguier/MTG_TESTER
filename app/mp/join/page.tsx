@@ -24,7 +24,7 @@ export default function MpJoinPage() {
     return (
       <>
         {guest.status === "reconnecting" ? <Banner>Connection lost - reconnecting...</Banner> : null}
-        <RemoteKernelTable snapshot={guest.kernel} send={(name, args) => guest.sendIntent(name, args)} onLeave={guest.leave} />
+        <RemoteKernelTable snapshot={guest.kernel} send={(name, args) => guest.sendIntent(name, args)} lastSeq={guest.lastIntentSeq} onLeave={guest.leave} />
       </>
     );
   }
