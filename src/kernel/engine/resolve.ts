@@ -6,7 +6,7 @@ import { phaseInFor } from "./phasing";
 import type { Ability, Cost, ObjectFilter, Prompt, TargetSpec } from "../schema";
 import { withCardDb } from "./carddb";
 import { matchSimple, SIMPLE_EVENTS } from "./triggers6";
-import { fixArticles, promptForMay, promptForModes, promptForTarget, promptForX } from "../prompts";
+import { fixArticles, promptForMay, promptForOptionalAbility, promptForModes, promptForTarget, promptForX } from "../prompts";
 import {
   abilitiesOf, alive, faceNames, printedAbilities, rawPrintedAbilities, apnap, chars, defOf, drawCards, emit, label, LoopDetected, makeLki, moveObject, NeedAsk, nextPlayer, obj, opponentsOf,
   parseManaCost, player, randInt, Reject, tick, tryObj, Unsupported, isSummoningSick, continuing, type Run
@@ -844,7 +844,7 @@ function commitDraft(r: Run, d: Draft, a: Ability | undefined): void {
   // steps behind one yes/no gate.
   if (a?.optional && itemParts.some((part) => part.steps.length > 0)) {
     const sequence = itemParts.flatMap((part, index) => [{ kind: "__part" as never, index } as Step, ...part.steps]);
-    const gate = { kind: "__may_sequence" as never, steps: sequence, asker: d.player, prompt: a.prompt ?? promptForMay(label(r, d.sourceId), "use this ability") } as Step;
+    const gate = { kind: "__may_sequence" as never, steps: sequence, asker: d.player, prompt: a.prompt && !/^Do you want to use this ability\??$/.test(a.prompt.instruction) ? a.prompt : promptForOptionalAbility(label(r, d.sourceId), a.text) } as Step;
     itemParts = itemParts.map((part, index) => ({ ...part, steps: index === 0 ? [gate] : [] }));
   }
   const item: StackItem = {

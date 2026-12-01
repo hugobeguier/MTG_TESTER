@@ -13,6 +13,7 @@
 import type { Ability, Step } from "../schema";
 import { baseChars, chars, defOf, faceMeta, isRoomOnBattlefield, emit, label, newObject, opponentsOf, player, tick, tryObj, Unsupported, type Run } from "./core";
 import { addDelayed } from "./durable";
+import { promptForCopyChoice } from "../prompts";
 import { evalQuantity, objectsMatching, resolveObjs, resolvePlayers } from "./query";
 import { invalidateIndex } from "./layers";
 import { applyReplacements, runAfter } from "./replacements";
@@ -79,7 +80,7 @@ function becomeStep(r: Run, ex: { env: import("./types").Env }, step: Step): "do
     const key = "__copy_of";
     const { what: _w, asEnters: _a, ...rest } = step;
     return { push: [
-      { kind: "choose", from: source as never, count: 1, saveAs: key, who: "you", prompt: { title: `${label(r, env.source)}: choose what to copy`, instruction: "Choose the object to copy." } } as Step,
+      { kind: "choose", from: source as never, count: 1, saveAs: key, who: "you", prompt: { title: `${label(r, env.source)}: choose what to copy`, instruction: promptForCopyChoice(source as never) } } as Step,
       { ...rest, of: key, target: step.target ?? (step.asEnters ? "self" : undefined) } as Step
     ] };
   }

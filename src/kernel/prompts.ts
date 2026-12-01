@@ -531,6 +531,24 @@ export function promptForMay(name: string, doing: string): Prompt {
   return { title: `${name}: optional`, instruction: `Do you want to ${doing.replace(/\byou may (?=(?:cast|play|exile|put|return|draw|discard|sacrifice|pay|have|choose|search|look|reveal|create|untap|tap|copy|gain|attach)\b)/gi, "").replace(/^may /i, "")}?` };
 }
 
+/** "Choose the object to copy": names what may be copied ("Choose an enchantment you control to copy.") when the filter is known. */
+export function promptForCopyChoice(what: ObjectFilter): string {
+  if (!what || typeof what !== "object") return "Choose the object to copy.";
+  const noun = describeFilter({ ...what, controller: undefined, zone: undefined, anyOf: what.anyOf?.map((f) => ({ ...f, controller: undefined, zone: undefined })) });
+  const own = what.controller === "you" ? " you control" : what.controller === "opponent" ? " an opponent controls" : "";
+  return `Choose ${withArticle(noun)}${own} to copy.`;
+}
+
+/** The yes / no question of an optional ability that has no authored prompt: quotes its own "you may ..." text ("Do you want to exile this enchantment? If you do, return it ..."). */
+export function promptForOptionalAbility(name: string, text: string | undefined): Prompt {
+  const m = /\byou may (.+)$/is.exec((text ?? "").replace(/\s+/g, " ").trim());
+  if (!m) return promptForMay(name, "use this ability");
+  const [first, ...rest] = m[1].split(/\.\s+(?=If you do\b)/i);
+  const tail = rest.join(" ").replace(/^If you do,?\s*/i, "").replace(/\.$/, "");
+  const doing = first.replace(/\.$/, "");
+  return { title: `${name}: optional`, instruction: `Do you want to ${doing}?${tail ? ` If you do, ${tail}.` : ""}` };
+}
+
 /** The yes / no question of an optional replacement effect, naming what it does ("Enter as a copy of an enchantment you control?") instead of "apply this replacement". */
 export function promptForReplacement(name: string, r: NonNullable<Ability["replacement"]>): Prompt {
   const steps = "steps" in r.result ? r.result.steps : [];
