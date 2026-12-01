@@ -542,7 +542,7 @@ const STEPS: Record<string, StepSpec> = {
         if (step.target !== "self") env.sacrificed = ids;
         return "done";
       }
-      return { push: players(r, env, step).filter((p) => !sacrificeBlockedFor(r, p, env.controller)).map((p) => ({ kind: "__sacrifice" as never, player: p, n: qty(r, env, step), filter: step.filter, greatestPower: step.greatestPower, prompt: step.prompt, stepId: step.id }) as Step) };
+      return { push: players(r, env, step).filter((p) => { const blocked = sacrificeBlockedFor(r, p, env.controller); if (blocked) emit(r, { type: "sacrifice_none", player: p, source: env.source, blocked: true }); return !blocked; }).map((p) => ({ kind: "__sacrifice" as never, player: p, n: qty(r, env, step), filter: step.filter, greatestPower: step.greatestPower, prompt: step.prompt, stepId: step.id }) as Step) };
     }
   },
   attach: attachStep,
@@ -831,7 +831,7 @@ const INTERNAL: Record<string, Handler> = {
       mine = mine.filter((id) => (chars(r, id).power ?? 0) === top);
     }
     const n = Math.min(Number(step.n), mine.length);
-    if (n <= 0) return "done";
+    if (n <= 0) { emit(r, { type: "sacrifice_none", player: pid, source: ex.env.source }); return "done"; } // honest line for edicts: nothing to sacrifice
     noteDone(ex.env, step, pid); // "each player who can't ...", "if you sacrificed a permanent this way": this player did sacrifice
     ex.env.sacrificedTypes = [...new Set(mine.flatMap((id) => chars(r, id).types))]; // narrowed below to what was really sacrificed
     if (n === mine.length) { ex.env.sacrificedTypes = [...new Set(mine.flatMap((id) => chars(r, id).types))]; ex.env.sacrificed = [...mine]; for (const id of [...mine]) sacrificeObject(r, id); return "done"; }

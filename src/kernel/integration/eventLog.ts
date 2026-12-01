@@ -89,6 +89,9 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "exiled": return { message: `${C(ev.id)} is exiled.` };
     case "bounced": return { message: `${C(ev.id)} returns to its owner's hand.` };
     case "sacrificed": return { seatId: seat(ev.player), message: `${P(ev.player)} sacrifices ${C(ev.id)}.` };
+    case "sacrifice_none": return { seatId: seat(ev.player), message: ev.blocked === true ? `${P(ev.player)} cannot be made to sacrifice permanents by ${C(ev.source)}: nothing is sacrificed.` : `${P(ev.player)} has no permanent to sacrifice.` };
+    case "phased_out": return { message: `${C(ev.id)} phases out.` };
+    case "phased_in": return { message: `${C(ev.id)} phases in.` };
     case "discard": return { seatId: seat(ev.player), message: `${P(ev.player)} discards ${C(ev.id)}.` };
     case "mill": return { seatId: seat(ev.player), message: `${P(ev.player)} mills ${C(ev.id)}.` };
     case "untap_none": return { message: num(ev.considered) > 0 ? `Nothing to untap: all ${plural(num(ev.considered), "permanent")} chosen ${num(ev.considered) === 1 ? "is" : "are"} already untapped.` : "Nothing to untap: no permanent matches." };
