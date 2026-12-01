@@ -2184,6 +2184,10 @@ function scanTriggers(r: Run): void {
                 ctx.defenders = [...new Set(hitCtxs.map((x) => String((x.e as Record<string, unknown>).defender)))];
                 if (tr.whose === "opponents" || tr.whose === "each") ctx.eventPlayer = String((hitCtxs[0].e as Record<string, unknown>).player);
               }
+              if (tr.event === "attack" || tr.event === "block") {
+                // "draw that many cards": the number of matching attackers / blockers in the batch (event_amount), and which they are
+                ctx.amount = hitCtxs.length; ctx.batchObjs = hitCtxs.map((x) => String(x.c.eventObj));
+              }
             } else {
               const c = matchCombat(r, tr, h, ev);
               if (c) { match = true; ctx = c; }
@@ -2196,6 +2200,7 @@ function scanTriggers(r: Run): void {
             if (seen.has(key)) match = false; else {
               seen.add(key);
               if (ev.type === "etb") ctx.batchObjs = r.events.slice(scanWindow).filter((e) => e.type === "etb" && (!tr.fromZone || tr.fromZone === e.from) && typeof subject === "object" && !!tryObj(r, e.id as string) && matchesFilter(r, e.id as string, subject as ObjectFilter, q)).map((e) => e.id as string);
+              if (ctx.batchObjs && ctx.amount === undefined) ctx.amount = ctx.batchObjs.length; // "that many"
             }
           }
           if (match) queueTrigger(r, h.id, ab, h.controller, ctx, ev.type === "etb" ? ev.id as ObjId : undefined);
