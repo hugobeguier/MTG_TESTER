@@ -86,7 +86,7 @@ export function seatColumnsFromLobby(lobby: Pick<LobbyMessage, "seats">, kernelR
       roleLabel: seat.you ? `${KIND_ROLE[seat.kind]} (you)` : KIND_ROLE[seat.kind],
       tone,
       statusLabel: seat.kind === "open" ? "Open" : tone === "ready" ? "Ready" : tone === "building" ? "Building" : tone === "error" ? "Draft" : "No deck",
-      savedDeckId: "",
+      savedDeckId: seat.savedDeckId ?? "",
       deckLabel: deckView?.label ?? seat.deck?.name,
       commander: deckView?.commander ?? seat.deck?.commander,
       art: deckView?.commanderCard?.art,

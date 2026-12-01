@@ -73,6 +73,12 @@ describe("capabilities: host vs guest", () => {
     expect(seatColumnCapabilities("host")).toEqual({ canChooseDeck: true, canOpenDeckWindow: true });
     expect(seatColumnCapabilities("guest")).toEqual({ canChooseDeck: false, canOpenDeckWindow: true });
   });
+  it("a guest can choose the deck of their OWN seat only, and never edits the library", () => {
+    expect(seatColumnCapabilities("guest", true).canChooseDeck).toBe(true);
+    expect(seatColumnCapabilities("guest", false).canChooseDeck).toBe(false);
+    expect(deckWindowCapabilities("guest", "view")).toEqual({ canBrowse: false, canCreate: false, canSave: false, canDelete: false });
+    expect(deckWindowCapabilities("guest", "edit")).toEqual({ canBrowse: false, canCreate: false, canSave: false, canDelete: false });
+  });
 });
 
 describe("seat helpers", () => {

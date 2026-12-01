@@ -37,6 +37,8 @@ export interface HostDeckSummary {
   id: string;
   label: string;
   commander: string;
+  /** Commander art URL looked up by the host's browser (a friend cannot call /api/cards/art); absent while unknown. */
+  art?: string;
 }
 
 export interface LobbySeatView {
@@ -47,6 +49,8 @@ export interface LobbySeatView {
   takenBy?: string;
   connected?: boolean;
   you: boolean;
+  /** Id of the host's saved deck this seat holds (when its list equals a saved deck), for the picker's "current" / "Used by" marks. */
+  savedDeckId?: string;
   deck?: { status: LobbyDeckStatus; name?: string; commander?: string; message?: string; errors: string[]; warnings: string[] };
   /** The seat's built deck (commander, cards with counts, type lines and art URLs) for the read-only deck window and the commander art. Present for every kind of seat once its deck is built; the host's own page shows the same thing to the whole table. */
   deckView?: DeckViewModel;
@@ -226,6 +230,35 @@ export function parseDeckView(value: unknown): DeckViewModel | undefined {
   };
 }
 
+const MAX_DECK_ID = 300;
+
+/** Defensive copy of the host's saved-deck list (validates ids / names / http art URLs, clamps sizes). Never throws. */
+export function parseHostDecks(value: unknown): HostDeckSummary[] {
+  if (!Array.isArray(value)) return [];
+  const out: HostDeckSummary[] = [];
+  for (const item of value.slice(0, LOBBY_MAX_HOST_DECKS)) {
+    const d = item as Partial<HostDeckSummary> | null;
+    if (!d || typeof d !== "object" || typeof d.id !== "string" || !d.id || d.id.length > MAX_DECK_ID || typeof d.label !== "string") continue;
+    out.push({ id: d.id, label: d.label.slice(0, LOBBY_MAX_NAME_CHARS * 3), commander: typeof d.commander === "string" ? d.commander.slice(0, LOBBY_MAX_COMMANDER_CHARS) : "", ...(isHttpUrl(d.art) ? { art: d.art } : {}) });
+  }
+  return out;
+}
+
+/** The deck assignment a guest's lobby_set_deck produces. The target seat is ALWAYS the sender's own seat (the intent carries no seat id; `slot` is
+ * the relay-authenticated sender), so a friend can never change another seat's deck. */
+export function planSetDeck(
+  configs: LobbyConfig[],
+  slot: SlotId,
+  choice: DeckChoice,
+  library: { id: string; label: string; commander: string; deckList: string }[]
+): { ok: true; seatId: string; name: string; patch: { commander: string; deckList: string; deck: undefined; mode: "decklist"; status: "empty"; activity: string[] } } | { ok: false; error: string } {
+  const seat = seatOfSlot(configs, slot);
+  if (!seat) return { ok: false, error: "Take a seat first, then choose a deck." };
+  const resolved = resolveDeckChoice(choice, library);
+  if (!resolved.ok) return resolved;
+  return { ok: true, seatId: seat.seatId, name: resolved.name, patch: { commander: resolved.commander, deckList: resolved.deckList, deck: undefined, mode: "decklist", status: "empty", activity: [] } };
+}
+
 /** What `slot` may see: everyone's seat + deck status/commander, but deck errors/warnings and notices only for their own seat. */
 export function buildLobbyMessage(input: {
   configs: LobbyConfig[];
@@ -234,6 +267,8 @@ export function buildLobbyMessage(input: {
   hostName: string;
   hostDecks: HostDeckSummary[];
   deckNames?: Record<string, string>;
+  /** seatId -> id of the saved deck the seat holds */
+  savedIds?: Record<string, string>;
   notice?: string;
   rev: number;
 }): LobbyMessage {
@@ -241,7 +276,8 @@ export function buildLobbyMessage(input: {
   const seats: LobbySeatView[] = activeSeats(input.configs).map((c) => {
     const you = c.remoteSlot === input.slot;
     const view = seatDeckView(c, names);
-    const base = { seatId: c.seatId, label: c.name, you, ...(view ? { deckView: view } : {}) };
+    const savedDeckId = input.savedIds?.[c.seatId];
+    const base = { seatId: c.seatId, label: c.name, you, ...(view ? { deckView: view } : {}), ...(savedDeckId ? { savedDeckId } : {}) };
     if (!isRemoteConfig(c)) return { ...base, kind: c.kind === "agent" ? "agent" : "host" };
     if (isOpenConfig(c)) return { ...base, kind: "open" };
     const guest = input.guests.find((g) => g.seatId === c.remoteSlot);
@@ -262,7 +298,7 @@ export function buildLobbyMessage(input: {
     rev: input.rev,
     hostName: input.hostName,
     seats,
-    hostDecks: input.hostDecks.slice(0, LOBBY_MAX_HOST_DECKS),
+    hostDecks: parseHostDecks(input.hostDecks),
     yourSeatId: seatOfSlot(input.configs, input.slot)?.seatId,
     notice: input.notice
   };

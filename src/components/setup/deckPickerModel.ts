@@ -5,6 +5,8 @@ export interface PickerDeck {
   id: string;
   label: string;
   commander: string;
+  /** art URL already known (a friend gets it from the host's lobby message) */
+  art?: string;
 }
 
 const norm = (text: string) => text.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").trim();

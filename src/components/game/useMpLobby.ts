@@ -4,7 +4,9 @@
 // "Validate Deck" button, so it is enriched and validated identically. Pure rules live in src/lib/multiplayer/lobby.ts.
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { hostActionsStore } from "@/lib/multiplayer/hostStatusStore";
-import { buildLobbyMessage, isLobbyIntentName, lobbyFingerprint, claimSeat, parseLobbyIntent, reconcileClaims, releaseSlot, resolveDeckChoice, seatOfSlot, type LobbyConfig } from "@/lib/multiplayer/lobby";
+import { buildLobbyMessage, isLobbyIntentName, lobbyFingerprint, claimSeat, parseLobbyIntent, reconcileClaims, releaseSlot, planSetDeck, type LobbyConfig } from "@/lib/multiplayer/lobby";
+import { savedDeckIdOfSeat } from "@/lib/deckView";
+import { useCommanderArt } from "@/components/setup/useCommanderArt";
 import type { HostState } from "@/lib/multiplayer/connectionState";
 import type { HostEvent } from "@/lib/multiplayer/protocol";
 import { lateFn, type GameContext } from "./context";
@@ -32,6 +34,8 @@ export function useMpLobby(args: {
   const [deckNames, setDeckNames] = useState<Record<string, string>>({});
   const latest = useRef({ configs, deckLibrary, guests: state.guests, buildDeck, mode });
   latest.current = { configs, deckLibrary, guests: state.guests, buildDeck, mode };
+  // Commander art for the friends' deck picker: looked up here (loopback API) and sent as URLs, since a friend's browser cannot call /api/cards/art.
+  const art = useCommanderArt(deckLibrary.map((d) => d.commander), enabled && mode === "setup");
   const revRef = useRef(0);
   const sentRef = useRef(new Map<string, string>());
   const setNotice = (slot: string, text: string | undefined) =>
@@ -64,13 +68,13 @@ export function useMpLobby(args: {
       setConfigs((list) => releaseSlot(list as LobbyConfig[], slot) as SeatConfig[]);
       return;
     }
-    const seat = seatOfSlot(cur.configs, slot);
-    if (!seat) return setNotice(slot, "Take a seat first, then choose a deck.");
-    const resolved = resolveDeckChoice(intent.deck, cur.deckLibrary);
-    if (!resolved.ok) return setNotice(slot, resolved.error);
+    // The target seat is always the sender's own (planSetDeck); the host may still override it afterwards from its own picker.
+    const plan = planSetDeck(cur.configs as LobbyConfig[], slot, intent.deck, cur.deckLibrary);
+    if (!plan.ok) return setNotice(slot, plan.error);
+    const seat = cur.configs.find((c) => c.seatId === plan.seatId)!;
+    const patch = plan.patch;
     setNotice(slot, undefined);
-    setDeckNames((names) => ({ ...names, [seat.seatId]: resolved.name }));
-    const patch = { commander: resolved.commander, deckList: resolved.deckList, deck: undefined, mode: "decklist" as const, status: "empty" as const, activity: [] as string[] };
+    setDeckNames((names) => ({ ...names, [seat.seatId]: plan.name }));
     setConfigs((list) => list.map((c) => (c.seatId === seat.seatId ? { ...c, ...patch } : c)));
     void Promise.resolve(cur.buildDeck({ ...seat, ...patch })).catch((e) => {
       setConfigs((list) => list.map((c) => (c.seatId === seat.seatId ? { ...c, status: "error" as const, message: `Deck validation failed: ${e instanceof Error ? e.message : String(e)}` } : c)));
@@ -105,10 +109,15 @@ export function useMpLobby(args: {
     const timer = setTimeout(() => {
       const token = tokenRef.current;
       if (!token) return;
-      const hostDecks = deckLibrary.map((d) => ({ id: d.id, label: d.label, commander: d.commander }));
+      const hostDecks = deckLibrary.map((d) => ({ id: d.id, label: d.label, commander: d.commander, ...(art[d.commander] ? { art: art[d.commander] } : {}) }));
+      const savedIds: Record<string, string> = {};
+      for (const c of configs) {
+        const id = savedDeckIdOfSeat(c, deckLibrary);
+        if (id) savedIds[c.seatId] = id;
+      }
       for (const guest of state.guests) {
         if (!guest.connected) continue;
-        const message = buildLobbyMessage({ configs: configs as LobbyConfig[], guests: state.guests, slot: guest.seatId, hostName, hostDecks, deckNames, notice: notices[guest.seatId], rev: 0 });
+        const message = buildLobbyMessage({ configs: configs as LobbyConfig[], guests: state.guests, slot: guest.seatId, hostName, hostDecks, deckNames, savedIds, notice: notices[guest.seatId], rev: 0 });
         const fingerprint = lobbyFingerprint(message);
         if (sentRef.current.get(guest.seatId) === fingerprint) continue;
         sentRef.current.set(guest.seatId, fingerprint);
@@ -117,7 +126,7 @@ export function useMpLobby(args: {
       }
     }, LOBBY_PUBLISH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [enabled, mode, configs, deckLibrary, state.guests, hostName, deckNames, notices, tokenRef, post]);
+  }, [enabled, mode, configs, deckLibrary, art, state.guests, hostName, deckNames, notices, tokenRef, post]);
 
   // Going back to setup after a game: resend the lobby even if it looks unchanged (guests hold the old table).
   useEffect(() => {

@@ -66,7 +66,22 @@ describe("SeatColumns markup", () => {
     expect((html.match(/Change deck<\/button>/g) ?? []).length).toBe(3);
     expect(html).not.toContain("Take this seat");
   });
-  it("a host seat without a deck shows the + Choose deck tile; a friend never sees picker controls", () => {
+  it("a friend gets the picker button only on their OWN seat, with art from the host's list; no library editing", () => {
+    const hostDecks = [{ id: "decks/a.txt", label: "Aminatou", commander: "Aminatou", art: "https://img.example/aminatou.jpg" }];
+    const own = seatColumnsFromLobby(lobby).map((s) => (s.you ? { ...s, savedDeckId: "decks/a.txt" } : s));
+    const html = renderToStaticMarkup(<SeatColumns role="guest" seats={own} library={hostDecks} hasSeat />);
+    expect((html.match(/Change deck<\/button>/g) ?? []).length).toBe(1);
+    expect(html).toContain("Change deck of Sable");
+    expect(html).not.toContain("Change deck of Veyra");
+    expect(html).not.toContain("Change deck of You");
+    for (const hidden of ["Create New", "Create or edit decks", "Edit list", ">Delete<", ">Save<"]) expect(html).not.toContain(hidden);
+    // a friend with a seat but no deck yet sees "+ Choose deck" on that seat only
+    const bare = seatColumnsFromLobby({ seats: [{ seatId: "d", label: "Sable", kind: "friend", takenBy: "Pat", connected: true, you: true }, { seatId: "e", label: "Other", kind: "friend", takenBy: "Q", connected: true, you: false }] });
+    const bareHtml = renderToStaticMarkup(<SeatColumns role="guest" seats={bare} library={hostDecks} hasSeat />);
+    expect((bareHtml.match(/\+ Choose deck/g) ?? []).length).toBe(1);
+    expect(bareHtml).toContain("Choose a deck for Sable");
+  });
+  it("a host seat without a deck shows the + Choose deck tile; a friend never sees picker controls on seats that are not theirs", () => {
     const bare = [{ seatId: "x", name: "Veyra", roleLabel: "Agent seat", tone: "empty" as const, statusLabel: "No deck", savedDeckId: "", empty: false }];
     const host = renderToStaticMarkup(<SeatColumns role="host" seats={bare} library={library} />);
     expect(host).toContain("+ Choose deck");
@@ -97,5 +112,10 @@ describe("DeckPicker markup", () => {
     expect(html).toContain("Used by Malik");
     expect(html).toContain("current");
     expect(html.indexOf("Meren deck")).toBeLessThan(html.indexOf("Aminatou</strong>")); // recently used first
+  });
+  it("uses the art URLs the host sent (a friend cannot call /api/cards/art)", () => {
+    const withArt = [{ ...decks[0], art: "https://img.example/aminatou.jpg" }, decks[1]];
+    const html = renderToStaticMarkup(<DeckPicker title="t" seatId="s1" library={withArt} seats={seats} loadArt={false} onPick={noop} onClose={noop} />);
+    expect(html).toContain("https://img.example/aminatou.jpg");
   });
 });

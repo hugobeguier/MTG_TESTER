@@ -4,7 +4,7 @@
 * `SetupScreen.tsx` - setup-screen JSX (status tiles, PLAY, saved games list, seat columns). Props only. `setup/` holds the Page-1 deck UI: `SeatColumns` (shared host/friend), `DeckWindow` (+ `DeckDraftForm`, `useDeckWindow`), `HostDeckBoard`; pure models in `src/lib/deckView.ts`, `deckWindowState.ts`.
 * `GameOverDialog.tsx` - "Game over" modal. Props only.
 * `DeckSetup.tsx` - `Topbar`, `Status`, `SeatConfig`/`SavedDeck`, deck validation and `applyDeckToSeat`.
-* `LobbyHostPanel.tsx` / `LobbyScreen.tsx` - multiplayer lobby UI: host panel on the setup screen (Kick / Free seat) and the friend's lobby on `/mp/join` (see `src/lib/multiplayer/README.md`).
+* `LobbyHostPanel.tsx` / `LobbyScreen.tsx` - multiplayer lobby UI: host panel on the setup screen (Kick / Free seat) and the friend's lobby on `/mp/join` (see `src/lib/multiplayer/README.md`). Friends get a deck picker on their own seat only (library is never editable by them).
 * `ThreeGameTable.tsx`, `VisualCard.tsx` - the in-game table UI.
 * `viewModels.ts` - `ruleChoiceView` / `blockChoiceView` (what choice dialogs show).
 * `hooks/usePriorityStopSettings.ts` - state: human priority-stop settings (persisted); returns `{priorityStopSettings, updatePriorityStopSettings}`.

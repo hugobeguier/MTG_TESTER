@@ -103,9 +103,10 @@ export function deckWindowCapabilities(role: DeckWindowRole, mode: DeckWindowMod
   return { canBrowse: edit, canCreate: edit, canSave: edit, canDelete: edit };
 }
 
-/** What a seat column lets the viewer do. Only the host changes decks; a friend can still take / leave a seat. */
-export function seatColumnCapabilities(role: DeckWindowRole): { canChooseDeck: boolean; canOpenDeckWindow: true } {
-  return { canChooseDeck: role === "host", canOpenDeckWindow: true };
+/** What a seat column lets the viewer do. The host picks the deck of any seat; a friend picks only the deck of the seat THEY hold (`ownSeat`), never another seat's,
+ * and never touches the deck library (that is the deck window's caps). A friend can also take / leave a seat. */
+export function seatColumnCapabilities(role: DeckWindowRole, ownSeat = false): { canChooseDeck: boolean; canOpenDeckWindow: true } {
+  return { canChooseDeck: role === "host" || ownSeat, canOpenDeckWindow: true };
 }
 
 // ---------- seat <-> library decks ----------

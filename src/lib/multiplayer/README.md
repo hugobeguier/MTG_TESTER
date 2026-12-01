@@ -33,7 +33,7 @@ Friend (Hamachi): `http://<host-hamachi-ip>:3000/mp/join`, enter the code and a 
   `lobbyBlockers` (PLAY readiness), `buildLobbyMessage` (per-guest `LobbyMessage` v1), guest-side remembered decks.
 * Host: `components/game/useMpLobby.ts` (called by `useMpHost`) publishes lobby messages and applies guest intents to the setup configs; decks go
   through the same `buildDeck` as the setup form. `components/LobbyHostPanel.tsx` (Kick / Free seat) on the setup screen.
-* Guest: `useMpGuest.sendIntent` -> `POST /api/mp/intent`; `components/LobbyScreen.tsx` (take/leave seat, host deck list, own saved decks, new deck).
+* Guest: `useMpGuest.sendIntent` -> `POST /api/mp/intent`; `components/LobbyScreen.tsx` = the host setup page read-only plus: take/leave seat and a deck picker on the friend's OWN seat only (host saved decks + commander art URLs come in `hostDecks[]`, the host looks the art up because guests cannot call `/api/cards/art`; seats carry `savedDeckId`). Picking sends `lobby_set_deck {source:"saved"}`; `planSetDeck` always targets the sender's own seat, and the host can override any seat afterwards. No create/save/delete/edit UI for friends (the `source:"new"` paste intent is still accepted but not offered). After PLAY the lobby is gone and intents are refused (`mode !== "setup"`).
 * Flow: host sets a seat to "Open for a friend" -> friend joins with the room code -> lobby -> takes seat + chooses deck -> host PLAY enabled when all
   friend seats are taken and valid. After Play friends are still spectators.
 

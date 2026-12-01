@@ -77,7 +77,7 @@ export function DeckPicker(props: DeckPickerProps) {
           {shown.map((deck) => {
             const others = usedBy[deck.id];
             const selected = deck.id === props.selectedId;
-            const image = art[deck.commander];
+            const image = deck.art ?? art[deck.commander];
             return (
               <li key={deck.id}>
                 <button type="button" className={`deck-picker-tile${selected ? " selected" : ""}`} aria-pressed={selected} title={`${deck.label} - ${deck.commander}`} onClick={() => props.onPick(deck.id)}>

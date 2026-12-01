@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { REMOTE_UNASSIGNED } from "./seatMap";
 import type { GuestInfo } from "./protocol";
-import { LOBBY_MAX_VIEW_CARDS, buildLobbyMessage, claimSeat, commanderFromList, isLobbyMessage, lobbyBlockers, lobbyFingerprint, parseDeckView, parseLobbyIntent, parseMyDecks, reconcileClaims, releaseSlot, rememberDeck, resolveDeckChoice, type LobbyConfig } from "./lobby";
+import { LOBBY_MAX_VIEW_CARDS, buildLobbyMessage, claimSeat, commanderFromList, isLobbyMessage, lobbyBlockers, lobbyFingerprint, parseDeckView, parseHostDecks, parseLobbyIntent, planSetDeck, parseMyDecks, reconcileClaims, releaseSlot, rememberDeck, resolveDeckChoice, type LobbyConfig } from "./lobby";
 
 const g = (seatId: string, connected = true): GuestInfo => ({ seatId, displayName: `Name ${seatId}`, connected });
 const legalDeck = { validation: { legal: true, errors: [], warnings: ["w"] } };
@@ -89,6 +89,44 @@ describe("buildLobbyMessage", () => {
     expect(other.seats[1].deck).toMatchObject({ status: "error", errors: [], commander: "Atraxa" });
     expect(isLobbyMessage(JSON.parse(JSON.stringify(mine)))).toBe(true);
     expect(lobbyFingerprint(mine)).toBe(lobbyFingerprint({ ...mine, rev: 99 }));
+  });
+});
+
+describe("host decks with art, and guest deck choice", () => {
+  const lib = [{ id: "decks/a.txt", label: "A", commander: "Atraxa", deckList: "Commander: Atraxa\n1 Sol Ring" }, { id: "decks/b.txt", label: "B", commander: "Meren", deckList: "Commander: Meren" }];
+  it("parseHostDecks keeps http art, drops bad entries and clamps", () => {
+    const parsed = parseHostDecks([{ id: "x", label: "L", commander: "C", art: "https://img.example/c.jpg" }, { id: "y", label: "L", commander: "C", art: "javascript:alert(1)" }, { id: "", label: "z" }, null, { id: "w", label: "W".repeat(500), commander: "c".repeat(500) }]);
+    expect(parsed.map((d) => d.id)).toEqual(["x", "y", "w"]);
+    expect(parsed[0].art).toBe("https://img.example/c.jpg");
+    expect(parsed[1].art).toBeUndefined();
+    expect(parsed[2].label.length).toBeLessThanOrEqual(180);
+    expect(parsed[2].commander.length).toBe(120);
+    expect(parseHostDecks("nope")).toEqual([]);
+    expect(parseHostDecks(Array.from({ length: 400 }, (_, i) => ({ id: `d${i}`, label: "l", commander: "c" }))).length).toBe(300);
+  });
+  it("buildLobbyMessage carries art and each seat's saved deck id", () => {
+    const configs = [cfg("a", { kind: "human" }), open("b", { remoteSlot: "guest-1" })];
+    const msg = buildLobbyMessage({ configs, guests: [g("guest-1")], slot: "guest-1", hostName: "H", hostDecks: [{ id: "decks/a.txt", label: "A", commander: "Atraxa", art: "https://img.example/a.jpg" }], savedIds: { b: "decks/a.txt" }, rev: 1 });
+    expect(msg.hostDecks[0].art).toBe("https://img.example/a.jpg");
+    expect(msg.seats[1].savedDeckId).toBe("decks/a.txt");
+    expect(msg.seats[0].savedDeckId).toBeUndefined();
+    expect(isLobbyMessage(JSON.parse(JSON.stringify(msg)))).toBe(true);
+  });
+  it("a guest's set_deck only ever targets the guest's own seat (guest A cannot change guest B's seat)", () => {
+    const configs = [cfg("a", { kind: "human" }), open("b", { remoteSlot: "guest-1" }), open("c", { remoteSlot: "guest-2" })];
+    const a = planSetDeck(configs, "guest-1", { source: "saved", id: "decks/b.txt" }, lib);
+    expect(a).toMatchObject({ ok: true, seatId: "b", name: "B" });
+    const b = planSetDeck(configs, "guest-2", { source: "saved", id: "decks/b.txt" }, lib);
+    expect(b).toMatchObject({ ok: true, seatId: "c" });
+    // the intent has no seat field: extra fields are ignored/stripped, so a forged seatId cannot redirect it
+    const forged = parseLobbyIntent("lobby_set_deck", [{ source: "saved", id: "decks/b.txt", seatId: "c" }]);
+    expect(forged.ok && forged.intent.type === "set_deck" && forged.intent.deck).toEqual({ source: "saved", id: "decks/b.txt" });
+    expect(planSetDeck(configs, "guest-1", { source: "saved", id: "decks/b.txt" }, lib)).toMatchObject({ seatId: "b" });
+  });
+  it("a guest without a seat, or asking for a missing deck, is refused", () => {
+    const configs = [cfg("a", { kind: "human" }), open("b")];
+    expect(planSetDeck(configs, "guest-1", { source: "saved", id: "decks/a.txt" }, lib)).toMatchObject({ ok: false });
+    expect(planSetDeck([open("b", { remoteSlot: "guest-1" })], "guest-1", { source: "saved", id: "nope" }, lib)).toMatchObject({ ok: false });
   });
 });
 
