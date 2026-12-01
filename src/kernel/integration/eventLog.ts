@@ -156,6 +156,7 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "additional_beginning_phase": return { seatId: seat(ev.player), message: `${C(ev.source)}: ${P(ev.player)} gets an additional beginning phase (untap, upkeep, draw) after this phase.` };
     case "monarch_changed": return { seatId: seat(ev.player), message: `${P(ev.player)} becomes the monarch.` };
     case "control_changed": return { message: `${P(ev.to)} gains control of ${C(ev.id)}.` };
+    case "control_none": return { seatId: seat(ev.player), message: `${P(ev.player)} controls no such permanents: nothing happens.` };
     case "commander_to_command_zone": return { message: `${C(ev.id)} returns to the command zone.` };
     case "transformed": return { message: `${C(ev.id)} transforms.` };
     case "cast_cancelled": return { seatId: seat(ev.player), message: `${P(ev.player)} cancels casting ${C(ev.id)}.` };

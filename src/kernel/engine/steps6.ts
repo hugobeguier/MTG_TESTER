@@ -66,6 +66,7 @@ export const STEPS6: Record<string, StepSpec> = {
         const victims = resolvePlayers(r, step.who ?? "each_opponent", env);
         ids = objectsMatching(r, (step.filter ?? {}) as ObjectFilter, env).filter((id) => victims.includes(tryObj(r, id)!.controller));
       } else ids = refs(r, env, step);
+      if (step.all && ids.length === 0) for (const p of resolvePlayers(r, step.who ?? "each_opponent", env)) emit(r, { type: "control_none", player: p }); // honest log line instead of "No visible effect"
       if (step.duration !== undefined && !(typeof step.duration === "string" && SUPPORTED_DURABLE_DURATIONS.has(step.duration))) throw new Unsupported(`duration:${typeof step.duration === "string" ? step.duration : "object"}`);
       for (const id of ids) {
         const o = tryObj(r, id);
