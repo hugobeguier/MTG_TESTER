@@ -3032,13 +3032,13 @@ ol {
 .deck-window-list li button span { color: var(--muted); font-weight: 400; }
 .deck-window-list li button:hover { border-color: var(--accent); }
 .deck-window-list li button.selected { background: #2b3a2a; border-color: var(--green); }
-.deck-window-main { display: grid; gap: 1rem; grid-template-columns: 240px minmax(0, 1fr); min-height: 0; overflow-y: auto; }
+.deck-window-main { display: grid; gap: 1rem; grid-template-columns: 330px minmax(0, 1fr); min-height: 0; overflow-y: auto; }
 .deck-window-main:has(.deck-draft-form), .deck-window-main:has(> .deck-window-empty) { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 800px) { .deck-window-body.with-list, .deck-window-main { grid-template-columns: minmax(0, 1fr); } }
 /* the commander + hover preview column stays in view while the card groups scroll (the scroll container is .deck-window-main) */
-.deck-window-side { align-content: start; align-self: start; display: grid; gap: 0.6rem; max-height: 100%; position: sticky; top: 0; z-index: 1; }
+.deck-window-side { align-content: start; align-self: start; display: grid; gap: 0.6rem; max-height: 100%; overflow-y: auto; position: sticky; top: 0; z-index: 1; }
 @media (max-width: 800px) { .deck-window-side { position: static; } }
-.deck-window-side .deck-window-card { width: 120px; }
+.deck-window-side .deck-window-card { width: 90px; }
 .deck-window-preview { aspect-ratio: 488 / 680; background: var(--panel); border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); display: flex; overflow: hidden; align-items: center; justify-content: center; padding: 0.5rem; text-align: center; }
 .deck-window-preview img { display: block; height: 100%; object-fit: cover; width: 100%; }
 .deck-window-total, .deck-window-empty { color: var(--muted); }
