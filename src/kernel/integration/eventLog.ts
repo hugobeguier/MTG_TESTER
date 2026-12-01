@@ -157,6 +157,8 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     case "cast_cancelled": return { seatId: seat(ev.player), message: `${P(ev.player)} cancels casting ${C(ev.id)}.` };
     case "player_lost": return { seatId: seat(ev.player), message: `${P(ev.player)} loses the game (${str(ev.reason).replace(/_/g, " ")}).` };
     case "game_over": return { message: ev.winner ? `Game over: ${P(ev.winner)} wins.` : "Game over: the game is a draw." };
+    case "loop_marker": return { seatId: seat(ev.player), message: num(ev.afterRounds) > 0 ? `${P(ev.player)} will get priority after ${plural(num(ev.afterRounds), "round")} of a shortcut.` : `${P(ev.player)} removes their shortcut marker.` };
+    case "loop_shortcut": if (ev.more) return undefined; return { seatId: seat(ev.player), message: num(ev.done) >= num(ev.total) && !ev.interrupted && str(ev.reason) === "all the rounds were played" ? `Shortcut: ${P(ev.player)} resolved ${plural(num(ev.done), "round")}.` : `Shortcut stopped after ${num(ev.done)} of ${num(ev.total)} rounds: ${str(ev.reason)}.`, detail: "Shortcut" };
     case "loop_detected": return { message: str(ev.message) || "The game is a draw: a mandatory loop never ends." };
     case "extra_turn_added": return { seatId: seat(ev.player), message: `${P(ev.player)} takes an extra turn.` };
     case "die_rolled": return { seatId: seat(ev.player), message: `${P(ev.player)} rolls a d${num(ev.sides)}: ${num(ev.result)}.` };

@@ -404,6 +404,8 @@ export interface GameState {
    * previous size. Any player action, genuine decision or a shrink below `low` resets it; see passPriority.
    */
   loopWatch?: { n: number; low: number; last: number };
+  /** loop-shortcut interrupt markers (setLoopMarker): player -> "give me priority after this many rounds of a running resolveRounds shortcut". Consumed (all cleared) when a shortcut ends, and cleared by any real action. */
+  loopMarkers?: Record<PlayerId, number>;
   /** every spell each player has cast this game, by name, in order (cast_same_name_before: Approach of the Second Sun) */
   castNames?: Record<PlayerId, string[]>;
   /** null outside the combat phase */
@@ -630,6 +632,15 @@ export type Action =
   | { type: "passPriority"; player: PlayerId; fastForward?: boolean }
   /** while a batch of identical triggers (StackItem.count) is on the stack: where `player` wants priority inside it. positions = the numbers k (1..count-1) after which the batch pauses and this player gets a window ("let 49 resolve, then me before the 50th"); replaces the player's earlier markers, [] clears them. Needs priority, uses no priority itself. Never listed by legalActions; the AI never sets markers. */
   | { type: "setBatchMarker"; player: PlayerId; itemId: string; positions: number[] }
+  /**
+   * Loop shortcut (CR 731 "Taking Shortcuts"): the priority holder asks to let the top of the stack resolve up to `rounds` times (1..1000), each round being "everybody passes, the top item
+   * resolves, new triggers go on the stack", exactly like that many Pass priority clicks, but in ONE engine call. It stops early (and says why in a `loop_shortcut` event) when the stack is
+   * empty, a real decision opens (an all-identical trigger order is answered by itself), the game ends, a player's loop marker is reached (that player then holds priority) or the event budget
+   * of one call is used up (run it again). Needs priority and a non-empty stack. Counts as passing for the mandatory-loop watch (the 150 growth rounds still apply). Never listed by default.
+   */
+  | { type: "resolveRounds"; player: PlayerId; rounds: number; /** a caller that splits one long shortcut into several calls (the event budget): the rounds of the earlier calls, for the log line only; a call that stopped for the budget says `more: true` in its loop_shortcut event */ already?: number }
+  /** the interrupt marker of a loop shortcut: "when a shortcut runs, stop after `afterRounds` rounds and give ME priority" (0 clears). Needs no priority; any seat may set its own. */
+  | { type: "setLoopMarker"; player: PlayerId; afterRounds: number }
   | { type: "answerDecision"; player: PlayerId; decisionId: string; choice: Choice }
   | { type: "advancePhase"; player: PlayerId }
   /** a special action (CR 116.2b / 702.37e): turn a face-down permanent you control face up by paying its morph cost. It does not use the stack and you keep priority. */

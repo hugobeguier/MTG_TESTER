@@ -72,7 +72,7 @@ export function buildReplayFile(ks: KernelSession, o: { viewer: PlayerId; meta: 
 
 // ---------------------------------------------------------------- validation (the dev route trusts nothing)
 
-const ACTIONS = new Set(["castSpell", "activateAbility", "untapForMana", "playLand", "passPriority", "answerDecision", "advancePhase", "turnFaceUp", "unlockDoor", "castPrepared", "declareAttackers", "declareBlockers", ...SANDBOX_ACTION_TYPES]);
+const ACTIONS = new Set(["castSpell", "activateAbility", "untapForMana", "playLand", "passPriority", "setBatchMarker", "setLoopMarker", "resolveRounds", "answerDecision", "advancePhase", "turnFaceUp", "unlockDoor", "castPrepared", "declareAttackers", "declareBlockers", ...SANDBOX_ACTION_TYPES]);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isStr = (v: unknown, max = 200): v is string => typeof v === "string" && v.length <= max;
 

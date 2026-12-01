@@ -1,6 +1,7 @@
 "use client";
 
 import { BatchMarkerControl } from "./game/BatchMarkerControl";
+import { LoopShortcutControl } from "./game/LoopShortcutControl";
 import { explainLine, type PriorityExplain } from "./game/priorityExplain";
 import {
   Component,
@@ -247,6 +248,10 @@ interface ThreeGameTableProps {
   onEndTurn?: () => void;
   onPassPriority?: () => void;
   onSetBatchMarker?: (itemId: string, positions: number[]) => void;
+  /** kernel loop shortcut (CR 731): let the top of the stack resolve this many times in a row / leave an interrupt marker "give me priority after k rounds" */
+  onResolveRounds?: (rounds: number) => void;
+  onSetLoopMarker?: (afterRounds: number) => void;
+  loopMarker?: number;
   onRespond?: () => void;
   onRespondWithSelectedCard?: () => void;
   onResolvePendingTrigger?: () => void;
@@ -354,6 +359,9 @@ interface StackDockProps {
   onRespondSelected?: () => void;
   onResolveTrigger?: () => void;
   onSetBatchMarker?: (itemId: string, positions: number[]) => void;
+  onResolveRounds?: (rounds: number) => void;
+  onSetLoopMarker?: (afterRounds: number) => void;
+  loopMarker?: number;
 }
 
 // The ONE stack display (Arena-style): the stack as a column of cards on the right, top of stack first, the item that is resolving
@@ -462,6 +470,7 @@ function StackDock(props: StackDockProps) {
               <button type="button" disabled={!props.humanHasPriority} onClick={props.onResolveTrigger}>Resolve Trigger</button>
             ) : null}
           </div>
+          <LoopShortcutControl stackSize={rows.length} hasPriority={props.humanHasPriority} marker={props.loopMarker} onRun={props.onResolveRounds} onSetMarker={props.onSetLoopMarker} />
         </div>
       ) : null}
     </div>
@@ -2241,6 +2250,9 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
         onRespondSelected={props.onRespondWithSelectedCard}
         onResolveTrigger={props.onResolvePendingTrigger}
         onSetBatchMarker={props.onSetBatchMarker}
+        onResolveRounds={props.onResolveRounds}
+        onSetLoopMarker={props.onSetLoopMarker}
+        loopMarker={props.loopMarker}
       />
       {props.inspectedCard ? (
         <CardInspector

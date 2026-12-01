@@ -25,6 +25,7 @@ import { stackSession, type StackIndex } from "./tokenStacks";
 import { paymentOf, payableSources, suggestionFor } from "./kernelPayment";
 import { timeoutChoice } from "@/lib/multiplayer/decisionTimer";
 import { castNeedsWayChoice } from "./kernelCastChooser";
+import { clampRounds } from "./loopShortcutModel";
 import { saveGameLog } from "./kernelGameLog";
 import type { StackLogView } from "@/kernel/integration/stackLog";
 import { DEBUG_ACTION_PREFIX, debugCardAction, debugOptionAction, type DebugInput } from "./kernelDebug";
@@ -655,6 +656,35 @@ export class KernelGameController {
   /** a batch of identical triggers on the stack: where this seat wants priority inside it (setBatchMarker; [] clears) */
   setBatchMarker = (itemId: string, positions: number[]): void => { this.act({ type: "setBatchMarker", player: this.human, itemId, positions }); };
 
+  /**
+   * Loop shortcut (CR 731): let the top of the stack resolve `rounds` times in a row (kernel action resolveRounds, rounds of "everybody passes, the top resolves"). The engine does
+   * up to ~2500 events of work per call, so a long request is a short chain of calls (one view update at the end); it stops early at a question, an empty stack, the end of the
+   * game, or another seat's loop marker (that seat then holds priority). The AI seats get no window in between, only when it ends. The log line says how it ended.
+   */
+  resolveRounds = (rounds: number): void => {
+    const s = this.ks.state;
+    if (this.ks.actor !== this.human || s.pending || s.combat?.expect || !s.stack.length) { this.note("You can only resolve the stack several times while you hold priority and something is on it.", "Rules"); return; }
+    const total = clampRounds(rounds);
+    let done = 0;
+    for (let guard = 0; guard < 60 && done < total; guard++) {
+      const before = this.ks.version;
+      const res = this.dispatchShortcut(total - done, done);
+      const ev = res.events.find((e) => e.type === "loop_shortcut") as undefined | { done: number; more?: boolean };
+      if (!ev) { if (this.ks.version === before) this.note(`Can't do that: ${sentence(res.error?.message ?? "the engine refused")}`, "Rules"); break; }
+      done = ev.done;
+      if (!ev.more) break;
+    }
+    this.stackChosen = undefined; this.failures = 0;
+    this.pacing?.skip(); // the shortcut is not a thing to watch step by step
+    this.bump();
+  };
+  private dispatchShortcut(rounds: number, already: number): DispatchResult {
+    this.consumeHold();
+    return this.ks.dispatch(this.human, { type: "resolveRounds", player: this.human, rounds, ...(already ? { already } : {}) });
+  }
+  /** the interrupt marker of a loop shortcut: "when somebody resolves the stack several times, stop after this many rounds and give me priority" (0 clears) */
+  setLoopMarker = (afterRounds: number): void => { this.act({ type: "setLoopMarker", player: this.human, afterRounds: afterRounds > 0 ? clampRounds(afterRounds) : 0 }); };
+
   passPriority = (): void => {
     if (this.ks.actor !== this.human || this.ks.state.pending || this.ks.state.combat?.expect) { this.note("You can't pass priority right now.", "Rules"); return; }
     this.act({ type: "passPriority", player: this.human });
@@ -874,7 +904,7 @@ export class KernelGameController {
       onActivateScriptedAbility: (s: string, c: string) => this.activateAbility(s, c, 0),
       onActivateGraveyardAbility: (s: string, c: string) => this.activateAbility(s, c, 0),
       onActivateLoyalty: this.activateLoyalty,
-      onSetBatchMarker: this.setBatchMarker, onPassPriority: this.passPriority, onAdvanceTurn: this.advanceTurn, onEndTurn: this.endTurn,
+      onSetBatchMarker: this.setBatchMarker, onResolveRounds: this.resolveRounds, onSetLoopMarker: this.setLoopMarker, onPassPriority: this.passPriority, onAdvanceTurn: this.advanceTurn, onEndTurn: this.endTurn,
       onDeclareAttack: this.declareAttack, onToggleBlocker: this.toggleBlocker, onConfirmBlockers: this.confirmCurrentBlock, onPassBlocks: this.passCurrentBlock,
       // no separate "respond" review: while the human holds priority they cast / activate directly (glowing cards, "Respond Selected"), and Pass answers the window
       onRespond: () => this.note("Click a glowing card in your hand (or a permanent's ability) to respond; Pass Priority lets the stack resolve.", "Priority"), onRespondWithSelectedCard: this.respondWithSelected,

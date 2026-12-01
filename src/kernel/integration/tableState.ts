@@ -52,6 +52,8 @@ export interface TableState {
   priorityPasses: string[];
   /** players that must pass before the top stack item resolves */
   requiredPasses: string[];
+  /** this viewer's loop-shortcut interrupt marker ("give me priority after k rounds of a shortcut"), when set */
+  loopMarker?: number;
   manaPools: Record<string, ManaPool>;
   /** the stack, top first: `pendingAction` is the top item, `stackActions` the rest */
   pendingAction?: PendingActionView;
@@ -163,6 +165,7 @@ export function toTableState(state: GameState, viewer: PlayerId, env: ToSessionE
     ...(state.priority ? { prioritySeatId: state.priority } : {}),
     priorityPasses: [...state.passes],
     requiredPasses: state.stack.length ? alive.filter((id) => !state.passes.includes(id)) : [],
+    ...(state.loopMarkers?.[viewer] ? { loopMarker: state.loopMarkers[viewer] } : {}),
     manaPools: manaPoolsOf(state),
     ...(stack[0] ? { pendingAction: stack[0] } : {}),
     stackActions: stack.slice(1),

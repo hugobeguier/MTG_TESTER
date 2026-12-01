@@ -176,6 +176,7 @@ export function KernelGameTable({ controller, onBack, group, remote = false, tim
         kernelCastableIds={hints.castable}
         kernelHandReasons={hints.reasons}
         kernelPriorityExplain={controller.priorityExplain()}
+        loopMarker={table.loopMarker}
         kernelCommanderCast={controller.commanderCast()}
         kernelCardActions={(id) => controller.cardActions(id)}
         onKernelCardAction={onKernelCardAction}

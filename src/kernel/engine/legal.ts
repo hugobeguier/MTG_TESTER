@@ -29,7 +29,7 @@ import { mayPlayLandsFromGraveyard } from "./topcast";
 export interface LegalAction {
   /** stable id: "<kind>:<object>[:<ability|face|option>]" (the same action keeps the same id from one call to the next) */
   id: string;
-  kind: "playLand" | "castSpell" | "sandboxCast" | "sandboxPlayLand" | "activateAbility" | "untapForMana" | "turnFaceUp" | "unlockDoor" | "castPrepared" | "passPriority" | "declareAttackers" | "declareBlockers" | "answerDecision";
+  kind: "playLand" | "castSpell" | "sandboxCast" | "sandboxPlayLand" | "activateAbility" | "untapForMana" | "turnFaceUp" | "unlockDoor" | "castPrepared" | "passPriority" | "resolveRounds" | "declareAttackers" | "declareBlockers" | "answerDecision";
   player: PlayerId;
   label: string;
   /** a ready action for `resolve` (casts / activations use autoPay; declarations and answers have their own fields below) */
@@ -121,6 +121,8 @@ export interface LegalOptions {
   untap?: boolean;
   /** also list the debug-mode free casts / land plays (only while the game's debug mode is on). Off by default: never a move for the AI, the stops logic or random play */
   sandbox?: boolean;
+  /** also list the loop shortcut "Resolve several times..." (resolveRounds, needs a non-empty stack). Off by default: never a move for the AI, the stops logic or random play */
+  shortcuts?: boolean;
 }
 
 /** Everything `player` may start now. Empty for a player who has lost, a finished game, or when somebody else holds priority / owes a declaration or decision. */
@@ -251,6 +253,7 @@ export function legalActions(state: GameState, player: PlayerId, ctx: EngineCont
     }
   }
   add({ id: "passPriority", kind: "passPriority", player, label: state.stack.length ? "Pass (let the top of the stack resolve)" : "Pass priority", action: { type: "passPriority", player } });
+  if (opts.shortcuts && state.stack.length) add({ id: "resolveRounds", kind: "resolveRounds", player, label: "Resolve several times...", action: { type: "resolveRounds", player, rounds: 10 } }); // a pseudo-action: not probed (it is always accepted with priority and a stack)
   if (opts.sandbox && state.config.sandbox) for (const s of sandboxLegal(r, player)) add(s);
   return out;
 }

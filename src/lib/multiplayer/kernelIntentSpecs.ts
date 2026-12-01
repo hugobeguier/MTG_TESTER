@@ -69,6 +69,8 @@ export const KERNEL_INTENT_SPECS = {
   onActivateLoyalty: own(id, id, z.number().int().min(-100).max(100), smallText),
   onPassPriority: zero,
   onSetBatchMarker: plain(id, z.array(z.number().int().min(1).max(100000)).max(50)), // where the seat wants priority inside a batch of identical triggers (stack item id, positions)
+  onResolveRounds: plain(z.number().int().min(1).max(1000)), // loop shortcut (CR 731): resolve the top of the stack this many times in a row
+  onSetLoopMarker: plain(z.number().int().min(0).max(1000)), // interrupt marker: stop a shortcut after this many rounds and give this seat priority (0 clears)
   onAdvanceTurn: zero,
   onEndTurn: zero,
   onDeclareAttack: plain(id, z.string().max(200)),

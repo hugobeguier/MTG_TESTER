@@ -129,8 +129,11 @@ function dispatch(r: Run, a: Action): void {
   const p = r.s.players.find((x) => x.id === a.player);
   if (!p) throw new Reject("unknown_object", `unknown player ${a.player}`);
   if (p.hasLost) throw new Reject("game_over", `${a.player} has lost the game`);
-  if (a.type !== "passPriority" && !(a.type === "answerDecision" && vacuousOrder(r.s.pending))) r.s.loopWatch = undefined; // somebody did something: a loop must run on passes alone
+  const shortcut = a.type === "resolveRounds" || a.type === "setLoopMarker"; // the loop shortcut is passing, not acting: it neither resets the loop watch nor the markers
+  if (a.type !== "passPriority" && !shortcut && !(a.type === "answerDecision" && vacuousOrder(r.s.pending))) r.s.loopWatch = undefined; // somebody did something: a loop must run on passes alone
+  if (!shortcut && a.type !== "passPriority" && a.type !== "answerDecision" && a.type !== "setBatchMarker" && a.type !== "sandboxMode") r.s.loopMarkers = undefined; // a real action withdraws every interrupt marker
   if (a.type === "answerDecision") return answer(r, a);
+  if (a.type === "setLoopMarker") return setLoopMarker(r, a);
   if (a.type === "sandboxMode") return runSandbox(r, a, { castSpell, finish }); // the host's switch works even while a decision is open
   if (a.type !== "activateAbility" && a.type !== "untapForMana" && a.type !== "setBatchMarker") clearManaTaps(r); // anything but a mana tap (or its take-back) closes every take-back window
   // paying by hand (CR 601.2g-h, 117.3): while a `pay_mana` question is open (or a declaration waits for its tax) the player activates mana abilities / takes taps back
@@ -153,6 +156,7 @@ function dispatch(r: Run, a: Action): void {
     case "playLand": return playLand(r, a);
     case "passPriority": return passPriority(r, a.player, !!a.fastForward);
     case "setBatchMarker": return setBatchMarker(r, a);
+    case "resolveRounds": return resolveRounds(r, a);
     case "advancePhase": return advancePhase(r, a.player);
     case "turnFaceUp": return turnFaceUp(r, a);
     case "unlockDoor": return unlockDoor(r, a);
@@ -1362,6 +1366,55 @@ function passPriority(r: Run, pid: PlayerId, fast: boolean): void {
     if (r.s.pending || r.s.gameOver) return;
     if (!fast || r.s.stack.length === 0) return;
   }
+}
+
+/** Most rounds one resolveRounds action may ask for. */
+export const MAX_SHORTCUT_ROUNDS = 1000;
+
+/**
+ * Loop shortcut (CR 731): up to `a.rounds` rounds of "everybody passes, the top of the stack resolves" in ONE call, on the same working state (no clone per round).
+ * A round is exactly what passPriority does once all players have passed (watchLoop, resolveTop, which settles triggers onto the stack), so the end state equals that many manual
+ * pass sequences. The AI seats are not asked mid-way (they get their normal window when the shortcut ends); a human seat can interrupt with setLoopMarker. Stops, with a
+ * `loop_shortcut` event saying why: all rounds done / stack empty / game over / a real decision (a trigger order of identical triggers is answered with the default order, like a batch)
+ * / a marker reached (that player then has priority) / the event budget of one call (half of config.maxEventsPerPass; the caller may run it again).
+ */
+function resolveRounds(r: Run, a: Extract<Action, { type: "resolveRounds" }>): void {
+  if (!Number.isInteger(a.rounds) || a.rounds < 1 || a.rounds > MAX_SHORTCUT_ROUNDS) throw new Reject("invalid_choice", `a shortcut is 1 to ${MAX_SHORTCUT_ROUNDS} rounds`);
+  if (!r.s.stack.length) throw new Reject("invalid_choice", "the stack is empty: there is nothing to resolve");
+  const markers = r.s.loopMarkers ?? {};
+  const budget = Math.floor(r.s.config.maxEventsPerPass / 2);
+  let done = 0, why = "all the rounds were played", interrupted: PlayerId | undefined, more = false;
+  for (;;) {
+    if (!r.s.stack.length) { why = "the stack is empty, the loop is over"; r.s.loopWatch = undefined; break; }
+    if (done > 0 && r.events.length > budget) { why = "that is as much as one step may do (run it again to continue)"; more = true; break; }
+    r.s.passes = [];
+    watchLoop(r);
+    resolveTop(r);
+    done++;
+    // a trigger order whose entries are all the same trigger decides nothing: the default order, as the batch logic does
+    while (r.s.pending && r.s.pending.ctx.t === "triggers" && vacuousOrder(r.s.pending)) {
+      const p = r.s.pending;
+      answer(r, { type: "answerDecision", player: p.player, decisionId: p.id, choice: { ids: p.options.map((o) => o.id) } });
+    }
+    if (r.s.gameOver) { why = "the game ended"; break; }
+    if (r.s.pending) { why = `${label(r, r.s.pending.player)} has a decision to make (${r.s.pending.prompt?.title ?? r.s.pending.kind})`; break; }
+    const who = apnap(r).find((p) => markers[p.id] !== undefined && markers[p.id] <= done);
+    if (who) { why = `${label(r, who.id)} asked for priority after ${markers[who.id]} rounds`; interrupted = who.id; r.s.priority = who.id; r.s.priorityAfter = null; r.s.passes = []; break; }
+    if (done >= a.rounds) { if (!r.s.stack.length) { why = "the stack is empty, the loop is over"; r.s.loopWatch = undefined; } break; }
+  }
+  // a budget stop is only a pause of the caller's chunking: the markers stay (counted from the next round on) and the log line is left to the last chunk
+  if (more) { const m: Record<PlayerId, number> = {}; for (const [p, k] of Object.entries(markers)) if (k > done) m[p] = k - done; r.s.loopMarkers = Object.keys(m).length ? m : undefined; } else r.s.loopMarkers = undefined;
+  const before = a.already ?? 0;
+  emit(r, { type: "loop_shortcut", player: a.player, done: done + before, total: a.rounds + before, reason: why, ...(interrupted ? { interrupted } : {}), ...(more ? { more: true } : {}), left: r.s.stack.length });
+}
+
+/** setLoopMarker: this seat's "stop the next shortcut after k rounds and give me priority" (0 clears). Needs no priority and uses none. */
+function setLoopMarker(r: Run, a: Extract<Action, { type: "setLoopMarker" }>): void {
+  if (!Number.isInteger(a.afterRounds) || a.afterRounds < 0 || a.afterRounds > MAX_SHORTCUT_ROUNDS) throw new Reject("invalid_choice", `a loop marker is 0 (none) to ${MAX_SHORTCUT_ROUNDS} rounds`);
+  const m = { ...(r.s.loopMarkers ?? {}) };
+  if (a.afterRounds > 0) m[a.player] = a.afterRounds; else delete m[a.player];
+  r.s.loopMarkers = Object.keys(m).length ? m : undefined;
+  emit(r, { type: "loop_marker", player: a.player, afterRounds: a.afterRounds });
 }
 
 /**
