@@ -2848,6 +2848,11 @@ ol {
   transform: translateY(-8px);
 }
 .kernel-pick-banner p { margin: 0; font-size: 0.85rem; opacity: 0.85; }
+/* the pick prompt is a side panel on the left (covering the turn / mana / button panels), not a popup over the middle of the table: the board stays clickable and fully visible.
+   It stops above the hand strip so hand cards can still be picked. */
+.targeting-banner.kernel-pick-banner { border-radius: 0 10px 10px 0; bottom: auto; left: 0; max-height: calc(100vh - 12rem); max-width: none; overflow-y: auto; position: fixed; top: 0; transform: none; width: 280px; z-index: 15; }
+.kernel-pick-banner .visual-card { margin: 0 auto; max-width: 200px; }
+@media (max-width: 700px) { .targeting-banner.kernel-pick-banner { width: min(280px, 60vw); } }
 .kernel-pick-actions { display: flex; gap: 0.5rem; justify-content: center; }
 .kernel-pick-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
 .activity-feed p.log-unresolved { color: #ffb86b; border-left: 3px solid #ff9a3c; padding-left: 0.4rem; }
