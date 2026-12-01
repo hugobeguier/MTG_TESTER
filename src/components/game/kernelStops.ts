@@ -96,7 +96,8 @@ export function evaluateWindow(i: WindowInput): WindowVerdict {
   }
   const reason = shouldStopForPriority({
     settings, phase, turnOwnerSeatIndex: seatIndex, actionType: top ? (top.kind === "spell" ? "spell" : "trigger") : "phase",
-    actionIsMine: top ? top.controller === human : own, hasLegalResponse: response, isDefendingPlayer: attacked, actionAffectsMe: targeted, holdOnce: i.holdOnce
+    actionIsMine: top ? top.controller === human : own, hasLegalResponse: response, isDefendingPlayer: attacked, actionAffectsMe: targeted, holdOnce: i.holdOnce,
+    actionIsTriggered: top?.kind === "triggered"
   });
   return reason ? { stop: true, reason, ...ended } : { stop: false, ...ended };
 }

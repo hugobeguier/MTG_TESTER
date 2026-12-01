@@ -28,7 +28,7 @@ export const TURN_PHASES = [
   "cleanup step"
 ] as const;
 
-export type StopReason = "phase_stop" | "full_control" | "hold_once" | "stack_response" | "attacked" | "targeted" | "choice_prompt";
+export type StopReason = "phase_stop" | "full_control" | "hold_once" | "stack_response" | "attacked" | "targeted" | "choice_prompt" | "own_trigger";
 
 export interface PriorityStopSettings {
   // Keyed by stopKey(phase, turnOwnerSeatIndex) -> true. Seat INDEX, not seat id — ids are
@@ -44,6 +44,9 @@ export interface PriorityStopSettings {
   // "you may" trigger) — the last chance to respond first, e.g. sacrifice the creature another way. Optional: absent (older saved
   // settings) means ON.
   stopOnChoicePrompt?: boolean;
+  // One of MY OWN triggered abilities is on the stack and I have a real response (e.g. untap Mana Vault before its "if tapped" damage trigger resolves).
+  // Optional: absent means OFF (the other rules only stop for spells/triggers that are not mine).
+  stopOnOwnTrigger?: boolean;
   // Suspend all auto-passing — every window opens, exactly like today's behavior.
   fullControl: boolean;
   /**
@@ -92,6 +95,7 @@ export const DEFAULT_STOP_SETTINGS: PriorityStopSettings = {
   stopOnAttacked: true,
   stopOnTargeted: true,
   stopOnChoicePrompt: true,
+  stopOnOwnTrigger: false,
   fullControl: false
 };
 
@@ -113,6 +117,8 @@ export interface ShouldStopInput {
   holdOnce: boolean;
   // True when resolving the pending action will open a choice prompt for the seat being asked (see AppFlow's pendingActionWillPromptSeat).
   willPromptMe?: boolean;
+  // True when the pending stack item is a triggered ability (kernel only; the legacy callers leave it unset, so the own-trigger stop never fires there).
+  actionIsTriggered?: boolean;
 }
 
 // The single source of truth for "does this priority window actually interrupt the player". Returns
@@ -129,6 +135,7 @@ export function shouldStopForPriority(input: ShouldStopInput): StopReason | unde
   // Applies to the player's OWN spell/trigger too (rule 117.3b: they act first), which no other stop rule covers: without it an own edict
   // or "you may" trigger auto-resolved straight into its prompt with no chance to respond.
   if (input.willPromptMe && input.settings.stopOnChoicePrompt !== false) return "choice_prompt";
+  if (input.settings.stopOnOwnTrigger && input.actionIsTriggered && input.actionIsMine) return "own_trigger";
   // Checked BEFORE the "my own phase-pass" exemption below: entering a ticked phase (e.g. your own
   // precombat main phase) IS a bare phase-pass action of your own — if the exemption ran first it
   // would swallow every phase stop on your own turn and the grid would do nothing at all.

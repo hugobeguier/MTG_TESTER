@@ -38,7 +38,7 @@ import {
 import { equipCost, isAura, isEquipment } from "@/lib/attachments";
 import { graveyardCastPermission } from "@/lib/graveyardCasting";
 import type { StackItemDescription } from "@/lib/stackDescription";
-import { libraryTopCastPermission } from "@/lib/libraryCasting";
+import { LibraryTopControl, libraryTopModel } from "@/components/game/LibraryTopControl";
 import { parseCycling } from "@/lib/cycling";
 import { parseGraveyardReturnAbility } from "@/lib/graveyardAbilities";
 import { parseManlandAnimation } from "@/lib/activatedAbilities";
@@ -267,6 +267,7 @@ interface ThreeGameTableProps {
   onToggleStopOnAttacked?: () => void;
   onToggleStopOnTargeted?: () => void;
   onToggleStopOnChoicePrompt?: () => void;
+  onToggleStopOnOwnTrigger?: () => void;
   onToggleFullControl?: () => void;
   /** "Yield until end of turn" for the viewing seat: the button, Shift+Space; `yielding` shows the badge. */
   onToggleYield?: () => void;
@@ -2168,10 +2169,9 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
             {(() => {
               // Thundermane Dragon: the top card of the library can be cast while a permanent allows it.
               const top = (human.library ?? [])[0];
-              return top && libraryTopCastPermission(top, human.board.battlefield) ? (
-                <button type="button" title="You may look at and cast this card from the top of your library" onClick={() => props.onPlayCard?.(human.id, top.id, undefined, "library")}>
-                  {top.typeLine.includes("Land") ? "Play" : "Cast"} top of library: {top.name}
-                </button>
+              const model = libraryTopModel(top, human.board.battlefield, props.kernelCastableIds);
+              return top && model.visible ? (
+                <LibraryTopControl card={top} castable={model.castable} hover={cardHoverHandlers(top)} onCast={() => props.onPlayCard?.(human.id, top.id, undefined, "library")} onInspect={props.onInspectCard ? () => props.onInspectCard?.(top) : undefined} />
               ) : null;
             })()}
             {props.selectedCardId && parseCycling(human.board.hand.find((card) => card.id === props.selectedCardId)?.oracleText ?? "") ? (
@@ -2712,6 +2712,7 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
           onToggleStopOnAttacked={props.onToggleStopOnAttacked}
           onToggleStopOnTargeted={props.onToggleStopOnTargeted}
           onToggleStopOnChoicePrompt={props.onToggleStopOnChoicePrompt}
+          onToggleStopOnOwnTrigger={props.onToggleStopOnOwnTrigger}
         />
       ) : null}
       {hoverPreviewCard && !props.inspectedCard ? (
@@ -3666,7 +3667,8 @@ function PriorityStopsModal({
   onToggleStopOnStackResponse,
   onToggleStopOnAttacked,
   onToggleStopOnTargeted,
-  onToggleStopOnChoicePrompt
+  onToggleStopOnChoicePrompt,
+  onToggleStopOnOwnTrigger
 }: {
   settings: PriorityStopSettings;
   seats: PlayerSeat[];
@@ -3678,6 +3680,7 @@ function PriorityStopsModal({
   onToggleStopOnAttacked?: () => void;
   onToggleStopOnTargeted?: () => void;
   onToggleStopOnChoicePrompt?: () => void;
+  onToggleStopOnOwnTrigger?: () => void;
 }) {
   return (
     <div className="card-inspector-backdrop" role="dialog" aria-modal="true" aria-label="Priority stops" onClick={onClose}>
@@ -3738,6 +3741,12 @@ function PriorityStopsModal({
             <input type="checkbox" checked={settings.stopOnChoicePrompt !== false} onChange={onToggleStopOnChoicePrompt} />
             Stop when something on the stack is about to ask me to choose (sacrifice, discard, &quot;you may&quot;), so I can respond first
           </label>
+          {onToggleStopOnOwnTrigger ? (
+            <label>
+              <input type="checkbox" checked={Boolean(settings.stopOnOwnTrigger)} onChange={onToggleStopOnOwnTrigger} />
+              Stop when one of my own triggered abilities is on the stack and I can respond (e.g. untap Mana Vault before its damage)
+            </label>
+          ) : null}
         </div>
         <button type="button" onClick={onClose}>Done</button>
       </article>

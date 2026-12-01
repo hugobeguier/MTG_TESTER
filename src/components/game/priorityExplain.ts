@@ -47,6 +47,7 @@ function headlineFor(reason: WindowStop | "no_stop", state: GameState, haveRespo
     case "attacked": return "You are being attacked.";
     case "stack_response": return haveResponse ? "The stack is not empty and you have a possible response." : "The stack is not empty.";
     case "phase_stop": return `A step stop you ticked: ${phase}.`;
+    case "own_trigger": return "One of your own triggered abilities is on the stack and you can respond (the \"Stop on my own triggers\" setting).";
     case "choice_prompt": return "A choice for you is about to open.";
   }
 }

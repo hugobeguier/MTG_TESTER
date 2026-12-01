@@ -84,6 +84,7 @@ export const INTENT_COVERAGE: Record<GuestIntentName, IntentMapping> = {
   onToggleStopOnAttacked: U("UI setting"),
   onToggleStopOnTargeted: U("UI setting"),
   onToggleStopOnChoicePrompt: U("UI setting"),
+  onToggleStopOnOwnTrigger: U("UI setting"),
   onToggleYield: U("UI setting"),
   onDeclareAttack: M("declareAttackers", "one attacker per legacy intent; grouped per combat by the observer"),
   onConfirmBlockers: M("declareBlockers"),

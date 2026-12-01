@@ -17,7 +17,7 @@ const SAMPLE: Record<string, unknown[]> = {
   onActivateEquip: [S, "c1"], onActivateManlandAnimation: [S, "c1"], onActivateLoyalty: [S, "c1", -2, "text"], onResolveMyriadLandscape: [S, "c1"], onResolveBasicLandFetch: [S, "c1"],
 
   onMoveBattlefieldCard: [S, "c1", POS],
-  onToggleFullControl: [], onStopNext: [], onTogglePhaseStop: ["declare blockers step", 2], onToggleStopOnStackResponse: [], onToggleStopOnAttacked: [], onToggleStopOnTargeted: [], onToggleStopOnChoicePrompt: [], onToggleYield: [],
+  onToggleFullControl: [], onStopNext: [], onTogglePhaseStop: ["declare blockers step", 2], onToggleStopOnStackResponse: [], onToggleStopOnAttacked: [], onToggleStopOnTargeted: [], onToggleStopOnChoicePrompt: [], onToggleStopOnOwnTrigger: [], onToggleYield: [],
   onDeclareAttack: ["c1", "seat-a"], onConfirmBlockers: [["bf1"]], onPassBlocks: [],
   onChooseMana: ["G"], onCancelManaChoice: [], onChooseMyriadTapMana: [], onChooseMyriadTapSearch: [], onCancelMyriadTapChoice: [], onCloseMyriadSearch: [],
   onCompleteMyriadSearch: [["c1"]], onCloseBasicLandFetchSearch: [], onCompleteBasicLandFetchSearch: ["c1"], onCloseLibrarySearch: [], onSearchLibraryCardToHand: ["c1", "hand"],

@@ -85,6 +85,7 @@ export const KERNEL_INTENT_SPECS = {
   onToggleStopOnAttacked: zero,
   onToggleStopOnTargeted: zero,
   onToggleStopOnChoicePrompt: zero,
+  onToggleStopOnOwnTrigger: zero,
   onToggleFullControl: zero,
   onToggleYield: zero,
   onStopNext: zero

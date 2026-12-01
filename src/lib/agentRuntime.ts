@@ -86,6 +86,7 @@ export function loadPriorityStopSettings(): PriorityStopSettings {
       stopOnAttacked: parsed.stopOnAttacked ?? DEFAULT_STOP_SETTINGS.stopOnAttacked,
       stopOnTargeted: parsed.stopOnTargeted ?? DEFAULT_STOP_SETTINGS.stopOnTargeted,
       stopOnChoicePrompt: parsed.stopOnChoicePrompt ?? DEFAULT_STOP_SETTINGS.stopOnChoicePrompt,
+      stopOnOwnTrigger: parsed.stopOnOwnTrigger ?? DEFAULT_STOP_SETTINGS.stopOnOwnTrigger,
       fullControl: false // never persist "full control" left on from a previous session
     };
   } catch {

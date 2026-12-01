@@ -920,7 +920,7 @@ export class KernelGameController {
       onResolveMyriadLandscape: inert("myriad landscape"), onResolveBasicLandFetch: inert("basic land fetch"),
       // dragging a card on the board is purely visual; the stop settings, Full Control, Yield and Stop Next are the controller's own (kernelStops.ts)
       onMoveBattlefieldCard: this.moveBattlefieldCard, onTogglePhaseStop: this.togglePhaseStop, onToggleStopOnStackResponse: this.toggleStopOnStackResponse, onToggleStopOnAttacked: this.toggleStopOnAttacked, onToggleStopOnTargeted: this.toggleStopOnTargeted,
-      onToggleStopOnChoicePrompt: this.toggleStopOnChoicePrompt, onToggleFullControl: this.toggleFullControl, onToggleYield: this.toggleYieldIntent, onStopNext: this.stopNext
+      onToggleStopOnChoicePrompt: this.toggleStopOnChoicePrompt, onToggleStopOnOwnTrigger: this.toggleStopOnOwnTrigger, onToggleFullControl: this.toggleFullControl, onToggleYield: this.toggleYieldIntent, onStopNext: this.stopNext
     };
     return this.props;
   }
@@ -1045,6 +1045,7 @@ export class KernelGameController {
   toggleStopOnAttacked = (): void => this.setStops({ ...this.stopSettings, stopOnAttacked: !this.stopSettings.stopOnAttacked });
   toggleStopOnTargeted = (): void => this.setStops({ ...this.stopSettings, stopOnTargeted: !this.stopSettings.stopOnTargeted });
   toggleStopOnChoicePrompt = (): void => this.setStops({ ...this.stopSettings, stopOnChoicePrompt: this.stopSettings.stopOnChoicePrompt === false });
+  toggleStopOnOwnTrigger = (): void => this.setStops({ ...this.stopSettings, stopOnOwnTrigger: !this.stopSettings.stopOnOwnTrigger });
   /** Full Control: every window of the human's own turn opens and every window with a real response opens on others' turns; it also cancels a yield */
   toggleFullControl = (): void => {
     const fullControl = !this.stopSettings.fullControl;
@@ -1090,7 +1091,7 @@ export class KernelGameController {
   /** hand card ids (legacy ids when they had one) that can be played right now, for highlighting */
   playableCardIds(): Set<string> {
     const out = new Set<string>();
-    for (const a of this.options()) if (a.objectId && (a.kind === "castSpell" || a.kind === "playLand") && a.zone === "hand") out.add(this.ks.legacyIdOf(a.objectId) ?? a.objectId);
+    for (const a of this.options()) if (a.objectId && (a.kind === "castSpell" || a.kind === "playLand") && (a.zone === "hand" || a.zone === "library")) out.add(this.ks.legacyIdOf(a.objectId) ?? a.objectId);
     return out;
   }
   /** hand cards that glow (castable / playable now) and, for the others, the reason shown in their tooltip; empty unless the human may act */
@@ -1107,6 +1108,9 @@ export class KernelGameController {
       const h = castHint(c.id, { playable, holdsPriority: holds, isLand: /\bland\b/i.test(c.typeLine), stackEmpty: !s.stack.length, mainPhase: /main/i.test(String(s.turn.phase ?? "")), activeTurn: s.turn.active === this.human });
       if (h.castable) hints.castable.push(c.id); else if (h.reason && holds) hints.reasons[c.id] = h.reason;
     }
+    // the top card of the library (Mystic Forge, Thundermane Dragon, Courser ...): "castable" only when the kernel lists a library cast / land play for it right now
+    const top = this.table().session.seats.find((x) => x.id === this.human)?.library?.[0];
+    if (top && top.role !== "hidden" && holds && playable.has(top.id)) hints.castable.push(top.id);
     this.hintCache = { ver: this.ks.version, hints };
     return hints;
   }

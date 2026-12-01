@@ -16,8 +16,8 @@ export function defaultSeatStopSettings(seatIndex: number, seatCount: number): S
     phaseStops[stopKey("declare blockers step", other)] = true;
     phaseStops[stopKey("end step", other)] = true;
   }
-  const { stopOnStackResponse, stopOnAttacked, stopOnTargeted, stopOnChoicePrompt, fullControl } = DEFAULT_STOP_SETTINGS;
-  return { phaseStops, stopOnStackResponse, stopOnAttacked, stopOnTargeted, stopOnChoicePrompt, fullControl };
+  const { stopOnStackResponse, stopOnAttacked, stopOnTargeted, stopOnChoicePrompt, stopOnOwnTrigger, fullControl } = DEFAULT_STOP_SETTINGS;
+  return { phaseStops, stopOnStackResponse, stopOnAttacked, stopOnTargeted, stopOnChoicePrompt, stopOnOwnTrigger, fullControl };
 }
 
 /** What a seat's settings are right now: its own entry in `stops.bySeat`, or the defaults. */
@@ -26,7 +26,7 @@ export function seatStopSettingsOf(stops: Pick<PriorityStopSettings, "bySeat">, 
 }
 
 /** One change a friend can make to their settings (the same toggles the host's table offers). */
-export type SeatStopChange = { kind: "fullControl" } | { kind: "stopNext" } | { kind: "stackResponse" } | { kind: "attacked" } | { kind: "targeted" } | { kind: "choicePrompt" } | { kind: "phase"; phase: string; seatIndex: number };
+export type SeatStopChange = { kind: "fullControl" } | { kind: "stopNext" } | { kind: "stackResponse" } | { kind: "attacked" } | { kind: "targeted" } | { kind: "choicePrompt" } | { kind: "ownTrigger" } | { kind: "phase"; phase: string; seatIndex: number };
 
 export function applySeatStopChange(prev: SeatStopSettings, change: SeatStopChange): SeatStopSettings {
   switch (change.kind) {
@@ -42,6 +42,8 @@ export function applySeatStopChange(prev: SeatStopSettings, change: SeatStopChan
       return { ...prev, stopOnTargeted: !prev.stopOnTargeted };
     case "choicePrompt":
       return { ...prev, stopOnChoicePrompt: prev.stopOnChoicePrompt === false };
+    case "ownTrigger":
+      return { ...prev, stopOnOwnTrigger: !prev.stopOnOwnTrigger };
     case "phase": {
       const key = stopKey(change.phase, change.seatIndex);
       return { ...prev, phaseStops: { ...prev.phaseStops, [key]: !prev.phaseStops[key] } };
