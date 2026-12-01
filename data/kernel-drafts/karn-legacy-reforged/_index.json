@@ -1,0 +1,419 @@
+{
+  "deck": "Karn, Legacy Reforged",
+  "cards": [
+    {
+      "slug": "all-is-dust",
+      "name": "All Is Dust"
+    },
+    {
+      "slug": "arcane-encyclopedia",
+      "name": "Arcane Encyclopedia"
+    },
+    {
+      "slug": "arcane-lighthouse",
+      "name": "Arcane Lighthouse",
+      "questions": [
+        "'Can't have hexproof or shroud' is modelled as losing both until end of turn; a hexproof granted later that turn would still apply."
+      ]
+    },
+    {
+      "slug": "blast-zone",
+      "name": "Blast Zone"
+    },
+    {
+      "slug": "buried-ruin",
+      "name": "Buried Ruin"
+    },
+    {
+      "slug": "chimil-the-inner-sun",
+      "name": "Chimil, the Inner Sun"
+    },
+    {
+      "slug": "cityscape-leveler",
+      "name": "Cityscape Leveler"
+    },
+    {
+      "slug": "commander-s-plate",
+      "name": "Commander's Plate"
+    },
+    {
+      "slug": "conduit-pylons",
+      "name": "Conduit Pylons"
+    },
+    {
+      "slug": "crystal-grotto",
+      "name": "Crystal Grotto"
+    },
+    {
+      "slug": "darksteel-citadel",
+      "name": "Darksteel Citadel"
+    },
+    {
+      "slug": "darksteel-forge",
+      "name": "Darksteel Forge"
+    },
+    {
+      "slug": "darksteel-plate",
+      "name": "Darksteel Plate"
+    },
+    {
+      "slug": "desecrate-reality",
+      "name": "Desecrate Reality"
+    },
+    {
+      "slug": "doubling-cube",
+      "name": "Doubling Cube"
+    },
+    {
+      "slug": "duplicant",
+      "name": "Duplicant"
+    },
+    {
+      "slug": "echoes-of-eternity",
+      "name": "Echoes of Eternity"
+    },
+    {
+      "slug": "everflowing-chalice",
+      "name": "Everflowing Chalice",
+      "questions": [
+        "Multikicker is offered as up to five separate kicker choices (each costs {2})."
+      ]
+    },
+    {
+      "slug": "field-of-the-dead",
+      "name": "Field of the Dead"
+    },
+    {
+      "slug": "forsaken-monument",
+      "name": "Forsaken Monument"
+    },
+    {
+      "slug": "foundry-inspector",
+      "name": "Foundry Inspector"
+    },
+    {
+      "slug": "gilded-lotus",
+      "name": "Gilded Lotus"
+    },
+    {
+      "slug": "hall-of-tagsin",
+      "name": "Hall of Tagsin"
+    },
+    {
+      "slug": "hedron-archive",
+      "name": "Hedron Archive"
+    },
+    {
+      "slug": "idol-of-oblivion",
+      "name": "Idol of Oblivion"
+    },
+    {
+      "slug": "karn-legacy-reforged",
+      "name": "Karn, Legacy Reforged"
+    },
+    {
+      "slug": "karn-living-legacy",
+      "name": "Karn, Living Legacy",
+      "questions": [
+        "'Pay any amount of mana' during resolution is modelled as {X} paid when the ability is activated. Acceptable?"
+      ]
+    },
+    {
+      "slug": "karn-scion-of-urza",
+      "name": "Karn, Scion of Urza"
+    },
+    {
+      "slug": "karn-s-bastion",
+      "name": "Karn's Bastion"
+    },
+    {
+      "slug": "liberator-urza-s-battlethopter",
+      "name": "Liberator, Urza's Battlethopter"
+    },
+    {
+      "slug": "lightning-greaves",
+      "name": "Lightning Greaves"
+    },
+    {
+      "slug": "mana-vault",
+      "name": "Mana Vault"
+    },
+    {
+      "slug": "manifold-key",
+      "name": "Manifold Key"
+    },
+    {
+      "slug": "memnarch-the-warden",
+      "name": "Memnarch, the Warden"
+    },
+    {
+      "slug": "metalwork-colossus",
+      "name": "Metalwork Colossus"
+    },
+    {
+      "slug": "meteor-golem",
+      "name": "Meteor Golem"
+    },
+    {
+      "slug": "mind-stone",
+      "name": "Mind Stone"
+    },
+    {
+      "slug": "mind-s-eye",
+      "name": "Mind's Eye"
+    },
+    {
+      "slug": "mirrex",
+      "name": "Mirrex"
+    },
+    {
+      "slug": "mirrorworks",
+      "name": "Mirrorworks"
+    },
+    {
+      "slug": "mishra-s-factory",
+      "name": "Mishra's Factory"
+    },
+    {
+      "slug": "moonsilver-key",
+      "name": "Moonsilver Key"
+    },
+    {
+      "slug": "mycosynth-golem",
+      "name": "Mycosynth Golem"
+    },
+    {
+      "slug": "mycosynth-lattice",
+      "name": "Mycosynth Lattice"
+    },
+    {
+      "slug": "myr-battlesphere",
+      "name": "Myr Battlesphere"
+    },
+    {
+      "slug": "myr-retriever",
+      "name": "Myr Retriever"
+    },
+    {
+      "slug": "mystic-forge",
+      "name": "Mystic Forge"
+    },
+    {
+      "slug": "palladium-myr",
+      "name": "Palladium Myr"
+    },
+    {
+      "slug": "planar-bridge",
+      "name": "Planar Bridge"
+    },
+    {
+      "slug": "planar-nexus",
+      "name": "Planar Nexus"
+    },
+    {
+      "slug": "platinum-angel",
+      "name": "Platinum Angel"
+    },
+    {
+      "slug": "portal-to-phyrexia",
+      "name": "Portal to Phyrexia"
+    },
+    {
+      "slug": "power-depot",
+      "name": "Power Depot"
+    },
+    {
+      "slug": "prototype-portal",
+      "name": "Prototype Portal"
+    },
+    {
+      "slug": "reliquary-tower",
+      "name": "Reliquary Tower"
+    },
+    {
+      "slug": "rings-of-brighthearth",
+      "name": "Rings of Brighthearth",
+      "questions": [
+        "Mana abilities never go on the stack, so they cannot trigger it: the 'if it isn't a mana ability' clause holds by construction."
+      ]
+    },
+    {
+      "slug": "rogue-s-passage",
+      "name": "Rogue's Passage"
+    },
+    {
+      "slug": "sanctum-of-ugin",
+      "name": "Sanctum of Ugin"
+    },
+    {
+      "slug": "scavenger-grounds",
+      "name": "Scavenger Grounds"
+    },
+    {
+      "slug": "scrap-trawler",
+      "name": "Scrap Trawler"
+    },
+    {
+      "slug": "sculpting-steel",
+      "name": "Sculpting Steel"
+    },
+    {
+      "slug": "secluded-starforge",
+      "name": "Secluded Starforge"
+    },
+    {
+      "slug": "semblance-anvil",
+      "name": "Semblance Anvil"
+    },
+    {
+      "slug": "sensei-s-divining-top",
+      "name": "Sensei's Divining Top"
+    },
+    {
+      "slug": "shrine-of-the-forsaken-gods",
+      "name": "Shrine of the Forsaken Gods"
+    },
+    {
+      "slug": "skyclave-relic",
+      "name": "Skyclave Relic"
+    },
+    {
+      "slug": "sol-ring",
+      "name": "Sol Ring"
+    },
+    {
+      "slug": "spine-of-ish-sah",
+      "name": "Spine of Ish Sah"
+    },
+    {
+      "slug": "steel-hellkite",
+      "name": "Steel Hellkite"
+    },
+    {
+      "slug": "steel-overseer",
+      "name": "Steel Overseer"
+    },
+    {
+      "slug": "swiftfoot-boots",
+      "name": "Swiftfoot Boots"
+    },
+    {
+      "slug": "tamiyo-s-journal",
+      "name": "Tamiyo's Journal"
+    },
+    {
+      "slug": "temple-of-the-false-god",
+      "name": "Temple of the False God"
+    },
+    {
+      "slug": "tezzeret-cruel-captain",
+      "name": "Tezzeret, Cruel Captain"
+    },
+    {
+      "slug": "the-aetherspark",
+      "name": "The Aetherspark",
+      "questions": [
+        "The granted trigger counts combat damage dealt to PLAYERS only (not to creatures or planeswalkers). Acceptable until a 'deals combat damage' event covers all recipients?"
+      ]
+    },
+    {
+      "slug": "the-mightstone-and-weakstone",
+      "name": "The Mightstone and Weakstone",
+      "questions": [
+        "Melding with Urza, Lord Protector is not modelled."
+      ]
+    },
+    {
+      "slug": "the-mycosynth-gardens",
+      "name": "The Mycosynth Gardens"
+    },
+    {
+      "slug": "thespian-s-stage",
+      "name": "Thespian's Stage"
+    },
+    {
+      "slug": "thran-dynamo",
+      "name": "Thran Dynamo"
+    },
+    {
+      "slug": "tomb-of-the-spirit-dragon",
+      "name": "Tomb of the Spirit Dragon"
+    },
+    {
+      "slug": "treasure-vault",
+      "name": "Treasure Vault"
+    },
+    {
+      "slug": "ugin-eye-of-the-storms",
+      "name": "Ugin, Eye of the Storms"
+    },
+    {
+      "slug": "ugin-the-ineffable",
+      "name": "Ugin, the Ineffable"
+    },
+    {
+      "slug": "ugin-the-spirit-dragon",
+      "name": "Ugin, the Spirit Dragon"
+    },
+    {
+      "slug": "ugin-s-labyrinth",
+      "name": "Ugin's Labyrinth"
+    },
+    {
+      "slug": "unstable-obelisk",
+      "name": "Unstable Obelisk"
+    },
+    {
+      "slug": "unwinding-clock",
+      "name": "Unwinding Clock"
+    },
+    {
+      "slug": "urza-s-cave",
+      "name": "Urza's Cave"
+    },
+    {
+      "slug": "urza-s-factory",
+      "name": "Urza's Factory"
+    },
+    {
+      "slug": "urza-s-mine",
+      "name": "Urza's Mine"
+    },
+    {
+      "slug": "urza-s-power-plant",
+      "name": "Urza's Power Plant"
+    },
+    {
+      "slug": "urza-s-saga",
+      "name": "Urza's Saga"
+    },
+    {
+      "slug": "urza-s-tower",
+      "name": "Urza's Tower"
+    },
+    {
+      "slug": "voltaic-key",
+      "name": "Voltaic Key"
+    },
+    {
+      "slug": "walking-ballista",
+      "name": "Walking Ballista"
+    },
+    {
+      "slug": "war-room",
+      "name": "War Room"
+    },
+    {
+      "slug": "wastes",
+      "name": "Wastes"
+    },
+    {
+      "slug": "wurmcoil-engine",
+      "name": "Wurmcoil Engine"
+    },
+    {
+      "slug": "zhalfirin-void",
+      "name": "Zhalfirin Void"
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "scripted",
+      "text": "If a triggered ability of a colorless spell you control or another colorless permanent you control triggers, that ability triggers an additional time.",
+      "scripted": {
+        "handler": "extra_trigger_colorless"
+      },
+      "implementation": "needed",
+      "needs": [
+        "scripted:extra_trigger_colorless"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever you cast a colorless spell, copy it. You may choose new targets for the copy.",
+      "trigger": {
+        "event": "cast",
+        "whose": "yours",
+        "subject": {
+          "colored": false
+        }
+      },
+      "steps": [
+        {
+          "kind": "copy",
+          "target": "event_object",
+          "chooseNewTargets": true,
+          "srcs": [
+            0,
+            1
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "filter:colored",
+        "trigger:subject",
+        "step:copy",
+        "field:copy.chooseNewTargets",
+        "field:copy.srcs"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "if",
+        "reason": "the colorless-source condition is the scripted extra_trigger_colorless handler (resolve.queueTrigger), not a condition field"
+      },
+      {
+        "lexeme": "another",
+        "reason": "the handler skips the Echoes itself (resolve.queueTrigger: id !== src)"
+      },
+      {
+        "lexeme": "may",
+        "reason": "'you may choose new targets for the copy' is the copy step's chooseNewTargets (the controller re-chooses each target, keeping them is allowed)"
+      }
+    ]
+  }
+}

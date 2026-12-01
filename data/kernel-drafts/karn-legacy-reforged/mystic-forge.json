@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "scripted",
+      "text": "You may look at the top card of your library any time.",
+      "optional": true,
+      "scripted": {
+        "handler": "look_at_top_card_any_time"
+      },
+      "prompt": {
+        "title": "Mystic Forge: optional",
+        "instruction": "Do you want to use this ability?",
+        "source": {
+          "card": "Mystic Forge",
+          "ability": "a1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "scripted:look_at_top_card_any_time"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "scripted",
+      "text": "You may cast artifact spells and colorless spells from the top of your library.",
+      "optional": true,
+      "scripted": {
+        "handler": "cast_from_top_of_library_permission",
+        "params": {
+          "filter": {
+            "anyOf": [
+              {
+                "types": [
+                  "artifact"
+                ]
+              },
+              {
+                "colored": false
+              }
+            ]
+          }
+        }
+      },
+      "prompt": {
+        "title": "Mystic Forge: optional",
+        "instruction": "Do you want to use this ability?",
+        "source": {
+          "card": "Mystic Forge",
+          "ability": "a2"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "scripted:cast_from_top_of_library_permission",
+        "filter:colored"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "{T}, Pay 1 life: Exile the top card of your library.",
+      "costs": [
+        {
+          "tap": "self"
+        },
+        {
+          "life": 1
+        }
+      ],
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "who": "you",
+          "from": "library",
+          "moveTo": "exile",
+          "moveCount": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "cost:life",
+        "field:move_card_zone.from"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

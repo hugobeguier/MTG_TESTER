@@ -21,7 +21,21 @@ export const RIDER_HANDLERS: Record<string, import("../schema").ObjectFilter | u
 export type Production = ({ fixed: ManaColor[] } | { choose: { count: number; options: ManaColor[] } } | { alternatives: ManaColor[][] }) & { props?: UnitProps };
 const propsOf = (spec: { restriction?: import("../schema").ObjectFilter; abilitiesOf?: import("../schema").ObjectFilter }): UnitProps | undefined => (spec.restriction || spec.abilitiesOf ? { ...(spec.restriction ? { restriction: spec.restriction } : {}), ...(spec.abilitiesOf ? { abilities: spec.abilitiesOf } : {}) } : undefined);
 
-export function productionOf(r: Run, owner: PlayerId, spec: ManaSpec): Production {
+/** Does this mana ability read its own permanent (a counter count, "a card exiled with this land")? Then the permanent has to be known. */
+const needsSource = new WeakMap<Ability, boolean>();
+function readsSource(a: Ability): boolean {
+  let v = needsSource.get(a);
+  if (v === undefined) { const t = JSON.stringify(a.mana ?? {}); v = t.includes("\"perAmount\"") || t.includes("\"linked_exile\"") || t.includes("\"self\""); needsSource.set(a, v); }
+  return v;
+}
+/** The permanent a mana ability belongs to: given, else the controller's permanent that has this very ability. */
+function sourceOf(r: Run, owner: PlayerId, a: Ability, src?: ObjId): ObjId | undefined {
+  if (src) return src;
+  for (const id of r.s.battlefield) { const o = r.s.objects[id]; if (o && o.controller === owner && abilitiesOf(r, o).includes(a)) return id; }
+  return undefined;
+}
+
+export function productionOf(r: Run, owner: PlayerId, spec: ManaSpec, src?: ObjId): Production {
   if ("colors" in spec) {
     const syms = [...spec.colors.matchAll(/\{([WUBRGC])\}/g)].map((m) => m[1] as ManaColor);
     if (!syms.length || spec.colors.replace(/\{[WUBRGC]\}/g, "") !== "") throw new Unsupported("mana:symbols", `cannot parse mana "${spec.colors}"`);
@@ -38,14 +52,20 @@ export function productionOf(r: Run, owner: PlayerId, spec: ManaSpec): Productio
     // "Add {B} for each Swamp you control" (Cabal Coffers, Crypt of Agadeem): the count is read when the ability is activated
     const color = spec.color.replace(/[{}]/g, "") as ManaColor;
     if (!(MANA_COLORS as readonly string[]).includes(color)) throw new Unsupported("mana:symbols", `cannot parse mana "${spec.color}"`);
-    return { fixed: Array.from({ length: objectsMatching(r, spec.perCount, { controller: owner }).length }, () => color), ...(propsOf(spec) ? { props: propsOf(spec) } : {}) };
+    return { fixed: Array.from({ length: objectsMatching(r, spec.perCount, { controller: owner, source: src }).length }, () => color), ...(propsOf(spec) ? { props: propsOf(spec) } : {}) };
+  }
+  if ("perAmount" in spec) {
+    // "Add {C} for each charge counter on this artifact" (Everflowing Chalice): any Quantity, read when the ability is activated
+    const color = spec.color.replace(/[{}]/g, "") as ManaColor;
+    if (!(MANA_COLORS as readonly string[]).includes(color)) throw new Unsupported("mana:symbols", `cannot parse mana "${spec.color}"`);
+    return { fixed: Array.from({ length: Math.max(0, evalQuantity(r, spec.perAmount, { controller: owner, source: src })) }, () => color), ...(propsOf(spec) ? { props: propsOf(spec) } : {}) };
   }
   if ("chosenColor" in spec) throw new Unsupported("mana:chosen_color");
   if ("conditional" in spec) {
     // "Add one mana of any color. If you control a creature with power 4 or greater, add two mana of that color instead" (Ilysian Caryatid): the branch is read when the mana is made
-    const branch = evalPredicate(r, spec.conditional.if, { controller: owner }) ? spec.conditional.then : spec.conditional.else;
+    const branch = evalPredicate(r, spec.conditional.if, { controller: owner, source: src }) ? spec.conditional.then : spec.conditional.else;
     if (branch.length !== 1) throw new Unsupported("mana:conditional");
-    return productionOf(r, owner, branch[0]);
+    return productionOf(r, owner, branch[0], src);
   }
   throw new Unsupported("mana:conditional");
 }
@@ -55,10 +75,11 @@ export function productionOf(r: Run, owner: PlayerId, spec: ManaSpec): Productio
  * filter cost): each must be one fixed mana of one color, and the player chooses which one when activating.
  */
 const COULD_PRODUCE: ReadonlySet<string> = new Set(["mana_colors_an_opponent_land_could_produce", "colors_lands_opponents_control_could_produce", "types_lands_you_control_could_produce"]);
-export function productionOfAbility(r: Run, owner: PlayerId, a: Ability): Production {
+export function productionOfAbility(r: Run, owner: PlayerId, a: Ability, srcIn?: ObjId): Production {
+  const src = a.mana && readsSource(a) ? sourceOf(r, owner, a, srcIn) : srcIn;
   const h = a.scripted?.handler;
   if (h && h in RIDER_HANDLERS && a.steps?.length) {
-    const base = productionOfAbility(r, owner, { ...a, scripted: undefined, steps: undefined });
+    const base = productionOfAbility(r, owner, { ...a, scripted: undefined, steps: undefined }, src);
     return { ...base, props: { ...(base.props ?? {}), rider: a.steps, ...(RIDER_HANDLERS[h] ? { riderIf: RIDER_HANDLERS[h] } : {}) } };
   }
   const hnd = a.scripted?.handler;
@@ -80,9 +101,9 @@ export function productionOfAbility(r: Run, owner: PlayerId, a: Ability): Produc
     return found.size ? { choose: { count: 1, options: [...found] } } : { fixed: [] };
   }
   const specs = a.mana!.produces;
-  if (specs.length === 1) return productionOf(r, owner, specs[0]);
+  if (specs.length === 1) return productionOf(r, owner, specs[0], src);
   const options: ManaColor[] = [];
-  const prods = specs.map((s) => productionOf(r, owner, s));
+  const prods = specs.map((s) => productionOf(r, owner, s, src));
   if (prods.some((p) => !("fixed" in p))) throw new Unsupported("mana:multiple_specs");
   if (prods.every((p) => "fixed" in p && p.fixed.length === 1)) {
     for (const p of prods) { const c = (p as { fixed: ManaColor[] }).fixed[0]; if (!options.includes(c)) options.push(c); }

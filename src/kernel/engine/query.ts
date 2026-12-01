@@ -45,7 +45,7 @@ export interface QCtx {
 export const SUPPORTED_FILTER_KEYS: ReadonlySet<string> = new Set([
   "types", "notTypes", "subtypes", "supertypes", "notSupertypes", "colors", "notColors", "controller", "owner", "zone", "colored",
   "another", "token", "tapped", "hasCounter", "mv", "mvParity", "power", "toughness", "named", "with", "anyOf", "notSubtypes", "without", "isCommander",
-  "attacking", "unblocked", "blocking", "attackingYou", "attackingOpponent", "chosenType", "hasBasicLandType", "enteredThisTurn", "chosenColor", "sameNameAs", "sharesCreatureTypeWith", "sameName", "controllerDealtDamageBy", "attachedToCreature", "drawnThisTurn", "attachedTo", "withAttached", "targetsYouOrYourCreatures"
+  "attacking", "unblocked", "blocking", "attackingYou", "attackingOpponent", "chosenType", "hasBasicLandType", "enteredThisTurn", "chosenColor", "sameNameAs", "sharesCreatureTypeWith", "sharesCardTypeWith", "manaCost", "sameName", "controllerDealtDamageBy", "attachedToCreature", "drawnThisTurn", "attachedTo", "withAttached", "targetsYouOrYourCreatures"
 ]);
 
 export function cmp(a: number, c: Cmp, r: Run, q: QCtx): boolean {
@@ -122,6 +122,8 @@ export function matchesFilter(r: Run, id: string, f: ObjectFilter, q: QCtx): boo
   if (f.sharesCreatureTypeWith) { const rs = resolveObjs(r, f.sharesCreatureTypeWith as string, q).flatMap((ref) => r.s.lki[ref]?.subtypes ?? (tryObj(r, ref) ? chars(r, ref).subtypes : [])); if (!c.subtypes.some((x) => rs.includes(x))) return false; }
   if (f.named && c.name.toLowerCase() !== f.named.toLowerCase()) return false;
   if (f.mv && !cmp(c.mv, f.mv, r, q)) return false;
+  if (f.manaCost && !f.manaCost.includes(manaCostOf(r, o))) return false;
+  if (f.sharesCardTypeWith) { const rs = resolveObjs(r, f.sharesCardTypeWith as string, q).flatMap((ref) => r.s.lki[ref]?.types ?? (tryObj(r, ref) ? chars(r, ref).types : [])); if (!c.types.some((x) => rs.includes(x))) return false; }
   if (f.mvParity && (c.mv % 2 === 1) !== (f.mvParity === "odd")) return false;
   if (f.power && (c.power === undefined || !cmp(c.power, f.power, r, q))) return false;
   if (f.toughness && (c.toughness === undefined || !cmp(c.toughness, f.toughness, r, q))) return false;
@@ -142,7 +144,7 @@ export function matchesFilter(r: Run, id: string, f: ObjectFilter, q: QCtx): boo
   if (f.attachedToCreature !== undefined && isAttachedToCreature(r, id) !== f.attachedToCreature) return false;
   if (f.attachedTo !== undefined) { const me = tryObj(r, id); const h = me && hostOf(r, me); if (!h || !resolveObjs(r, f.attachedTo, q).includes(h.id)) return false; } // "Aura and Equipment attached to it"
   if (f.withAttached) { const wa = f.withAttached; if (!r.s.battlefield.some((aid) => { const a = r.s.objects[aid]; const ah = a && hostOf(r, a); return !!ah && ah.id === id && !(wa.another && aid === q.source) && matchesFilter(r, aid, { ...wa, another: undefined }, q); })) return false; } // "creature with another Aura attached to it"
-  if (f.with && !lcAll(f.with).every((k) => (k === "modified" ? isModified(r, id) : k === "enchanted" ? isEnchanted(r, id) : c.keywords.includes(k)))) return false;
+  if (f.with && !lcAll(f.with).every((k) => (k === "modified" ? isModified(r, id) : k === "enchanted" ? isEnchanted(r, id) : k === "mana ability" ? c.abilities.some((a) => a.kind === "mana") : c.keywords.includes(k)))) return false;
   if (f.without && lcAll(f.without).some((k) => (k === "modified" ? isModified(r, id) : k === "enchanted" ? isEnchanted(r, id) : c.keywords.includes(k)))) return false;
   return true;
 }
@@ -284,7 +286,7 @@ export function evalQuantity(r: Run, qy: Quantity, q: QCtx): number {
       return qy.stat === "power" ? c.power ?? 0 : qy.stat === "toughness" ? c.toughness ?? 0 : c.mv;
     }
     case "counters": {
-      { const gone = typeof qy.on === "string" && /^(event_object|sacrificed)$/.test(qy.on) ? resolveObjs(r, qy.on, q)[0] : undefined; const l = gone ? r.s.lki[gone] : undefined; if (l && tryObj(r, gone!)?.zone !== "battlefield") return countersLeft(l.counters, qy.kind); }
+      { const gone = typeof qy.on === "string" && /^(event_object|sacrificed|self)$/.test(qy.on) ? resolveObjs(r, qy.on, q)[0] : undefined; const l = gone ? r.s.lki[gone] : undefined; const cur = gone ? tryObj(r, gone) : undefined; if (l && cur?.zone !== "battlefield" && !(cur && (cur.counters[qy.kind] ?? 0) > 0)) return countersLeft(l.counters, qy.kind); }
       if (["you", "opponent", "each_opponent", "each_player", "target_player", "controller_of_target", "owner_of_target", "that_player"].includes(qy.on as string)) {
         // counters on a player (experience): the total over the players the reference names
         return resolvePlayers(r, qy.on as PlayerRef, q).reduce((n, pid) => n + (qy.kind === "any" ? Object.values(player(r, pid).counters ?? {}).reduce((a, b) => a + b, 0) : player(r, pid).counters?.[qy.kind] ?? 0), 0);
@@ -312,6 +314,10 @@ export function evalQuantity(r: Run, qy: Quantity, q: QCtx): number {
       return resolvePlayers(r, (qy as unknown as { who: PlayerRef }).who, q).filter((pid) => !w || evalPredicate(r, w, { ...q, thatPlayer: pid })).length;
     }
     case "opponents_count": return opponentsOf(r, q.controller).length;
+    // Karn deck: lands with different names; the mana spent to cast a spell; the clones of a multikicker option that were paid (castopts.castOptionsOf)
+    case "distinct_names": return new Set(objectsMatching(r, qy.of, q).map((id) => chars(r, id).name)).size;
+    case "mana_spent": { const o = resolveObjs(r, qy.of, q)[0]; const cast = o ? (tryObj(r, o)?.cast ?? q.cast) : q.cast; return cast?.spent?.length ?? 0; }
+    case "times_kicked": { const cast = q.cast ?? q.item?.cast; return (cast?.paid ?? []).filter((t) => t.includes("~")).length; }
     case "commander_colors": return player(r, q.controller).colorIdentity.filter((c) => "WUBRG".includes(c)).length;
     case "devotion": {
       // mana symbols of the given colors among the mana costs of permanents you control (hybrid symbols count for each color they show)
@@ -444,6 +450,7 @@ export function evalPredicate(r: Run, p: Predicate, q: QCtx): boolean {
       if (p.state === "on_battlefield") return !!o && o.zone === "battlefield";
       if (p.state === "tapped") return !!o && o.tapped;
       if (p.state === "attacking") return !!o && isAttacking(r, o.id);
+      if (p.state === "equipped") return !!o && o.zone === "battlefield" && isAttachedToCreature(r, o.id); // The Aetherspark: "as long as it is attached to a creature" (the source is the Equipment itself)
       throw new Unsupported(`predicate:source_state.${p.state}`);
     }
     case "turn_number": {

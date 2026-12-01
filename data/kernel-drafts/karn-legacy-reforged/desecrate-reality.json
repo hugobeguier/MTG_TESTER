@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "spell_effect",
+      "text": "For each opponent, exile up to one target permanent that player controls with an even mana value.",
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "permanent"
+            ],
+            "controller": "opponent",
+            "mvParity": "even"
+          },
+          "count": {
+            "min": 0,
+            "max": 1
+          },
+          "perOpponent": true,
+          "prompt": {
+            "title": "Desecrate Reality: choose a target",
+            "instruction": "Choose up to one target permanent an opponent controls (one choice for each opponent).",
+            "source": {
+              "card": "Desecrate Reality",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "exile_target",
+          "target": "t1"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "targets:multi",
+        "targets:per_opponent"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "spell_effect",
+      "text": "Adamant — If at least three colorless mana was spent to cast this spell, return a permanent card with an odd mana value from your graveyard to the battlefield.",
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "who": "you",
+          "from": "graveyard",
+          "moveTo": "battlefield",
+          "what": "choose",
+          "filter": {
+            "types": [
+              "permanent"
+            ],
+            "owner": "you",
+            "zone": "graveyard",
+            "mvParity": "odd"
+          },
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "mana_spent",
+              "color": "C",
+              "cmp": {
+                "op": ">=",
+                "value": 3
+              }
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "predicate:mana_spent",
+        "field:move_card_zone.filter",
+        "field:move_card_zone.from",
+        "field:move_card_zone.what"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "literal:{C}",
+        "reason": "the oracle says 'colorless mana'; mana_spent color C is the colorless mana symbol"
+      }
+    ]
+  }
+}

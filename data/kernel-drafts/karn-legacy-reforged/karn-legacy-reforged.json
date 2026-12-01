@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "static",
+      "text": "Karn's power and toughness are each equal to the greatest mana value among artifacts you control.",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "setBasePT": {
+              "power": {
+                "ref": "greatest",
+                "of": {
+                  "types": [
+                    "artifact"
+                  ],
+                  "controller": "you"
+                },
+                "stat": "mana_value"
+              },
+              "toughness": {
+                "ref": "greatest",
+                "of": {
+                  "types": [
+                    "artifact"
+                  ],
+                  "controller": "you"
+                },
+                "stat": "mana_value"
+              }
+            }
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "static:setBasePT"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "At the beginning of your upkeep, add {C} for each artifact you control. This mana can't be spent to cast nonartifact spells. Until end of turn, you don't lose this mana as steps and phases end.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "upkeep",
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "add_mana",
+          "produces": [
+            {
+              "colors": "{C}",
+              "restriction": {
+                "types": [
+                  "artifact"
+                ]
+              },
+              "abilitiesOf": {}
+            }
+          ],
+          "amount": {
+            "ref": "count",
+            "of": {
+              "types": [
+                "artifact"
+              ],
+              "controller": "you"
+            }
+          },
+          "duration": "until_end_of_turn"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:add_mana",
+        "quantity:count",
+        "field:add_mana.produces"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

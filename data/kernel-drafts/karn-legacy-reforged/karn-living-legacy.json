@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "text": "+1: Create a tapped Powerstone token.",
+      "costs": [
+        {
+          "loyalty": 1
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenCount": 1,
+          "tokenName": "Powerstone",
+          "tokenColors": [
+            "colorless"
+          ],
+          "tokenTypeLine": "Artifact — Powerstone",
+          "tokenTapped": true
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "field:create_tokens.tokenTapped"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "−1: Pay any amount of mana. Look at that many cards from the top of your library, then put one of those cards into your hand and the rest on the bottom of your library in a random order.",
+      "costs": [
+        {
+          "loyalty": -1
+        },
+        {
+          "mana": "{X}"
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "look_top",
+          "amount": {
+            "ref": "X"
+          }
+        },
+        {
+          "kind": "choose",
+          "from": {
+            "zone": "library",
+            "owner": "you"
+          },
+          "fromLooked": true,
+          "count": 1,
+          "saveAs": "chosen",
+          "prompt": {
+            "title": "Karn, Living Legacy: choose",
+            "instruction": "Choose a card from among the looked-at cards.",
+            "source": {
+              "card": "Karn, Living Legacy",
+              "ability": "a2"
+            }
+          }
+        },
+        {
+          "kind": "move_card_zone",
+          "target": "chosen",
+          "moveFrom": "library",
+          "moveTo": "hand"
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "rest_of_looked_cards",
+          "moveTo": "library",
+          "position": "bottom",
+          "order": "random"
+        }
+      ],
+      "xPrompt": {
+        "title": "Karn, Living Legacy: choose X",
+        "instruction": "Choose a value for X (paid in mana).",
+        "source": {
+          "card": "Karn, Living Legacy",
+          "ability": "a2"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "cost:x",
+        "step:look_top",
+        "quantity:X",
+        "step:choose",
+        "field:choose.count",
+        "field:choose.from",
+        "field:choose.fromLooked",
+        "field:choose.saveAs",
+        "field:move_card_zone.order",
+        "field:move_card_zone.position",
+        "field:move_card_zone.what"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "−7: You get an emblem with \"Tap an untapped artifact you control: This emblem deals 1 damage to any target.\"",
+      "costs": [
+        {
+          "loyalty": -7
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "create_emblem",
+          "who": "you",
+          "emblem": {
+            "abilities": [
+              {
+                "id": "em1",
+                "kind": "activated",
+                "text": "Tap an untapped artifact you control: This emblem deals 1 damage to any target.",
+                "costs": [
+                  {
+                    "tapOther": {
+                      "types": [
+                        "artifact"
+                      ],
+                      "controller": "you",
+                      "tapped": false
+                    },
+                    "count": 1
+                  }
+                ],
+                "targets": [
+                  {
+                    "id": "t1",
+                    "what": "any",
+                    "count": {
+                      "min": 1,
+                      "max": 1
+                    }
+                  }
+                ],
+                "steps": [
+                  {
+                    "kind": "damage_target",
+                    "source": "self",
+                    "target": "t1",
+                    "amount": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "step:create_emblem",
+        "field:create_emblem.emblem"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "literal:{X}",
+        "reason": "'pay any amount of mana' is the {X} of the ability's cost (chosen when activating)"
+      }
+    ],
+    "notes": [
+      "'Pay any amount of mana' is modelled as the {X} paid while activating (X chosen on activation) rather than during resolution."
+    ]
+  }
+}

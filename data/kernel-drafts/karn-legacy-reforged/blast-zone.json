@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "replacement",
+      "text": "This land enters with a charge counter on it.",
+      "replacement": {
+        "event": "would_enter",
+        "result": {
+          "mode": "modify",
+          "set": {
+            "counters": {
+              "charge": 1
+            }
+          }
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_enter"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "mana",
+      "text": "{T}: Add {C}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{C}"
+          }
+        ]
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "{X}{X}, {T}: Put X charge counters on this land.",
+      "costs": [
+        {
+          "mana": "{X}{X}"
+        },
+        {
+          "tap": "self"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "add_counters",
+          "on": "self",
+          "counterKind": "charge",
+          "amount": {
+            "ref": "X"
+          }
+        }
+      ],
+      "xPrompt": {
+        "title": "Blast Zone: choose X",
+        "instruction": "Choose a value for X (paid in mana).",
+        "source": {
+          "card": "Blast Zone",
+          "ability": "a3"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "cost:x",
+        "step:add_counters",
+        "quantity:X",
+        "field:add_counters.on"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "activated",
+      "text": "{3}, {T}, Sacrifice this land: Destroy each nonland permanent with mana value equal to the number of charge counters on this land.",
+      "costs": [
+        {
+          "mana": "{3}"
+        },
+        {
+          "tap": "self"
+        },
+        {
+          "sacrifice": "self",
+          "count": 1
+        }
+      ],
+      "steps": [
+        {
+          "kind": "destroy_all",
+          "filter": {
+            "notTypes": [
+              "land"
+            ],
+            "mv": {
+              "op": "=",
+              "value": {
+                "ref": "counters",
+                "kind": "charge",
+                "on": "self"
+              }
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "cost:sacrifice",
+        "field:destroy_all.filter"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

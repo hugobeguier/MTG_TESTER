@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "{T}: Add {C}. If you control an Urza's Power-Plant and an Urza's Tower, add {C}{C} instead.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "conditional": {
+              "if": {
+                "all": [
+                  {
+                    "check": "controls",
+                    "filter": {
+                      "subtypes": [
+                        "Urza's",
+                        "Power-Plant"
+                      ],
+                      "controller": "you"
+                    }
+                  },
+                  {
+                    "check": "controls",
+                    "filter": {
+                      "subtypes": [
+                        "Urza's",
+                        "Tower"
+                      ],
+                      "controller": "you"
+                    }
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "colors": "{C}{C}"
+                }
+              ],
+              "else": [
+                {
+                  "colors": "{C}"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "mana:variable",
+        "mana:conditional"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

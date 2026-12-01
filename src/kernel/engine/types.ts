@@ -108,6 +108,8 @@ export interface GameObject {
   dtHit?: boolean;
   /** flashback & co.: if this spell would leave the stack it is exiled instead (cleared whenever the object changes zone) */
   exileInstead?: boolean;
+  /** unearth: if this permanent would leave the battlefield it is exiled instead (cleared whenever the object changes zone) */
+  exileOnLeave?: boolean;
   /** an adventure spell resolved: the card waits in exile and its owner may cast the front face from there (CR 715.4); cleared when it changes zone */
   onAdventure?: boolean;
   /** ninjutsu: whom the attacker returned as the cost was attacking (the ninja enters attacking the same player / planeswalker) */

@@ -48,5 +48,30 @@
     "legalities": {
       "commander": "legal"
     }
+  },
+  {
+    "name": "Memnarch, the Warden",
+    "typeLine": "Legendary Artifact Creature — Wizard",
+    "manaCost": "{10}",
+    "colors": [],
+    "oracleText": "Indestructible\nWhen Memnarch enters, create two 1/1 colorless Myr artifact creature tokens.\nWhenever Memnarch attacks, draw a card for each artifact you control.",
+    "power": "8",
+    "toughness": "9",
+    "source": "Scryfall API api.scryfall.com/cards/named?exact=Memnarch, the Warden (card absent from data/cards.db)",
+    "id": "60d05210-c2b1-4248-a470-e0f8123d33f8",
+    "oracleId": "f2630b02-fb48-4167-8a47-8284f7d4c484",
+    "manaValue": 10,
+    "colorIdentity": [],
+    "imageUris": {
+      "small": "https://cards.scryfall.io/small/front/6/0/60d05210-c2b1-4248-a470-e0f8123d33f8.jpg?1789644424",
+      "normal": "https://cards.scryfall.io/normal/front/6/0/60d05210-c2b1-4248-a470-e0f8123d33f8.jpg?1789644424",
+      "large": "https://cards.scryfall.io/large/front/6/0/60d05210-c2b1-4248-a470-e0f8123d33f8.jpg?1789644424",
+      "png": "https://cards.scryfall.io/png/front/6/0/60d05210-c2b1-4248-a470-e0f8123d33f8.png?1789644424",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/6/0/60d05210-c2b1-4248-a470-e0f8123d33f8.jpg?1789644424",
+      "borderCrop": "https://cards.scryfall.io/border_crop/front/6/0/60d05210-c2b1-4248-a470-e0f8123d33f8.jpg?1789644424"
+    },
+    "legalities": {
+      "commander": "legal"
+    }
   }
 ]

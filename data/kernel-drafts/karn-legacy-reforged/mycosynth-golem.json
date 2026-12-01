@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Affinity for artifacts",
+      "keyword": {
+        "name": "affinity",
+        "param": "artifacts"
+      },
+      "costReduction": {
+        "per": {
+          "types": [
+            "artifact"
+          ],
+          "controller": "you"
+        },
+        "amount": 1,
+        "applies": "generic"
+      },
+      "implementation": "needed",
+      "needs": [
+        "cost_reduction"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "static",
+      "text": "Artifact creature spells you cast have affinity for artifacts.",
+      "static": {
+        "affects": "you",
+        "modify": [
+          {
+            "costMod": {
+              "filter": {
+                "types": [
+                  "artifact",
+                  "creature"
+                ]
+              },
+              "delta": {
+                "math": "*",
+                "args": [
+                  -1,
+                  {
+                    "ref": "count",
+                    "of": {
+                      "types": [
+                        "artifact"
+                      ],
+                      "controller": "you"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "static:costMod_quantity"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

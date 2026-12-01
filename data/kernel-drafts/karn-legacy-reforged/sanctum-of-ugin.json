@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "{T}: Add {C}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{C}"
+          }
+        ]
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever you cast a colorless spell with mana value 7 or greater, you may sacrifice this land. If you do, search your library for a colorless creature card, reveal it, put it into your hand, then shuffle.",
+      "trigger": {
+        "event": "cast",
+        "whose": "yours",
+        "subject": {
+          "colored": false,
+          "mv": {
+            "op": ">=",
+            "value": 7
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "sacrifice_permanent",
+          "id": "s1",
+          "target": "self",
+          "optional": true,
+          "prompt": {
+            "title": "Sanctum of Ugin: optional",
+            "instruction": "Do you want to sacrifice a permanent?",
+            "source": {
+              "card": "Sanctum of Ugin",
+              "ability": "a2"
+            }
+          }
+        },
+        {
+          "kind": "search_library",
+          "who": "you",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "colored": false
+          },
+          "count": 1,
+          "to": "hand",
+          "reveal": true,
+          "shuffle": true,
+          "condition": {
+            "when": "on_resolution",
+            "if": {
+              "check": "step_done",
+              "step": "s1"
+            }
+          },
+          "prompt": {
+            "title": "Sanctum of Ugin: search",
+            "instruction": "Choose a colorless creature from the library.",
+            "source": {
+              "card": "Sanctum of Ugin",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "filter:colored",
+        "trigger:subject",
+        "step:search_library",
+        "field:search_library.count",
+        "field:search_library.filter",
+        "field:search_library.reveal",
+        "field:search_library.shuffle",
+        "field:search_library.to",
+        "predicate:step_done"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

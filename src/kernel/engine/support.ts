@@ -27,26 +27,26 @@ const PASSIVE_KEYWORDS = new Set([
   // "enchant <filter>": the Aura's target is the spell's own target (resolve.ts attaches it on resolution, SBA 704.5m)
   "enchant",
   // label-only keywords: the faces / rules they name are modelled by the abilities themselves
-  "back_face", "back face", "improvise", "convoke", "dredge", "cumulative_upkeep", "cumulative upkeep", "morph", "ascend", "bestow", "mutate", "choose_a_background", "choose a background", "class",
+  "back_face", "back face", "improvise", "multikicker", "convoke", "dredge", "cumulative_upkeep", "cumulative upkeep", "morph", "ascend", "bestow", "mutate", "choose_a_background", "choose a background", "class",
   // impending N: a printed label; the alternative cast option, the time counters and the not-a-creature static are separate abilities of the card
   "impending",
   // umbra armor: the destruction replacement itself is engine/umbra.ts (destroyObject / destroyBySba)
   "umbra armor"
 ]);
 /** Keywords a static ability may grant / remove: only the passive ones the engine reads from chars().keywords. */
-const isPassive = (k: string) => (PASSIVE_KEYWORDS.has(k.toLowerCase()) && k.toLowerCase() !== "enchant") || SYNTHESISED_KEYWORDS.has(k.toLowerCase().split(" ")[0]);
+const isPassive = (k: string) => (PASSIVE_KEYWORDS.has(k.toLowerCase()) && k.toLowerCase() !== "enchant") || /^protection from /i.test(k) || SYNTHESISED_KEYWORDS.has(k.toLowerCase().split(" ")[0]);
 const TOKEN_FILTER_KEYS = new Set(["types", "notTypes", "subtypes", "notSubtypes", "colors", "notColors", "controller", "token", "anyOf", "colored"]);
 const SUPPORTED_PREDICATES = new Set([
   "cast_during", "cast_from", "turn_is", "phase_is", "controls", "life", "zone_count", "did_this_turn", "nth_this_turn", "compare",
   "turn_number", "attacked_defender", "attacked_opponent_has_more_life", "stat", "matches", "source_state", "step_done", "most_life", "kicked", "paid_additional_cost", "cast_with", "chosen_is", "mana_spent", "name_matches", "cast_same_name_before"
 ]);
-const SUPPORTED_QUANTITY_REFS = new Set(["X", "count", "stat", "counters", "life_lost_this_way", "event_amount", "life_total", "starting_life", "count_this_turn", "life_gained_this_turn", "greatest", "sum", "step_result", "players_count", "opponents_count", "commander_colors", "devotion", "saved_count", "damage_taken_this_turn"]);
+const SUPPORTED_QUANTITY_REFS = new Set(["X", "count", "stat", "counters", "life_lost_this_way", "event_amount", "life_total", "starting_life", "count_this_turn", "life_gained_this_turn", "greatest", "sum", "step_result", "players_count", "opponents_count", "commander_colors", "devotion", "saved_count", "damage_taken_this_turn", "distinct_names", "mana_spent", "times_kicked"]);
 const SUPPORTED_REFS = new Set(["discarded", "linked_exile", "self", "chosen", "event_object", "created", "iterated", "vote_winners", "enchanted", "sacrificed", "looked_cards", "rest_of_looked_cards"]);
 const COMBAT_TRIGGER_EVENTS = new Set(["attack", "block", "deals_damage", "deals_combat_damage_to_player", "dealt_damage"]);
 export const SUPPORTED_TRIGGER_EVENTS = new Set(["etb", "dies", "cast", "begin_step", "cycle", "leaves", "becomes_target", "unspecified", ...COMBAT_TRIGGER_EVENTS, ...SIMPLE_TRIGGER_EVENTS]);
 const SUPPORTED_BEGIN_STEPS = new Set(["upkeep", "end_step", "draw", "beginning_of_combat", "declare_attackers", "declare_blockers", "end_of_combat", "precombat_main", "postcombat_main"]);
 /** Scripted markers the engine implements (resolve.ts). A scripted ability is otherwise reported as unsupported. */
-export const SCRIPTED_HANDLERS: ReadonlySet<string> = new Set(["roll_d20_result_is_X", "storm", "become_monarch", "crew", "can_be_your_commander", "next_spell_gains_keyword", "next_spell_this_turn_cant_be_countered", "improvise", "tapped_for_colorless_mana", "mana_colors_an_opponent_land_could_produce", "colors_lands_opponents_control_could_produce", "surveil_additional_cards", "win_the_game", "cast_without_paying_mana_cost", "attack_tax_per_enchantment", "cast_spells_as_though_flash", "types_lands_you_control_could_produce", "tapped_for_mana", "tapped_for_mana_bonus", "untap_during_each_other_players_untap_step", "mana_spent_on_creature_sharing_type_with_commander", "mana_rider_text", "free_cast_from_hand", "free_cast_once_per_turn", "myriad", "copy_spell_or_ability_when_mana_spent", "play_lands_from_graveyard", "x_cant_be_zero", "additional_cost_discard_or_life", "torment_of_hailfire", "mana_spent_on_legendary_spell_cant_be_countered", ...HOST_COST_HANDLERS, ...TOP_HANDLERS, ...STEP10_HANDLERS]);
+export const SCRIPTED_HANDLERS: ReadonlySet<string> = new Set(["roll_d20_result_is_X", "storm", "become_monarch", "crew", "can_be_your_commander", "next_spell_gains_keyword", "next_spell_this_turn_cant_be_countered", "improvise", "tapped_for_colorless_mana", "mana_colors_an_opponent_land_could_produce", "colors_lands_opponents_control_could_produce", "surveil_additional_cards", "win_the_game", "cast_without_paying_mana_cost", "attack_tax_per_enchantment", "cast_spells_as_though_flash", "types_lands_you_control_could_produce", "tapped_for_mana", "tapped_for_mana_bonus", "untap_during_each_other_players_untap_step", "mana_spent_on_creature_sharing_type_with_commander", "mana_rider_text", "free_cast_from_hand", "free_cast_once_per_turn", "myriad", "copy_spell_or_ability_when_mana_spent", "play_lands_from_graveyard", "x_cant_be_zero", "additional_cost_discard_or_life", "torment_of_hailfire", "extra_trigger_colorless", "mana_spent_on_legendary_spell_cant_be_countered", ...HOST_COST_HANDLERS, ...TOP_HANDLERS, ...STEP10_HANDLERS]);
 const PLAIN_COST = /^(\{(\d+|[WUBRGC])\})+$/;
 
 const add = (out: string[], v: string) => { if (!out.includes(v)) out.push(v); };
@@ -225,7 +225,7 @@ function checkStatic(a: Ability, out: string[]): void {
     else if ("grant" in m) { if (!isPassive(m.grant) && m.grant.toLowerCase() !== "goaded") add(out, `static:grant:${m.grant}`); }
     else if ("lose" in m) { if (m.lose.toLowerCase() !== "all abilities" && !isPassive(m.lose) && !["artifact", "creature", "enchantment", "land", "planeswalker", "battle"].includes(m.lose.toLowerCase())) add(out, `static:lose:${m.lose}`); }
     else if ("cant" in m) {
-      if (m.cant !== "attack" && m.cant !== "block" && m.cant !== "be_blocked" && m.cant !== "be_countered" && !(m.cant === "cast" && aff === "self")) add(out, `static:cant:${m.cant}`);
+      if (m.cant !== "attack" && m.cant !== "block" && m.cant !== "be_blocked" && m.cant !== "be_countered" && m.cant !== "be_attacked" && !(m.cant === "cast" && aff === "self")) add(out, `static:cant:${m.cant}`);
       if (m.except) checkFilter(m.except, out);
       if (m.protects && m.cant !== "attack") add(out, "static:cant.protects");
     }
@@ -337,7 +337,7 @@ export function abilityUnsupported(a: Ability): string[] {
   // (a granted ability may carry the keyword as a bare string: Aminatou, Veil Piercer grants "miracle" to the enchantments in hand)
   const kwn = String(typeof a.keyword === "string" ? a.keyword : (a.keyword as { name?: string } | undefined)?.name ?? "").toLowerCase();
   const labelKw = a.kind === "activated" && (["crew", "channel", "equip", "class_level", "outlast", "ninjutsu"].includes(kwn) || /cycling$/.test(kwn));
-  if (a.keyword && !(a.kind === "cast_option" && kwn === "miracle") && !PASSIVE_KEYWORDS.has(kwn.replace(/_/g, " ")) && !SYNTHESISED_KEYWORDS.has(kwn) && !labelKw && !(a.costReduction && kwn === "affinity") && !(a.kind === "triggered" && a.trigger && (a.trigger.event === "cycle" || ["living_weapon", "storm", "ward", "hideaway", "training", "mentor", "dethrone", "survival", "exploit", "myriad", "gift", "demonstrate"].includes(kwn)))) add(out, `keyword:${kwn || "?"}`);
+  if (a.keyword && !/^toxic( \d+)?$/.test(kwn) && !(a.kind === "cast_option" && kwn === "miracle") && !PASSIVE_KEYWORDS.has(kwn.replace(/_/g, " ")) && !SYNTHESISED_KEYWORDS.has(kwn) && !labelKw && !(a.costReduction && kwn === "affinity") && !(a.kind === "triggered" && a.trigger && (a.trigger.event === "cycle" || ["living_weapon", "storm", "ward", "hideaway", "training", "mentor", "dethrone", "survival", "exploit", "myriad", "gift", "demonstrate"].includes(kwn)))) add(out, `keyword:${kwn || "?"}`);
   if (a.zone && a.zone !== "battlefield" && a.kind !== "spell_effect" && !zoneSupported(a)) add(out, `zone:${a.zone}`);
   // several specs = alternatives ("Add {W} or {B}"); the engine runs them when each is a single fixed mana symbol
   // several specs = alternatives; each must be fixed symbols ("Add {W} or {B}", "Add {W}{W}, {W}{B}, or {B}{B}")

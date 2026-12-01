@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Trample",
+      "keyword": {
+        "name": "trample"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "When you cast this spell and whenever this creature attacks, destroy up to one target nonland permanent. Its controller creates a tapped Powerstone token.",
+      "zone": "stack",
+      "trigger": {
+        "event": "cast",
+        "subject": "self"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "permanent"
+            ],
+            "notTypes": [
+              "land"
+            ]
+          },
+          "count": {
+            "min": 0,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Cityscape Leveler: choose a target",
+            "instruction": "Choose up to one target nonland permanent.",
+            "source": {
+              "card": "Cityscape Leveler",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "destroy_target",
+          "target": "t1"
+        },
+        {
+          "kind": "create_tokens",
+          "tokenCount": 1,
+          "tokenName": "Powerstone",
+          "tokenColors": [
+            "colorless"
+          ],
+          "tokenTypeLine": "Artifact — Powerstone",
+          "tokenTapped": true,
+          "who": "controller_of_target"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "zone:stack",
+        "targets:multi",
+        "field:create_tokens.tokenTapped",
+        "field:create_tokens.who"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "triggered",
+      "text": "When you cast this spell and whenever this creature attacks, destroy up to one target nonland permanent. Its controller creates a tapped Powerstone token.",
+      "trigger": {
+        "event": "attack",
+        "subject": "self"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "permanent"
+            ],
+            "notTypes": [
+              "land"
+            ]
+          },
+          "count": {
+            "min": 0,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Cityscape Leveler: choose a target",
+            "instruction": "Choose up to one target nonland permanent.",
+            "source": {
+              "card": "Cityscape Leveler",
+              "ability": "a3"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "destroy_target",
+          "target": "t1"
+        },
+        {
+          "kind": "create_tokens",
+          "tokenCount": 1,
+          "tokenName": "Powerstone",
+          "tokenColors": [
+            "colorless"
+          ],
+          "tokenTypeLine": "Artifact — Powerstone",
+          "tokenTapped": true,
+          "who": "controller_of_target"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "targets:multi",
+        "field:create_tokens.tokenTapped",
+        "field:create_tokens.who"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "keyword",
+      "text": "Unearth {8}",
+      "keyword": {
+        "name": "unearth",
+        "param": "{8}"
+      },
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "notes": [
+      "The cast trigger and the attack trigger are two abilities with the same text: a spell on the stack and a creature on the battlefield use different zones."
+    ]
+  }
+}

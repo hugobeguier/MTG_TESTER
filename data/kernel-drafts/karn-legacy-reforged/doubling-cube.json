@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "text": "{3}, {T}: Double the amount of each type of unspent mana you have.",
+      "costs": [
+        {
+          "mana": "{3}"
+        },
+        {
+          "tap": "self"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "double_mana"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:double_mana"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "each",
+        "reason": "double_mana doubles every type of unspent mana in the pool (steps6.double_mana)"
+      }
+    ]
+  }
+}

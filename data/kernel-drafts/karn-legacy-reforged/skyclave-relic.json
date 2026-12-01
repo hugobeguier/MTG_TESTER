@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Indestructible",
+      "keyword": {
+        "name": "indestructible"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "When this artifact enters, if it was kicked, create two tapped tokens that are copies of this artifact.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self",
+        "interveningIf": {
+          "check": "kicked"
+        }
+      },
+      "steps": [
+        {
+          "kind": "copy",
+          "target": "self",
+          "token": true,
+          "count": 2,
+          "tapped": true,
+          "srcs": [
+            0
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:intervening_if",
+        "predicate:kicked",
+        "step:copy",
+        "field:copy.count",
+        "field:copy.srcs",
+        "field:copy.tapped",
+        "field:copy.token"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "mana",
+      "text": "{T}: Add one mana of any color.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "anyColor": 1
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "mana:variable"
+      ]
+    }
+  ],
+  "castOptions": [
+    {
+      "id": "c1",
+      "kind": "kicker",
+      "from": "hand",
+      "cost": [
+        {
+          "mana": "{3}"
+        }
+      ],
+      "replacesManaCost": false,
+      "optional": true,
+      "prompt": {
+        "title": "Skyclave Relic: kicker option",
+        "instruction": "Do you want to pay the additional kicker cost ({3})?",
+        "source": {
+          "card": "Skyclave Relic",
+          "ability": "c1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "cast_option:kicker"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

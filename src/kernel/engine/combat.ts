@@ -48,7 +48,7 @@ export function defenderOptions(r: Run, pid: PlayerId): string[] {
     const o = r.s.objects[id];
     if (o.controller === pid || !alive(r).some((p) => p.id === o.controller)) continue;
     const t = chars(r, id).types;
-    if (t.includes("planeswalker") || t.includes("battle")) out.push(id);
+    if ((t.includes("planeswalker") || t.includes("battle")) && !restrictionsOf(r, id).some((x) => x.kind === "cant" && x.what === "be_attacked")) out.push(id); // The Aetherspark: "can't be attacked" while attached
   }
   return out;
 }

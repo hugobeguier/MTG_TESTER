@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Imprint — When this land enters, you may exile a colorless card with mana value 7 or greater from your hand.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "who": "you",
+          "from": "hand",
+          "moveTo": "exile",
+          "what": "choose",
+          "filter": {
+            "colored": false,
+            "mv": {
+              "op": ">=",
+              "value": 7
+            },
+            "owner": "you",
+            "zone": "hand"
+          },
+          "optional": true,
+          "linkExile": true,
+          "prompt": {
+            "title": "Ugin's Labyrinth: optional",
+            "instruction": "Do you want to exile a card?",
+            "source": {
+              "card": "Ugin's Labyrinth",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "filter:colored",
+        "field:move_card_zone.filter",
+        "field:move_card_zone.from",
+        "field:move_card_zone.linkExile",
+        "field:move_card_zone.what"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "mana",
+      "text": "{T}: Add {C}. If a card is exiled with this land, add {C}{C} instead.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "conditional": {
+              "if": {
+                "check": "matches",
+                "obj": "linked_exile",
+                "filter": {}
+              },
+              "then": [
+                {
+                  "colors": "{C}{C}"
+                }
+              ],
+              "else": [
+                {
+                  "colors": "{C}"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "mana:variable",
+        "ref:linked_exile",
+        "mana:conditional"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "{T}: Return the exiled card to its owner's hand.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "linked_exile",
+          "from": "exile",
+          "moveTo": "hand"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "ref:linked_exile",
+        "field:move_card_zone.from"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever you activate an ability, if it isn't a mana ability, you may pay {2}. If you do, copy that ability. You may choose new targets for the copy.",
+      "trigger": {
+        "event": "activate",
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "copy",
+          "what": "event_object",
+          "chooseNewTargets": true,
+          "optionalCost": [
+            {
+              "mana": "{2}"
+            }
+          ],
+          "srcs": [
+            0,
+            1,
+            2
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:activate",
+        "step:copy",
+        "field:copy.chooseNewTargets",
+        "field:copy.optionalCost",
+        "field:copy.srcs",
+        "field:copy.what"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "if",
+        "reason": "'if it isn't a mana ability': mana abilities never emit an activate event (resolve.ts), so the trigger cannot see one"
+      },
+      {
+        "lexeme": "may",
+        "reason": "the optional {2} payment is the copy step's optionalCost; 'may choose new targets' is chooseNewTargets"
+      }
+    ],
+    "notes": [
+      "Mana abilities never go on the stack, so they never produce an 'activate' event: the 'if it isn't a mana ability' clause holds by construction."
+    ]
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "At the beginning of your upkeep, investigate.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "upkeep",
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "investigate"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:investigate"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "{T}, Sacrifice three Clues: Search your library for a card, put that card into your hand, then shuffle.",
+      "costs": [
+        {
+          "tap": "self"
+        },
+        {
+          "sacrifice": {
+            "subtypes": [
+              "Clue"
+            ],
+            "controller": "you"
+          },
+          "count": 3,
+          "prompt": {
+            "title": "Tamiyo's Journal: choose what to sacrifice",
+            "instruction": "Choose 3 Clues you control to sacrifice.",
+            "source": {
+              "card": "Tamiyo's Journal",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "search_library",
+          "who": "you",
+          "count": 1,
+          "to": "hand",
+          "shuffle": true,
+          "prompt": {
+            "title": "Tamiyo's Journal: search",
+            "instruction": "Choose a card from the library.",
+            "source": {
+              "card": "Tamiyo's Journal",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "cost:sacrifice",
+        "step:search_library",
+        "field:search_library.count",
+        "field:search_library.shuffle",
+        "field:search_library.to"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

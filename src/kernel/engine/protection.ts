@@ -26,6 +26,12 @@ export function protectedFrom(r: Run, id: ObjId, source: ObjId | undefined): boo
   const colors = sc.colors ?? [];
   for (const p of params) {
     if (p === "everything") return true;
+    // Commander's Plate: protection from each color that is not in its controller's commander's color identity (a source with any such color)
+    if (p === "each color that's not in your commander's color identity") {
+      const identity = r.s.players.find((x) => x.id === tryObj(r, id)!.controller)?.colorIdentity ?? [];
+      if (colors.some((c) => !identity.includes(c as never))) return true;
+      continue;
+    }
     if (p === "each color" || p === "all colors") { if (colors.length) return true; continue; }
     if (p === "monocolored") { if (colors.length === 1) return true; continue; }
     if (p === "multicolored") { if (colors.length > 1) return true; continue; }

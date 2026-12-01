@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "static",
+      "text": "This artifact doesn't untap during your untap step.",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "grant": "doesn't untap during its controller's untap step"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "At the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "upkeep",
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "untap_target",
+          "target": "self",
+          "optionalCost": [
+            {
+              "mana": "{4}"
+            }
+          ],
+          "srcs": [
+            0,
+            1
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "field:untap_target.optionalCost",
+        "field:untap_target.srcs"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "triggered",
+      "text": "At the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "draw",
+        "whose": "yours",
+        "interveningIf": {
+          "check": "source_state",
+          "state": "tapped"
+        }
+      },
+      "steps": [
+        {
+          "kind": "damage_target",
+          "source": "self",
+          "who": "you",
+          "amount": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:begin_step:draw",
+        "trigger:intervening_if",
+        "predicate:source_state",
+        "field:damage_target.source"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "mana",
+      "text": "{T}: Add {C}{C}{C}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{C}{C}{C}"
+          }
+        ]
+      },
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "during",
+        "reason": "'during your untap step' is the doesn't-untap keyword grant (the untap step skips it)"
+      },
+      {
+        "lexeme": "may",
+        "reason": "the optional {4} payment is the untap step's optionalCost"
+      },
+      {
+        "lexeme": "if",
+        "reason": "'if you do, untap' is the optionalCost: the untap only happens when the cost was paid"
+      }
+    ]
+  }
+}

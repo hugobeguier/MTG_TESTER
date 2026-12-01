@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Flash",
+      "keyword": {
+        "name": "flash"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "keyword",
+      "text": "Flying",
+      "keyword": {
+        "name": "flying"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a3",
+      "kind": "static",
+      "text": "You may cast colorless spells and artifact spells as though they had flash.",
+      "static": {
+        "affects": "you",
+        "modify": [
+          {
+            "grant": "cast colorless spells as though they had flash"
+          },
+          {
+            "grant": "cast artifact spells as though they had flash"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "triggered",
+      "text": "Whenever you cast a spell, if the amount of mana spent to cast that spell is greater than Liberator's power, put a +1/+1 counter on Liberator.",
+      "trigger": {
+        "event": "cast",
+        "whose": "yours",
+        "interveningIf": {
+          "check": "compare",
+          "left": {
+            "ref": "mana_spent",
+            "of": "event_object"
+          },
+          "cmp": {
+            "op": ">",
+            "value": {
+              "ref": "stat",
+              "of": "self",
+              "stat": "power"
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "kind": "add_counters",
+          "on": "self",
+          "counterKind": "+1/+1",
+          "amount": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:intervening_if",
+        "predicate:compare",
+        "step:add_counters",
+        "field:add_counters.on"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "may",
+        "reason": "'you may cast ... as though they had flash' is the static grant of casting permission (layers.flashGrantCovers)"
+      }
+    ]
+  }
+}

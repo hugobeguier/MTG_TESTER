@@ -270,7 +270,7 @@ function applyPure(r: Run, ev: ReplEvent, c: Cand): ReplEvent {
     for (const st of res.steps) {
       if (st.kind !== "add_counters" || (st.on !== "self" && st.on !== "event_object" && st.on !== undefined)) throw new Unsupported(`replacement:would_enter.also:${st.kind}`);
       standardCounterPT(st);
-      const n = st.amount === undefined ? 1 : evalQuantity(r, st.amount as never, q(c, { x: e.x ?? 0 }));
+      const n = st.amount === undefined ? 1 : evalQuantity(r, st.amount as never, q(c, { x: e.x ?? 0, cast: r.s.objects[e.id]?.cast }));
       const kind = String(st.counterKind);
       if (n > 0) e.counters[kind] = (e.counters[kind] ?? 0) + n;
     }

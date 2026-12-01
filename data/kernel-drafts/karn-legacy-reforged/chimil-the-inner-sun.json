@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "static",
+      "text": "Spells you control can't be countered.",
+      "static": {
+        "affects": {
+          "zone": "stack",
+          "controller": "you"
+        },
+        "modify": [
+          {
+            "cant": "be_countered"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "At the beginning of your end step, discover 5.",
+      "trigger": {
+        "event": "begin_step",
+        "step": "end_step",
+        "whose": "yours"
+      },
+      "steps": [
+        {
+          "kind": "discover",
+          "amount": 5
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:discover"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

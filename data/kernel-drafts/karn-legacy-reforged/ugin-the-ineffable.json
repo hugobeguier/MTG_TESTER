@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "static",
+      "text": "Colorless spells you cast cost {2} less to cast.",
+      "static": {
+        "affects": "you",
+        "modify": [
+          {
+            "costMod": {
+              "filter": {
+                "colored": false
+              },
+              "delta": -2
+            }
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "static",
+        "filter:colored"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "+1: Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit creature token. When that token leaves the battlefield, put the exiled card into your hand.",
+      "costs": [
+        {
+          "loyalty": 1
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "who": "you",
+          "from": "library",
+          "moveTo": "exile",
+          "moveCount": 1,
+          "faceDown": true,
+          "saveAs": "exiledcard"
+        },
+        {
+          "kind": "create_tokens",
+          "tokenCount": 1,
+          "tokenName": "Spirit",
+          "tokenPower": 2,
+          "tokenToughness": 2,
+          "tokenColors": [
+            "colorless"
+          ],
+          "tokenTypeLine": "Creature — Spirit"
+        },
+        {
+          "kind": "create_delayed_trigger",
+          "at": {
+            "event": "leaves",
+            "subject": "created"
+          },
+          "steps": [
+            {
+              "kind": "move_card_zone",
+              "what": "exiledcard",
+              "from": "exile",
+              "moveTo": "hand"
+            }
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "ref:created",
+        "timing",
+        "cost:loyalty",
+        "field:move_card_zone.faceDown",
+        "field:move_card_zone.from",
+        "field:move_card_zone.saveAs",
+        "step:create_delayed_trigger",
+        "field:create_delayed_trigger.at",
+        "field:create_delayed_trigger.steps",
+        "field:move_card_zone.what"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "−3: Destroy target permanent that's one or more colors.",
+      "costs": [
+        {
+          "loyalty": -3
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "destroy_target",
+          "target": "t1"
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "permanent"
+            ],
+            "colored": true
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Ugin, the Ineffable: choose a target",
+            "instruction": "Choose target colored permanent.",
+            "source": {
+              "card": "Ugin, the Ineffable",
+              "ability": "a3"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "filter:colored",
+        "timing",
+        "cost:loyalty"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "static",
+      "text": "As long as The Aetherspark is attached to a creature, The Aetherspark can't be attacked and has \"Whenever equipped creature deals combat damage during your turn, put that many loyalty counters on The Aetherspark.\"",
+      "static": {
+        "affects": "self",
+        "modify": [
+          {
+            "cant": "be_attacked"
+          },
+          {
+            "grantAbility": {
+              "id": "ae1",
+              "kind": "triggered",
+              "text": "Whenever equipped creature deals combat damage during your turn, put that many loyalty counters on The Aetherspark.",
+              "trigger": {
+                "event": "deals_combat_damage_to_player",
+                "subject": "equipped"
+              },
+              "steps": [
+                {
+                  "kind": "add_counters",
+                  "on": "self",
+                  "counterKind": "loyalty",
+                  "amount": {
+                    "ref": "event_amount"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "while": {
+          "check": "source_state",
+          "state": "equipped"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "static"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "+1: Attach The Aetherspark to up to one target creature you control. Put a +1/+1 counter on that creature.",
+      "costs": [
+        {
+          "loyalty": 1
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "attach",
+          "what": "self",
+          "to": "t1"
+        },
+        {
+          "kind": "add_counters",
+          "on": "t1",
+          "counterKind": "+1/+1",
+          "amount": 1
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "controller": "you"
+          },
+          "count": {
+            "min": 0,
+            "max": 1
+          },
+          "prompt": {
+            "title": "The Aetherspark: choose a target",
+            "instruction": "Choose up to one target creature you control.",
+            "source": {
+              "card": "The Aetherspark",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "targets:multi",
+        "step:attach",
+        "field:attach.to",
+        "field:attach.what",
+        "step:add_counters",
+        "field:add_counters.on"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "−5: Draw two cards.",
+      "costs": [
+        {
+          "loyalty": -5
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 2
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "activated",
+      "text": "−10: Add ten mana of any one color.",
+      "costs": [
+        {
+          "loyalty": -10
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "choose",
+          "choice": "color",
+          "remember": true,
+          "who": "you",
+          "prompt": {
+            "title": "The Aetherspark: choose",
+            "instruction": "Choose a color.",
+            "source": {
+              "card": "The Aetherspark",
+              "ability": "a4"
+            }
+          }
+        },
+        {
+          "kind": "add_mana",
+          "produces": [
+            {
+              "chosenColor": 1
+            }
+          ],
+          "amount": 10
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "filter:chosenColor",
+        "timing",
+        "cost:loyalty",
+        "step:choose",
+        "field:choose.choice",
+        "field:choose.remember",
+        "step:add_mana",
+        "field:add_mana.produces"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

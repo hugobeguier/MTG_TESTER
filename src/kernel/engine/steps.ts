@@ -117,6 +117,8 @@ export function dealDamage(r: Run, env: Env | undefined, source: string | undefi
     if (combat && source) r.s.turnLog.push({ type: "combat_damage_to_player", player: target, id: source, amount, ts: r.s.clock });
     if (combat && source && isCommanderObj(r, source)) addCommanderDamage(r, target, source, amount);
     changeLife(r, env, target, -amount);
+    // toxic N (CR 702.164): a player dealt combat damage by a creature with toxic also gets N poison counters
+    if (combat && source && tryObj(r, source)) for (const a of chars(r, source).abilities) { if (a.kind !== "keyword") continue; const k = a.keyword; const nm = String(k?.name ?? "").toLowerCase(); if (nm === "toxic" || /^toxic \d+$/.test(nm)) addPlayerCounters(r, [target], "poison", Number(k?.param ?? /(\d+)/.exec(nm)?.[1] ?? 1)); }
     // the monarchy: combat damage to the monarch by a creature makes that creature's controller the monarch
     const srcObj = source ? tryObj(r, source) : undefined;
     if (combat && !r.s.config.mirrorHeadless?.noMonarchSteal && r.s.monarch === target && srcObj && srcObj.controller !== target && chars(r, srcObj.id).types.includes("creature")) { r.s.monarch = srcObj.controller; emit(r, { type: "monarch_changed", player: srcObj.controller }); }
@@ -167,6 +169,8 @@ export const PREDEFINED_TOKEN_ABILITIES: Record<string, Ability> = {
   Treasure: { id: "t:treasure", kind: "mana", text: "{T}, Sacrifice this artifact: Add one mana of any color.", costs: [{ tap: "self" }, { sacrifice: "self", count: 1 }], mana: { produces: [{ anyColor: 1 }] } },
   Food: { id: "t:food", kind: "activated", text: "{2}, {T}, Sacrifice this artifact: You gain 3 life.", costs: [{ mana: "{2}" }, { tap: "self" }, { sacrifice: "self", count: 1 }], steps: [{ kind: "life_change", lifeDelta: 3, who: "you" }] },
   Clue: { id: "t:clue", kind: "activated", text: "{2}, Sacrifice this artifact: Draw a card.", costs: [{ mana: "{2}" }, { sacrifice: "self", count: 1 }], steps: [{ kind: "draw_cards", amount: 1, who: "you" }] },
+  // Powerstone: the mana can't be spent to cast a nonartifact spell (it may still pay for any ability): a spell must be an artifact, abilities of anything are fine
+  Powerstone: { id: "t:powerstone", kind: "mana", text: "{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.", costs: [{ tap: "self" }], mana: { produces: [{ colors: "{C}", restriction: { types: ["artifact"] }, abilitiesOf: {} }] } },
   Blood: { id: "t:blood", kind: "activated", text: "{1}, {T}, Discard a card, Sacrifice this artifact: Draw a card.", costs: [{ mana: "{1}" }, { tap: "self" }, { discard: {}, count: 1 }, { sacrifice: "self", count: 1 }], steps: [{ kind: "draw_cards", amount: 1, who: "you" }] }
 };
 
@@ -405,7 +409,7 @@ const STEPS: Record<string, StepSpec> = {
       // player-scoped form: a replacement shield / a player flag for a while (durable.ts)
       if (!step.target && !step.filter) { grantToPlayers(r, ex.env, step); return "done"; }
       if ((!step.duration || step.duration === "until_end_of_turn") && (step.modify as Array<Record<string, unknown>> | undefined)?.every((m) => "grantAbility" in m)) { // "it gains 'When this creature dies, exile it.'": the object keeps the ability as long as it stays that object
-        for (const id of refs(r, ex.env, step)) { const o = tryObj(r, id); if (!o || (o.zone !== "stack" && o.zone !== "battlefield")) continue; for (const m of step.modify as Array<{ grantAbility: import("../schema").Ability }>) { r.s.effects.push({ id: `e${r.s.effects.length}_${r.s.clock}`, timestamp: tick(r), objectId: id, objectTimestamp: o.timestamp, until: step.duration ? "end_of_turn" : "leaves", ability: m.grantAbility }); } invalidateIndex(r); }
+        for (const id of refs(r, ex.env, step)) { const o = tryObj(r, id); if (!o || (o.zone !== "stack" && o.zone !== "battlefield")) continue; for (const m of step.modify as Array<{ grantAbility: import("../schema").Ability }>) { r.s.effects.push({ id: `e${r.s.effects.length}_${r.s.clock}`, timestamp: tick(r), objectId: id, objectTimestamp: o.timestamp, until: step.duration ? "end_of_turn" : "leaves", ability: m.grantAbility }); emit(r, { type: "ability_gained", id, text: String(m.grantAbility.text ?? "").slice(0, 160) }); } invalidateIndex(r); }
         return "done";
       }
       { // "can't attack you or planeswalkers you control until your next turn / for as long as it has a vow counter": a durable ban on attacking (combat.attackProblem reads it)

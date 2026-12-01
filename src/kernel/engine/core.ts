@@ -422,6 +422,7 @@ export function moveObject(r: Run, id: ObjId, to: Zone, opts: MoveOpts = {}): Ga
     const ev = applyReplacements(r, { kind: "zone", id, from, to, position: opts.position });
     if (ev.cancelled || ev.kind !== "zone") { runAfter(r, ev); return r.s.objects[id]; }
     to = ev.to;
+    if (from === "battlefield" && o.exileOnLeave && to !== "exile") to = "exile"; // unearth
     // commander: a replacement for hand / library (903.9b); the graveyard / exile move is a state-based action (resolve.ts sba)
     if (o.isCommander && from !== "command" && (to === "hand" || to === "library") && askCommandZone(r, o, to)) to = "command";
     if (from === "stack" && to === "graveyard" && o.exileInstead) to = "exile"; // flashback: exiled instead of going anywhere else from the stack
@@ -443,7 +444,8 @@ export function moveObject(r: Run, id: ObjId, to: Zone, opts: MoveOpts = {}): Ga
   const kept = from === "stack" && to === "battlefield";
   if (!kept && from === "stack") r.s.effects = r.s.effects.filter((e) => e.objectId !== id);
   o.zone = to;
-  o.exileInstead = undefined; o.onAdventure = undefined;
+  if (from === "exile" && to !== "exile") o.counters = {}; // counters cease to exist when the card leaves exile (a silver counter does not follow the card to the hand)
+  o.exileInstead = undefined; o.exileOnLeave = undefined; o.onAdventure = undefined;
   o.faceDown = undefined; o.prepared = undefined; o.auraTarget = undefined; o.bestowed = undefined;
   o.commanderDeclined = undefined;
   if (to !== "battlefield" && to !== "stack") o.face = undefined; // a card in any other zone shows its front face

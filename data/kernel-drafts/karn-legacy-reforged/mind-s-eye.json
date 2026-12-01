@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever an opponent draws a card, you may pay {1}. If you do, draw a card.",
+      "trigger": {
+        "event": "draw",
+        "whose": "opponents"
+      },
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "amount": 1,
+          "who": "you",
+          "optionalCost": [
+            {
+              "mana": "{1}"
+            }
+          ],
+          "prompt": {
+            "title": "Mind's Eye: optional payment",
+            "instruction": "Do you want to pay {1}? If you do, draw a card.",
+            "source": {
+              "card": "Mind's Eye",
+              "ability": "a1"
+            }
+          },
+          "srcs": [
+            0,
+            1
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:draw",
+        "field:draw_cards.optionalCost",
+        "field:draw_cards.srcs"
+      ]
+    }
+  ],
+  "review": {
+    "status": "approved",
+    "ignore": [
+      {
+        "lexeme": "may",
+        "reason": "the may is the step optionalCost (the player is asked whether to pay {1})"
+      },
+      {
+        "lexeme": "if",
+        "reason": "the draw runs only if the optionalCost was paid"
+      }
+    ]
+  }
+}

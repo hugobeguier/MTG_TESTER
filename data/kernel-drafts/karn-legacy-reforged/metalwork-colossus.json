@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "cast_option",
+      "text": "This spell costs {X} less to cast, where X is the total mana value of noncreature artifacts you control.",
+      "costReduction": {
+        "amount": {
+          "ref": "sum",
+          "of": {
+            "types": [
+              "artifact"
+            ],
+            "notTypes": [
+              "creature"
+            ],
+            "controller": "you"
+          },
+          "stat": "mana_value"
+        },
+        "applies": "generic"
+      },
+      "implementation": "needed",
+      "needs": [
+        "cast_option",
+        "cost_reduction",
+        "cost_reduction:variable"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "Sacrifice two artifacts: Return this card from your graveyard to your hand.",
+      "costs": [
+        {
+          "sacrifice": {
+            "types": [
+              "artifact"
+            ],
+            "controller": "you"
+          },
+          "count": 2,
+          "prompt": {
+            "title": "Metalwork Colossus: choose what to sacrifice",
+            "instruction": "Choose 2 artifacts you control to sacrifice.",
+            "source": {
+              "card": "Metalwork Colossus",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "target": "self",
+          "from": "graveyard",
+          "moveTo": "hand"
+        }
+      ],
+      "zone": "graveyard",
+      "implementation": "needed",
+      "needs": [
+        "zone:graveyard",
+        "cost:sacrifice",
+        "field:move_card_zone.from"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

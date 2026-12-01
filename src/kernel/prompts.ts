@@ -91,6 +91,9 @@ export function describeQuantity(q: Quantity): string {
     case "starting_life": return "your starting life total";
     case "count_this_turn": return `the number of ${q.filter ? describeFilter(q.filter, { plural: true }) : "things"} that ${q.event.replace(/_/g, " ")} this turn`;
     case "damage_taken_this_turn": return `the damage dealt to ${playerName(q.who)} this turn`;
+    case "distinct_names": return `the number of different names among ${describeFilter(q.of, { plural: true })}`;
+    case "mana_spent": return `the amount of mana spent to cast ${refName(q.of)}`;
+    case "times_kicked": return "the number of times it was kicked";
     case "saved_count": return `the number of those cards still in ${q.zone ?? "exile"}`;
     case "players_count": return `the number of ${q.who === "each_opponent" ? "opponents" : "players"} for which ${describePredicate(q.where)}`;
   }
@@ -960,6 +963,7 @@ export function describeManaSpec(m: ManaSpec): string {
   if ("colors" in m) return `${m.colors}${restr(m.restriction, m.abilitiesOf)}`;
   if ("anyColor" in m) return `${m.anyColor === 1 ? "one mana" : `${numberWordQ(m.anyColor)} mana of a single color`} of any color${restr(m.restriction, m.abilitiesOf)}`.replace("mana of a single color of any color", "mana of any one color");
   if ("perCount" in m) return `{${m.color}} for each ${describeFilter(m.perCount)}${restr(m.restriction, m.abilitiesOf)}`;
+  if ("perAmount" in m) return `{${m.color}} for each of ${describeQuantity(m.perAmount)}${restr(m.restriction, m.abilitiesOf)}`;
   if ("commanderIdentity" in m) return "one mana of any color in your commander's color identity";
   if ("anyColorAmount" in m) return `${describeQuantity(m.anyColorAmount)} mana in any combination of colors${restr(m.restriction, m.abilitiesOf)}`;
   if ("chosenColor" in m) return `${m.chosenColor === 1 ? "one mana" : `${numberWord(m.chosenColor)} mana`} of the chosen color${restr(m.restriction, m.abilitiesOf)}`;

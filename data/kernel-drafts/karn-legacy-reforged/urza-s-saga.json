@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)",
+      "keyword": {
+        "name": "saga"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "I — This Saga gains \"{T}: Add {C}.\"",
+      "trigger": {
+        "event": "counter_put",
+        "subject": "self",
+        "chapters": [
+          1
+        ]
+      },
+      "steps": [
+        {
+          "kind": "grant_effect",
+          "target": "self",
+          "modify": [
+            {
+              "grantAbility": {
+                "id": "s1m",
+                "kind": "mana",
+                "text": "{T}: Add {C}.",
+                "costs": [
+                  {
+                    "tap": "self"
+                  }
+                ],
+                "mana": {
+                  "produces": [
+                    {
+                      "colors": "{C}"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:counter_put",
+        "trigger:chapters",
+        "step:grant_effect",
+        "field:grant_effect.modify"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "triggered",
+      "text": "II — This Saga gains \"{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'\"",
+      "trigger": {
+        "event": "counter_put",
+        "subject": "self",
+        "chapters": [
+          2
+        ]
+      },
+      "steps": [
+        {
+          "kind": "grant_effect",
+          "target": "self",
+          "modify": [
+            {
+              "grantAbility": {
+                "id": "s2a",
+                "kind": "activated",
+                "text": "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'",
+                "costs": [
+                  {
+                    "mana": "{2}"
+                  },
+                  {
+                    "tap": "self"
+                  }
+                ],
+                "steps": [
+                  {
+                    "kind": "create_tokens",
+                    "tokenCount": 1,
+                    "tokenName": "Construct",
+                    "tokenPower": 0,
+                    "tokenToughness": 0,
+                    "tokenColors": [
+                      "colorless"
+                    ],
+                    "tokenTypeLine": "Artifact Creature — Construct",
+                    "tokenAbilities": [
+                      {
+                        "id": "k1",
+                        "kind": "static",
+                        "text": "This token gets +1/+1 for each artifact you control.",
+                        "static": {
+                          "affects": "self",
+                          "modify": [
+                            {
+                              "pt": {
+                                "power": {
+                                  "ref": "count",
+                                  "of": {
+                                    "types": [
+                                      "artifact"
+                                    ],
+                                    "controller": "you"
+                                  }
+                                },
+                                "toughness": {
+                                  "ref": "count",
+                                  "of": {
+                                    "types": [
+                                      "artifact"
+                                    ],
+                                    "controller": "you"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:counter_put",
+        "trigger:chapters",
+        "step:grant_effect",
+        "field:grant_effect.modify"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "triggered",
+      "text": "III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.",
+      "trigger": {
+        "event": "counter_put",
+        "subject": "self",
+        "chapters": [
+          3
+        ]
+      },
+      "steps": [
+        {
+          "kind": "search_library",
+          "who": "you",
+          "filter": {
+            "types": [
+              "artifact"
+            ],
+            "manaCost": [
+              "{0}",
+              "{1}"
+            ]
+          },
+          "count": 1,
+          "to": "battlefield",
+          "shuffle": true,
+          "prompt": {
+            "title": "Urza's Saga: search",
+            "instruction": "Choose an artifact from the library.",
+            "source": {
+              "card": "Urza's Saga",
+              "ability": "a4"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:counter_put",
+        "trigger:chapters",
+        "step:search_library",
+        "field:search_library.count",
+        "field:search_library.filter",
+        "field:search_library.shuffle",
+        "field:search_library.to"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

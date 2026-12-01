@@ -63,8 +63,11 @@ export const delayedStep: StepSpec = {
     // "chosen" in the delayed steps means what the creating ability chose: snapshot it as an explicit target slot (__c)
     const targets = structuredClone(env.targets) as Record<string, string[]>;
     let steps = (step.steps ?? []) as Step[];
+    // a list this ability saved under its own name ("saveAs": "exiledcard") and the delayed steps follow ("what": "exiledcard"): it is "what the creating ability chose" too (Ugin, the Ineffable)
+    const own = [...JSON.stringify(steps).matchAll(/"(?:target|what)":"([A-Za-z][A-Za-z0-9_]*)"/g)].map((m) => m[1]).find((k) => k !== "chosen" && k in env.chosen && !k.startsWith("__"));
+    if (own) steps = JSON.parse(JSON.stringify(steps).replace(new RegExp(`"(target|what)":"${own}"`, "g"), '"$1":"chosen"'));
     if (JSON.stringify(steps).includes('"chosen"')) {
-      targets.__c = (env.chosen[env.lastChosen ?? "chosen"] ?? []).filter((id) => id.startsWith("#")); // the chosen cards themselves (they may have moved since: the delayed effect follows them)
+      targets.__c = (env.chosen[own ?? env.lastChosen ?? "chosen"] ?? []).filter((id) => id.startsWith("#")); // the chosen cards themselves (they may have moved since: the delayed effect follows them)
       if (targets.__c.length === 0) return "done"; // nothing was chosen (no commander in the command zone, "you may" declined): a delayed trigger about no card would only clutter the stack with a do-nothing item
       ctx.delayedObjectTs = Object.fromEntries(targets.__c.map(id => [id, tryObj(r, id)?.timestamp ?? -1]));
       steps = JSON.parse(JSON.stringify(steps).replace(/"(target|what)":"chosen"/g, '"$1":"__c"'));

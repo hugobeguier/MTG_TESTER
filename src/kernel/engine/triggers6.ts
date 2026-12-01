@@ -11,7 +11,9 @@ import type { GameEvent, Lki, ObjId, PlayerId, TriggerContext } from "./types";
 /** engine event type -> trigger event name */
 export const SIMPLE_EVENTS: Record<string, string> = {
   draw: "draw", life_gain: "gain_life", life_loss: "lose_life", tap: "tap", sacrificed: "sacrifice", counter_added: "counter_put",
-  discard: "discard", mill: "mill", token_created: "token_created", crime: "commit_crime", exploited: "exploit", damage_prevented: "damage_prevented", door_unlocked: "unlock_door", class_level: "class_level", mutated: "mutates"
+  discard: "discard", mill: "mill", token_created: "token_created", crime: "commit_crime", exploited: "exploit", damage_prevented: "damage_prevented", door_unlocked: "unlock_door", class_level: "class_level", mutated: "mutates",
+  // "whenever you activate an ability" (Rings of Brighthearth): an ability put on the stack (mana abilities never are); the event object is the stack item, so a copy step can copy it
+  ability_activated: "activate"
 };
 export const SIMPLE_TRIGGER_EVENTS: ReadonlySet<string> = new Set(Object.values(SIMPLE_EVENTS));
 const PLAYER_EVENTS = new Set(["draw", "gain_life", "lose_life", "discard", "mill", "commit_crime", "damage_prevented"]);
@@ -42,6 +44,11 @@ export function matchSimple(r: Run, ev: GameEvent & Record<string, unknown>, tr:
   const s = tr.subject;
   let ctx: TriggerContext;
   let actorPlayer: PlayerId | undefined;
+  if (name === "activate") {
+    const who = ev.player as PlayerId;
+    if (tr.whose && tr.whose !== "each" ? (tr.whose === "yours") !== (who === h.controller) : !tr.whose && who !== h.controller) return null;
+    return { eventPlayer: who, eventObj: ev.item as string | undefined };
+  }
   if (PLAYER_EVENTS.has(name)) {
     // damage_prevented: the player is the one the prevented damage would have been dealt to ("whenever damage that would be dealt to you is prevented")
     const who = (name === "damage_prevented" ? (typeof ev.target === "string" && ev.target.startsWith("#") ? tryObj(r, ev.target)?.controller : ev.target) : ev.player) as PlayerId;

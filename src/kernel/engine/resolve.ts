@@ -247,7 +247,7 @@ function setPending(r: Run, spec: AskSpec, ctx: Pending["ctx"], cancellable = fa
 
 // ================================================================ targeting
 
-function targetCtx(draft: Draft): QCtx { return { controller: draft.player, source: draft.sourceId, x: draft.x, cast: draft.cast }; }
+function targetCtx(draft: Draft): QCtx { return { controller: draft.player, source: draft.sourceId, x: draft.x, cast: draft.cast, ...(draft.trigger?.eventObj ? { eventObj: draft.trigger.eventObj } : {}), ...(draft.trigger?.eventPlayer ? { eventPlayer: draft.trigger.eventPlayer } : {}) }; } // a trigger's targets can depend on its event (Scrap Trawler: "with lesser mana value" than the artifact that died)
 
 function untargetable(r: Run, id: ObjId, by: PlayerId, source?: ObjId): boolean {
   const c = chars(r, id);
@@ -434,6 +434,7 @@ function advanceDraft(r: Run, d: Draft, answerIn?: Choice): { ask: AskSpec; stag
   // ---- X (asked BEFORE the targets when a target slot depends on it: "up to X targets", "mana value X or less")
   const xStage = (): { ask: AskSpec; stage: "x" } | undefined => {
     if (d.xChosen || !costX(r, d, a)) return undefined;
+    if (a?.xFixed !== undefined) { d.x = evalQuantity(r, a.xFixed, targetCtx(d)); d.xChosen = true; return undefined; } // "X is the mana value of that card" (Prototype Portal): not chosen
     const base = d.kind === "spell" ? parseManaCost(spellManaString(r, d)) : parseManaCost((a!.costs ?? []).filter((c) => "mana" in c).map((c) => (c as { mana: string }).mana).join(""));
     const fixed = base.mv;
     let max = d.sandbox ? 20 : base.x > 0 ? Math.max(0, Math.floor((totalPotentialMana(r, d.player) - fixed) / Math.max(1, base.x))) : Infinity;
@@ -1538,7 +1539,7 @@ function finish(r: Run, keep?: PlayerId): void {
 
 function legalizeTargets(r: Run, item: StackItem): boolean {
   let chosen = 0, legal = 0;
-  const q: QCtx = { controller: item.controller, source: item.sourceId, x: item.x, cast: item.cast };
+  const q: QCtx = { controller: item.controller, source: item.sourceId, x: item.x, cast: item.cast, ...(item.trigger?.eventObj ? { eventObj: item.trigger.eventObj } : {}), ...(item.trigger?.eventPlayer ? { eventPlayer: item.trigger.eventPlayer } : {}) };
   for (const part of item.parts) {
     for (const spec of part.specs) {
       const ids = part.targets[spec.id] ?? [];
@@ -1914,9 +1915,10 @@ function sba(r: Run): boolean {
     const newlyLost: string[] = [];
     for (const p of r.s.players) {
       const cmdr = overCommanderLimit(r, p.id);
-      if (!p.hasLost && (p.life <= 0 || p.drewFromEmpty || cmdr) && !playerHas(r, p.id, "can't lose the game")) {
+      const poisoned = (p.counters?.poison ?? 0) >= 10; // CR 704.5c: ten or more poison counters (toxic)
+      if (!p.hasLost && (p.life <= 0 || p.drewFromEmpty || cmdr || poisoned) && !playerHas(r, p.id, "can't lose the game")) {
         p.hasLost = true; changed = true; newlyLost.push(p.id);
-        emit(r, { type: "player_lost", player: p.id, reason: p.life <= 0 ? "life" : p.drewFromEmpty ? "empty_library" : "commander_damage" });
+        emit(r, { type: "player_lost", player: p.id, reason: p.life <= 0 ? "life" : p.drewFromEmpty ? "empty_library" : poisoned ? "poison" : "commander_damage" });
       }
     }
     // ascend (702.131): a player who controls a permanent with ascend and ten or more permanents gets the city's blessing for the rest of the game
@@ -2053,6 +2055,10 @@ function queueTrigger(r: Run, src: ObjId, ab: Ability, controller: PlayerId, ctx
   if (so && so.zone === "battlefield" && chars(r, src).types.includes("creature")) {
     const subs = chars(r, src).subtypes.map((x) => x.toLowerCase());
     for (const id of r.s.battlefield) { const t = r.s.objects[id]; const ct = t?.chosen?.type?.toLowerCase(); if (t && id !== src && t.controller === controller && ct && subs.includes(ct) && abilitiesOf(r, t).some((x) => x.scripted?.handler === "triggers_additional_time")) times++; }
+  }
+  // Echoes of Eternity: a triggered ability of a colorless spell / ANOTHER colorless permanent you control triggers an additional time (one per Echoes)
+  if (so && (so.zone === "battlefield" || so.zone === "stack") && chars(r, src).colors.length === 0) {
+    for (const id of r.s.battlefield) { const t = r.s.objects[id]; if (t && id !== src && t.controller === controller && abilitiesOf(r, t).some((x) => x.scripted?.handler === "extra_trigger_colorless")) times++; }
   }
   for (let i = 0; i < times; i++) r.s.triggerQueue.push({ id: `q${r.s.nextId++}`, sourceId: src, abilityId: ab.id, controller, ctx: structuredClone(ctx), label: `${label(r, src)}: ${ab.text.replace(/\s+/g, " ").slice(0, 80)}` });
 }

@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "{T}: Add {C}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{C}"
+          }
+        ]
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "{1}: This land becomes a 2/2 Assembly-Worker artifact creature until end of turn. It's still a land.",
+      "costs": [
+        {
+          "mana": "{1}"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "grant_effect",
+          "target": "self",
+          "modify": [
+            {
+              "addTypes": [
+                "Artifact",
+                "Creature",
+                "Assembly-Worker"
+              ]
+            },
+            {
+              "setBasePT": {
+                "power": 2,
+                "toughness": 2
+              }
+            }
+          ],
+          "duration": "until_end_of_turn"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:grant_effect",
+        "field:grant_effect.modify"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "{T}: Target Assembly-Worker creature gets +1/+1 until end of turn.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "pump_target",
+          "target": "t1",
+          "power": 1,
+          "toughness": 1,
+          "duration": "until_end_of_turn"
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ],
+            "subtypes": [
+              "Assembly-Worker"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Mishra's Factory: choose a target",
+            "instruction": "Choose target Assembly-Worker.",
+            "source": {
+              "card": "Mishra's Factory",
+              "ability": "a3"
+            }
+          }
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

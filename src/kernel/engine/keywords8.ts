@@ -74,6 +74,26 @@ const RULES: Record<string, (param?: unknown) => Ability[]> = {
     trigger: { event: "begin_step", step: "upkeep", whose: "yours", interveningIf: { check: "matches", obj: "self", filter: { hasCounter: "time" } } },
     steps: [{ kind: "remove_counters", on: "self", counterKind: "time", amount: 1 }, { kind: "if_else", if: { not: { check: "matches", obj: "self", filter: { hasCounter: "time" } } }, then: [{ kind: "sacrifice_permanent", target: "self" }] }]
   } as unknown as Ability],
+  // Unearth (CR 702.84): {cost}: return this card from your graveyard to the battlefield; it gains haste; exile it at the beginning of the next end step or if it would leave the battlefield. Sorcery speed.
+  unearth: (param) => [{
+    id: "kw:unearth", kind: "activated", zone: "graveyard", text: `Unearth ${String(param ?? "")}`, keyword: { name: "unearth", param: String(param ?? "") },
+    timing: { speed: "sorcery" }, costs: [{ mana: String(param ?? "{0}") }],
+    steps: [
+      { kind: "move_card_zone", target: "self", from: "graveyard", moveTo: "battlefield", saveAs: "chosen", exileIfLeaves: true },
+      { kind: "grant_effect", target: "chosen", modify: [{ grant: "haste" }], duration: "until_end_of_turn" },
+      { kind: "create_delayed_trigger", at: { event: "begin_step", step: "end_step", whose: "each", next: true }, steps: [{ kind: "exile_target", target: "chosen" }] }
+    ]
+  } as unknown as Ability],
+  // Modular N (CR 702.43): enters with N +1/+1 counters; when it dies, you may put its +1/+1 counters on target artifact creature
+  modular: (param) => [{
+    id: "kw:modular", kind: "replacement", text: `Modular ${String(param ?? 1)} (This permanent enters with ${String(param ?? 1)} +1/+1 counter${Number(param ?? 1) === 1 ? "" : "s"} on it.)`,
+    replacement: { event: "would_enter", subject: "self", result: { mode: "also", steps: [{ kind: "add_counters", on: "self", counterKind: "+1/+1", amount: Number(param ?? 1) }] } }
+  } as unknown as Ability, {
+    id: "kw:modular_dies", kind: "triggered", text: "Modular (When this permanent dies, you may put its +1/+1 counters on target artifact creature.)",
+    trigger: { event: "dies", subject: "self" },
+    targets: [{ id: "t1", what: "object", filter: { types: ["artifact", "creature"] }, count: { min: 0, max: 1 } }],
+    steps: [{ kind: "add_counters", on: "t1", counterKind: "+1/+1", amount: { ref: "counters", kind: "+1/+1", on: "self" } }]
+  } as unknown as Ability],
   persist: () => [dies("persist", "-1/-1", "Persist (When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)")]
 };
 

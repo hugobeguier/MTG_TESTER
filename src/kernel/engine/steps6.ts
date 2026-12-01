@@ -3,7 +3,8 @@
 
 import type { Ability, ObjectFilter, Prompt, Step } from "../schema";
 import { invalidateIndex } from "./layers";
-import { emit, label, newObject, player, Reject, tick, tryObj, Unsupported, type Run } from "./core";
+import { chars, emit, label, moveObject, newObject, player, Reject, shuffleInPlace, tick, tryObj, Unsupported, type Run } from "./core";
+import { saveList } from "./saved";
 import { addDurable, expiryFor, SUPPORTED_DURABLE_DURATIONS } from "./durable";
 import { addMana } from "./mana";
 import { addUnits } from "./manapool";
@@ -12,6 +13,42 @@ import { addCounters, changeLife, decide, fallbackPromptOf, players, refs, type 
 import type { ObjId } from "./types";
 
 export const STEPS6: Record<string, StepSpec> = {
+  // Discover N (CR 701.57): exile cards from the top of your library until you exile a nonland card with mana value N or less. Cast it without paying
+  // its mana cost or put it into your hand; put the rest on the bottom in a random order. (The free cast is the same offer as a rebound / miracle cast: runCastNow.)
+  discover: {
+    fields: ["amount"],
+    run: (r, ex, step) => {
+      const env = ex.env, pid = env.controller;
+      const n = evalQuantity(r, (step.amount ?? 0) as never, env);
+      const exiled: ObjId[] = [];
+      let hit: ObjId | undefined;
+      for (const id of [...player(r, pid).library]) {
+        moveObject(r, id, "exile");
+        exiled.push(id);
+        const c = chars(r, id);
+        if (!c.types.includes("land") && c.mv <= n) { hit = id; break; }
+      }
+      const rest = shuffleInPlace(r, exiled.filter((id) => id !== hit));
+      for (const id of rest) moveObject(r, id, "library", { position: "bottom" });
+      emit(r, { type: "discovered", player: pid, n, exiled: exiled.length, hit });
+      if (!hit) return "done";
+      saveList(r, env, "__discover", [hit]);
+      return { push: [{ kind: "permission_to_play", what: "__discover", withoutPaying: true, duration: "instant", elseToHand: true } as Step] };
+    }
+  },
+  // Doubling Cube: "Double the amount of each type of unspent mana you have" (the plain pool and every restricted / lasting unit)
+  double_mana: {
+    fields: ["who"],
+    run: (r, ex, step) => {
+      const pid = players(r, ex.env, step)[0] ?? ex.env.controller;
+      const p = player(r, pid);
+      let added = 0;
+      for (const c of Object.keys(p.manaPool) as Array<keyof typeof p.manaPool>) { const n = p.manaPool[c]; if (n > 0) { addMana(r, pid, Array(n).fill(c) as never, ex.env.source); added += n; } }
+      for (const u of [...(p.manaUnits ?? [])]) { const { color, ...rest } = u; addUnits(r, pid, [color], rest, u.source); added++; }
+      emit(r, { type: "mana_doubled", player: pid, added });
+      return "done";
+    }
+  },
   investigate: {
     fields: ["amount", "who"],
     run: (r, ex, step) => ({ push: [{ kind: "create_tokens", tokenCount: step.amount ?? 1, tokenName: "Clue", tokenTypeLine: "Artifact — Clue", who: step.who ?? "you" } as Step] })

@@ -39,8 +39,10 @@ export function castOptionsOf(r: Run, o: GameObject, permSnap?: CastOption[]): C
     }));
   const all = [...(def.kernel.castOptions ?? []), ...printedAdditional, ...scriptedCastOptions(r, o), ...grantedMiracle(r, o), ...grantedTop(r, o), ...grantedFree(r, o), ...grantedMorph(r, o), ...grantedBestow(r, o), ...grantedMutate(r, o), ...(permSnap ?? permissionOptions(r, o))]; // + "you may cast it" permissions granted by permission_to_play
   // continue mode: an option whose kind / cost / effect the engine cannot run is not offered (never silently free); reportCast says so
+  // multikicker: the option may be paid several times: one clone per time (ids "<id>~1" .. "<id>~5"; times_kicked counts the paid ones)
+  const expanded = all.flatMap((c) => (c.multi ? [1, 2, 3, 4, 5].map((n) => ({ ...c, id: `${c.id}~${n}`, multi: undefined }) as CastOption) : [c]));
   const blocked = continueHooks.optionBlocked;
-  return blocked && continuing(r) ? all.filter((c) => !blocked(r, c)) : all;
+  return blocked && continuing(r) ? expanded.filter((c) => !blocked(r, c)) : expanded;
 }
 
 /** A true either/or additional cost is represented as two base ways so exactly one must be selected. */
@@ -219,6 +221,8 @@ export function optionLabel(c: CastOption | null, r?: Run, card?: GameObject): s
   if (isFreeOption(c)) return `Cast without paying its mana cost${src}`;
   if (c.id.startsWith("lifecast1:")) return `Pay life equal to its mana value instead of its mana cost${src}`;
   const cost = costText(c.cost);
+  const multi = /~(\d+)$/.exec(c.id);
+  if (multi) return `Multikicker${cost ? ` (${cost})` : ""} - time ${multi[1]}`;
   const nm = c.kind === "cast_from_zone" ? `Cast from your ${c.from}` : c.kind[0].toUpperCase() + c.kind.slice(1);
   const gloss = c.kind === "overload" ? " - each instead of one target" : "";
   return cost ? `${nm} (${cost})${gloss}` : `${nm}${src}${gloss}`;

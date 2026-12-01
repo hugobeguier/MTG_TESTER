@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever another nontoken artifact you control enters, you may pay {2}. If you do, create a token that's a copy of that artifact.",
+      "trigger": {
+        "event": "etb",
+        "subject": {
+          "types": [
+            "artifact"
+          ],
+          "token": false,
+          "another": true,
+          "controller": "you"
+        }
+      },
+      "steps": [
+        {
+          "kind": "copy",
+          "target": "event_object",
+          "token": true,
+          "optionalCost": [
+            {
+              "mana": "{2}"
+            }
+          ],
+          "prompt": {
+            "title": "Mirrorworks: optional payment",
+            "instruction": "Do you want to pay {2}? If you do, create a token that's a copy of that artifact.",
+            "source": {
+              "card": "Mirrorworks",
+              "ability": "a1"
+            }
+          },
+          "srcs": [
+            0,
+            1
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject",
+        "step:copy",
+        "field:copy.optionalCost",
+        "field:copy.srcs",
+        "field:copy.token"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "may",
+        "reason": "the may is the step optionalCost (asked whether to pay {2})"
+      },
+      {
+        "lexeme": "if",
+        "reason": "the copy happens only if the optionalCost was paid"
+      }
+    ]
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "replacement",
+      "optional": true,
+      "text": "You may have this artifact enter as a copy of any artifact on the battlefield.",
+      "replacement": {
+        "event": "would_enter",
+        "subject": "you",
+        "optional": true,
+        "result": {
+          "mode": "instead",
+          "steps": [
+            {
+              "kind": "copy",
+              "what": {
+                "anyOf": [
+                  {
+                    "types": [
+                      "artifact"
+                    ]
+                  }
+                ],
+                "zone": "battlefield"
+              },
+              "asEnters": true
+            }
+          ]
+        },
+        "prompt": {
+          "title": "Sculpting Steel: enter as a copy?",
+          "instruction": "Do you want Sculpting Steel to enter as a copy of an artifact? If you do, you choose which one as it enters.",
+          "yesLabel": "Copy an artifact",
+          "noLabel": "Enter as itself",
+          "source": {
+            "card": "Sculpting Steel",
+            "ability": "a1"
+          }
+        }
+      },
+      "srcs": [
+        0
+      ],
+      "prompt": {
+        "title": "Sculpting Steel: optional",
+        "instruction": "Do you want to use this ability?",
+        "source": {
+          "card": "Sculpting Steel",
+          "ability": "a1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_enter",
+        "step:copy",
+        "field:copy.asEnters",
+        "field:copy.what"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

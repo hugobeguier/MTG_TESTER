@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "text": "+2: Ugin deals 3 damage to any target.",
+      "costs": [
+        {
+          "loyalty": 2
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "damage_target",
+          "source": "self",
+          "target": "t1",
+          "amount": 3
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "any",
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Ugin, the Spirit Dragon: choose a target",
+            "instruction": "Choose any target.",
+            "source": {
+              "card": "Ugin, the Spirit Dragon",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "field:damage_target.source"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "−X: Exile each permanent with mana value X or less that's one or more colors.",
+      "costs": [
+        {
+          "loyalty": {
+            "math": "*",
+            "args": [
+              -1,
+              {
+                "ref": "X"
+              }
+            ]
+          }
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "repeat_for_each",
+          "over": {
+            "types": [
+              "permanent"
+            ],
+            "colored": true,
+            "mv": {
+              "op": "<=",
+              "value": {
+                "ref": "X"
+              }
+            }
+          },
+          "steps": [
+            {
+              "kind": "exile_target",
+              "target": "iterated"
+            }
+          ]
+        }
+      ],
+      "xPrompt": {
+        "title": "Ugin, the Spirit Dragon: choose X",
+        "instruction": "Choose a value for X (the amount used in the cost).",
+        "source": {
+          "card": "Ugin, the Spirit Dragon",
+          "ability": "a2"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "ref:iterated",
+        "filter:colored",
+        "timing",
+        "cost:loyalty",
+        "step:repeat_for_each",
+        "field:repeat_for_each.over",
+        "field:repeat_for_each.steps"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "−10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield.",
+      "costs": [
+        {
+          "loyalty": -10
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "life_change",
+          "who": "you",
+          "lifeDelta": 7
+        },
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 7
+        },
+        {
+          "kind": "choose",
+          "from": {
+            "types": [
+              "permanent"
+            ],
+            "owner": "you",
+            "zone": "hand"
+          },
+          "count": 7,
+          "upTo": true,
+          "saveAs": "chosen",
+          "prompt": {
+            "title": "Ugin, the Spirit Dragon: choose",
+            "instruction": "Choose 7 permanent cards in your hand.",
+            "source": {
+              "card": "Ugin, the Spirit Dragon",
+              "ability": "a3"
+            }
+          }
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "chosen",
+          "from": "hand",
+          "moveTo": "battlefield"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "step:choose",
+        "field:choose.count",
+        "field:choose.from",
+        "field:choose.saveAs",
+        "field:choose.upTo",
+        "field:move_card_zone.from",
+        "field:move_card_zone.what"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "up to",
+        "reason": "the choose step has upTo: true with count 7"
+      }
+    ]
+  }
+}

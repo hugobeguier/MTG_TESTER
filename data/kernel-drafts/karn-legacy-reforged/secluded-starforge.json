@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "mana",
+      "text": "{T}: Add {C}.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "colors": "{C}"
+          }
+        ]
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "{2}, {T}, Tap X untapped artifacts you control: Target creature gets +X/+0 until end of turn. Activate only as a sorcery.",
+      "costs": [
+        {
+          "mana": "{2}"
+        },
+        {
+          "tap": "self"
+        },
+        {
+          "tapOther": {
+            "types": [
+              "artifact"
+            ],
+            "controller": "you",
+            "tapped": false
+          },
+          "count": {
+            "ref": "X"
+          },
+          "prompt": {
+            "title": "Secluded Starforge: choose what to tap",
+            "instruction": "Choose X untapped untapped artifacts you control to tap.",
+            "source": {
+              "card": "Secluded Starforge",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "pump_target",
+          "target": "t1",
+          "power": {
+            "ref": "X"
+          },
+          "toughness": 0,
+          "duration": "until_end_of_turn"
+        }
+      ],
+      "timing": {
+        "speed": "sorcery"
+      },
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "types": [
+              "creature"
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Secluded Starforge: choose a target",
+            "instruction": "Choose target creature.",
+            "source": {
+              "card": "Secluded Starforge",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "xPrompt": {
+        "title": "Secluded Starforge: choose X",
+        "instruction": "Choose a value for X (the amount used in the cost).",
+        "source": {
+          "card": "Secluded Starforge",
+          "ability": "a2"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "cost:tapOther",
+        "quantity:X"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "{5}, {T}: Create a 2/2 colorless Robot artifact creature token.",
+      "costs": [
+        {
+          "mana": "{5}"
+        },
+        {
+          "tap": "self"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenCount": 1,
+          "tokenName": "Robot",
+          "tokenPower": 2,
+          "tokenToughness": 2,
+          "tokenColors": [
+            "colorless"
+          ],
+          "tokenTypeLine": "Artifact Creature — Robot"
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

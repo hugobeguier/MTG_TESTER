@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "text": "+1: Reveal the top two cards of your library. An opponent chooses one of them. Put that card into your hand and exile the other with a silver counter on it.",
+      "costs": [
+        {
+          "loyalty": 1
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "look_top",
+          "amount": 2,
+          "reveal": true
+        },
+        {
+          "kind": "choose",
+          "choice": "opponent",
+          "who": "you",
+          "prompt": {
+            "title": "Karn, Scion of Urza: choose",
+            "instruction": "Choose an opponent.",
+            "source": {
+              "card": "Karn, Scion of Urza",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "choose",
+          "from": {
+            "zone": "library",
+            "owner": "you"
+          },
+          "fromLooked": true,
+          "count": 1,
+          "who": "that_player",
+          "saveAs": "chosen",
+          "prompt": {
+            "title": "Karn, Scion of Urza: choose",
+            "instruction": "Choose a card from among the looked-at cards.",
+            "source": {
+              "card": "Karn, Scion of Urza",
+              "ability": "a1"
+            }
+          }
+        },
+        {
+          "kind": "move_card_zone",
+          "target": "chosen",
+          "moveFrom": "library",
+          "moveTo": "hand"
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "rest_of_looked_cards",
+          "moveTo": "exile",
+          "withCounters": {
+            "kind": "silver",
+            "count": 1
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "step:look_top",
+        "field:look_top.reveal",
+        "step:choose",
+        "field:choose.choice",
+        "field:choose.count",
+        "field:choose.from",
+        "field:choose.fromLooked",
+        "field:choose.saveAs",
+        "field:choose.who",
+        "field:move_card_zone.what",
+        "field:move_card_zone.withCounters"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "−1: Put a card you own with a silver counter on it from exile into your hand.",
+      "costs": [
+        {
+          "loyalty": -1
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "who": "you",
+          "from": "exile",
+          "moveTo": "hand",
+          "what": "choose",
+          "filter": {
+            "owner": "you",
+            "zone": "exile",
+            "hasCounter": "silver"
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "field:move_card_zone.filter",
+        "field:move_card_zone.from",
+        "field:move_card_zone.what"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "−2: Create a 0/0 colorless Construct artifact creature token with \"This token gets +1/+1 for each artifact you control.\"",
+      "costs": [
+        {
+          "loyalty": -2
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenCount": 1,
+          "tokenName": "Construct",
+          "tokenPower": 0,
+          "tokenToughness": 0,
+          "tokenColors": [
+            "colorless"
+          ],
+          "tokenTypeLine": "Artifact Creature — Construct",
+          "tokenAbilities": [
+            {
+              "id": "k1",
+              "kind": "static",
+              "text": "This token gets +1/+1 for each artifact you control.",
+              "static": {
+                "affects": "self",
+                "modify": [
+                  {
+                    "pt": {
+                      "power": {
+                        "ref": "count",
+                        "of": {
+                          "types": [
+                            "artifact"
+                          ],
+                          "controller": "you"
+                        }
+                      },
+                      "toughness": {
+                        "ref": "count",
+                        "of": {
+                          "types": [
+                            "artifact"
+                          ],
+                          "controller": "you"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "field:create_tokens.tokenAbilities"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "ignore": [
+      {
+        "lexeme": "another",
+        "reason": "'the other' card = the rest of the looked-at cards"
+      },
+      {
+        "lexeme": "opponent",
+        "reason": "the opponent is picked by choose choice:opponent, and that player chooses (who: that_player)"
+      }
+    ],
+    "notes": [
+      "The opponent who chooses is picked by the controller when there are several opponents (choose choice: opponent, then that player chooses)."
+    ]
+  }
+}

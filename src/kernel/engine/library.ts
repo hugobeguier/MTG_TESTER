@@ -11,7 +11,7 @@ import { fallbackPrompt } from "./choose";
 import type { Env, ObjId, PlayerId } from "./types";
 
 export const SEARCH_FIELDS = ["who", "filter", "count", "upTo", "anyNumber", "min", "reveal", "to", "shuffle", "tapped", "position", "saveAs", "totalManaValueAtMost", "distinctNames", "excludeNamed", "sharesLandType"];
-export const SEARCH_DESTINATIONS = ["hand", "battlefield", "library", "graveyard", "revealed"];
+export const SEARCH_DESTINATIONS = ["hand", "battlefield", "library", "graveyard", "revealed", "exile"];
 export const LOOK_FIELDS = ["amount", "who", "reveal"];
 export const REVEAL_FIELDS = ["what", "target", "who", "saveAs"];
 
@@ -35,7 +35,7 @@ export const searchStep: StepSpec = {
     if (!SEARCH_DESTINATIONS.includes(to)) throw new Unsupported(`field:search_library.to=${to}`);
     const filter = (step.filter ?? {}) as ObjectFilter;
     if (step.totalManaValueAtMost !== undefined || step.distinctNames || step.excludeNamed !== undefined || step.sharesLandType) return { push: [{ kind: "__search_pick", base: step, picked: [] } as unknown as Step] };
-    const cands = owners.flatMap((p) => player(r, p).library).filter((id) => matchesFilter(r, id, { ...filter, zone: undefined, owner: undefined }, { ...env, controller: searcher }));
+    const cands = owners.flatMap((p) => player(r, p).library).filter((id) => matchesFilter(r, id, { ...filter, zone: "library", owner: undefined }, { ...env, controller: searcher }));
     const count = step.count === "any" || step.anyNumber ? cands.length : step.count === undefined ? 1 : evalQuantity(r, step.count as never, env);
     const max = Math.min(count, cands.length);
     // a search for a quality may find nothing even if such cards exist (701.19b); a search for "a card" must take one
@@ -84,7 +84,7 @@ export const searchPickStep = (r: Run, ex: { env: Env }, step: Step, answer: imp
     if (base.sharesLandType && picked.length && !picked.every((p) => subtypesOf(p).some((t) => subtypesOf(id).includes(t)))) return false;
     return true;
   };
-  const cands = picked.length >= limit ? [] : player(r, searcher).library.filter((id) => matchesFilter(r, id, { ...filter, zone: undefined, owner: undefined }, { ...env, controller: searcher }) && fits(id));
+  const cands = picked.length >= limit ? [] : player(r, searcher).library.filter((id) => matchesFilter(r, id, { ...filter, zone: "library", owner: undefined }, { ...env, controller: searcher }) && fits(id));
   if (!cands.length) return finishSearch(r, env, base, searcher, [searcher], picked);
   const spec: AskSpec = {
     kind: "choose_cards", player: searcher,

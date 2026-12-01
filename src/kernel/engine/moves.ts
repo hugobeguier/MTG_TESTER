@@ -21,7 +21,7 @@ import { decide, type AskSpec, type StepResult, type StepSpec } from "./steps";
 import type { Env, ObjId, PlayerId } from "./types";
 import { isObjId } from "./types";
 
-export const MOVE_FIELDS = ["target", "moveTo", "moveFrom", "from", "position", "tapped", "what", "who", "filter", "ordered", "order", "all", "moveCount", "saveAs", "shuffle", "withCounters", "entryCountersByType", "underControlOf", "faceDown", "faceUp", "linkExile", "transformed", "attackingAs", "excludeLatest", "reflexive", "until", "saveHitAs", "nthFromTop", "attachTo"];
+export const MOVE_FIELDS = ["target", "moveTo", "moveFrom", "from", "position", "tapped", "what", "who", "filter", "ordered", "order", "all", "moveCount", "saveAs", "shuffle", "withCounters", "entryCountersByType", "underControlOf", "faceDown", "faceUp", "linkExile", "transformed", "attackingAs", "excludeLatest", "reflexive", "until", "saveHitAs", "nthFromTop", "attachTo", "exileIfLeaves"];
 /** `what` values the engine understands besides a saved-choice name. */
 export const MOVE_WHAT_KINDS = ["choose", "all", "top_of_library", "rest_of_looked_cards", "looked_cards", "rest_of_revealed_cards", "revealed_cards", "chosen", "found"];
 export const isMoveWhatSupported = (w: string): boolean => MOVE_WHAT_KINDS.includes(w) || /^graveyard_of_t\d+$/.test(w);
@@ -154,9 +154,13 @@ export const moveStep: StepSpec = {
         if (to === "hand" && fromZone === "battlefield" && !wasToken) emit(r, { type: "bounced", id });
         // "put one of them into your hand" (look at the top three): public that a card moved, not which (a "No visible effect" otherwise)
         if (to === "hand" && fromZone === "library") emit(r, { type: "put_in_hand", player: o.owner });
+        // imprint: a card exiled from a hand (Prototype Portal, Semblance Anvil, Ugin's Labyrinth): public once it is in exile
+        if (to === "exile" && fromZone === "hand" && !step.faceDown) emit(r, { type: "exiled_from_hand", id, player: o.owner });
         // ninjutsu: "tapped and attacking" the player / planeswalker the returned attacker was attacking (enters attacking, never declared: no attack triggers)
         if (step.attackingAs === "returned_attacker" && to === "battlefield" && r.s.combat && o.ninjutsuDefender) r.s.combat.attackers.push({ id, ts: after.timestamp, defender: o.ninjutsuDefender, blockers: [], blocked: false });
         if (step.faceDown && to === "exile") after.faceDown = true;
+        if (to === "exile") for (const [k, n] of Object.entries(counters ?? {})) if (n > 0) after.counters[k] = (after.counters[k] ?? 0) + n; // "exile the other with a silver counter on it" (Karn, Scion of Urza)
+        if (step.exileIfLeaves && to === "battlefield") after.exileOnLeave = true; // unearth: if it would leave the battlefield, exile it instead
         if (step.linkExile && to === "exile") { addLink(r, env.source, id, env.item.trigger?.sourceTs); (env.linkedNow ??= []).push(id); }
       }
     }

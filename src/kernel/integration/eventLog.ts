@@ -114,6 +114,10 @@ export function formatEvent(ev: KernelEvent, n: LogNames): { seatId?: string; me
     }
     case "player_counters": return num(ev.amount) !== 0 ? { seatId: seat(ev.player), message: `${P(ev.player)} ${num(ev.amount) > 0 ? `gets ${plural(num(ev.amount), `${str(ev.kind)} counter`)}` : `loses ${plural(-num(ev.amount), `${str(ev.kind)} counter`)}`}${typeof ev.total === "number" ? ` (now ${ev.total})` : ""}.` } : undefined;
     case "cast_offered": return { seatId: seat(ev.player), message: `${P(ev.player)} may cast ${C(ev.id)}${ev.free === true ? " without paying its mana cost" : ""} now.` };
+    case "ability_gained": return { message: `${C(ev.id)} gains an ability: ${short(str(ev.text), 120)}` };
+    case "discovered": return { seatId: seat(ev.player), message: `${P(ev.player)} discovers ${num(ev.n)}: ${num(ev.exiled) === 0 ? "nothing to exile" : `exiles ${plural(num(ev.exiled), "card")}${ev.hit ? ` until ${C(ev.hit)}` : " (no card with mana value " + num(ev.n) + " or less)"}`}.` };
+    case "mana_doubled": return { seatId: seat(ev.player), message: num(ev.added) > 0 ? `${P(ev.player)} doubles their unspent mana (adds ${num(ev.added)}).` : `${P(ev.player)} has no unspent mana to double.` };
+    case "exiled_from_hand": return { seatId: seat(ev.player), message: `${P(ev.player)} exiles ${C(ev.id)} from their hand.` };
     case "put_in_hand": return { seatId: seat(ev.player), message: `${P(ev.player)} puts a card from their library into their hand.` };
     case "create_none": return { message: `No ${str(ev.name) || "token"} is created: the exiled card is no longer in exile.` };
     case "destroy_none": return { message: "There is nothing to destroy: no permanent matches." };

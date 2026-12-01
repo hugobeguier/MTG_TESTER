@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "When this creature enters, create four 1/1 colorless Myr artifact creature tokens.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "create_tokens",
+          "tokenCount": 4,
+          "tokenName": "Myr",
+          "tokenPower": 1,
+          "tokenToughness": 1,
+          "tokenColors": [
+            "colorless"
+          ],
+          "tokenTypeLine": "Artifact Creature — Myr"
+        }
+      ],
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "triggered",
+      "text": "Whenever this creature attacks, you may tap X untapped Myr you control. If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking.",
+      "trigger": {
+        "event": "attack",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "choose",
+          "from": {
+            "subtypes": [
+              "Myr"
+            ],
+            "controller": "you",
+            "tapped": false
+          },
+          "prompt": {
+            "title": "Myr Battlesphere: tap Myr",
+            "instruction": "Choose any number of untapped Myr you control to tap (X = how many).",
+            "source": {
+              "card": "Myr Battlesphere",
+              "ability": "a2"
+            }
+          },
+          "id": "pick",
+          "anyNumber": true,
+          "saveAs": "chosen"
+        },
+        {
+          "kind": "tap_target",
+          "target": "chosen"
+        },
+        {
+          "kind": "pump_target",
+          "target": "self",
+          "power": {
+            "ref": "step_result",
+            "step": "pick"
+          },
+          "toughness": 0,
+          "duration": "until_end_of_turn"
+        },
+        {
+          "kind": "damage_target",
+          "amount": {
+            "ref": "step_result",
+            "step": "pick"
+          },
+          "damageTargetType": "attacked_player_or_planeswalker"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "quantity:step_result",
+        "step:choose",
+        "field:choose.anyNumber",
+        "field:choose.from",
+        "field:choose.saveAs"
+      ]
+    }
+  ],
+  "review": {
+    "status": "approved",
+    "ignore": [
+      {
+        "lexeme": "may",
+        "reason": "the may is the choose step: any number of Myr, including none (anyNumber)"
+      },
+      {
+        "lexeme": "if",
+        "reason": "with 0 Myr tapped (X=0) the pump and damage do nothing; X is the number tapped (step_result)"
+      }
+    ]
+  }
+}

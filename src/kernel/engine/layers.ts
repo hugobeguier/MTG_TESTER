@@ -181,6 +181,9 @@ function setTypes(c: Chars, names: string[]): void {
 const keywordAbility = (name: string): Ability => ({ id: "g:" + name, kind: "keyword", text: name, keyword: { name } });
 function grantKeyword(c: Chars, name: string): void {
   const l = name.toLowerCase();
+  // "protection from red" is the protection keyword with a parameter (protection.ts reads it)
+  const prot = /^protection from (.+)$/.exec(l);
+  if (prot) { if (!c.abilities.some((a) => a.id === "g:" + l)) c.abilities = [...c.abilities, { id: "g:" + l, kind: "keyword", text: name, keyword: { name: "protection", param: prot[1] } } as Ability]; return; }
   if (!c.abilities.some((a) => a.kind === "keyword" && a.keyword?.name.toLowerCase() === l)) c.abilities = withKeywordExtras([...c.abilities, keywordAbility(l)]);
 }
 /** "lose: creature" = "isn't a creature" (Athreos, Shroud-Veiled; Theros gods): a type change in layer 4, not an ability loss */
@@ -518,7 +521,7 @@ export function flashGrantCovers(r: Run, pid: PlayerId, spellId: ObjId): boolean
       const hit = /^cast ([\w ]+?) spells as though they had flash$/i.exec(m.grant.replace(/_/g, " "));
       if (!hit || !whileOk(r, s, memo) || !sourceIntact(r, s)) continue;
       const words = hit[1].toLowerCase().split(" ").filter(Boolean);
-      const ok = words.every((w) => (COLOR_WORDS[w] ? c.colors.some((x) => x === COLOR_WORDS[w] || x.toLowerCase() === w) : c.types.includes(w)));
+      const ok = words.every((w) => (COLOR_WORDS[w] ? c.colors.some((x) => x === COLOR_WORDS[w] || x.toLowerCase() === w) : w === "colorless" ? c.colors.length === 0 : c.types.includes(w)));
       if (ok) return true;
     }
   }

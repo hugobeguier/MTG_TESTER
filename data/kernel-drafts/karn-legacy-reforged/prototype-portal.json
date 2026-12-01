@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Imprint — When this artifact enters, you may exile an artifact card from your hand.",
+      "trigger": {
+        "event": "etb",
+        "subject": "self"
+      },
+      "steps": [
+        {
+          "kind": "move_card_zone",
+          "who": "you",
+          "from": "hand",
+          "moveTo": "exile",
+          "what": "choose",
+          "filter": {
+            "types": [
+              "artifact"
+            ],
+            "owner": "you",
+            "zone": "hand"
+          },
+          "optional": true,
+          "linkExile": true,
+          "prompt": {
+            "title": "Prototype Portal: optional",
+            "instruction": "Do you want to exile a card?",
+            "source": {
+              "card": "Prototype Portal",
+              "ability": "a1"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "field:move_card_zone.filter",
+        "field:move_card_zone.from",
+        "field:move_card_zone.linkExile",
+        "field:move_card_zone.what"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "{X}, {T}: Create a token that's a copy of the exiled card. X is the mana value of that card.",
+      "costs": [
+        {
+          "mana": "{X}"
+        },
+        {
+          "tap": "self"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "copy",
+          "target": "linked_exile",
+          "token": true
+        }
+      ],
+      "xFixed": {
+        "ref": "stat",
+        "of": "linked_exile",
+        "stat": "mana_value"
+      },
+      "xPrompt": {
+        "title": "Prototype Portal: choose X",
+        "instruction": "Choose a value for X (paid in mana).",
+        "source": {
+          "card": "Prototype Portal",
+          "ability": "a2"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "ref:linked_exile",
+        "cost:x",
+        "step:copy",
+        "field:copy.token"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

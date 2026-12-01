@@ -168,7 +168,7 @@ export const copyStep: StepSpec = {
       else {
         // it left the battlefield during this resolution ("destroy it; if it dies, its controller creates two tokens that are copies of that creature", Saw in Half): copy how it last existed
         const lk = r.s.lki[id];
-        const base = lk?.copyDef ? structuredClone(lk.copyDef) : o && lk ? copiableDef(r, o) : undefined;
+        const base = lk?.copyDef ? structuredClone(lk.copyDef) : o ? copiableDef(r, o) : undefined; // a card that was never on the battlefield (exiled from a hand: Prototype Portal) has no last-known information, its printed values are copied
         if (!base) continue;
         def = applyExceptions(base, step);
       }

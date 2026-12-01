@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "keyword",
+      "text": "Multikicker {2}",
+      "keyword": {
+        "name": "multikicker",
+        "param": "{2}"
+      },
+      "implementation": "implemented",
+      "needs": []
+    },
+    {
+      "id": "a2",
+      "kind": "replacement",
+      "text": "This artifact enters with a charge counter on it for each time it was kicked.",
+      "replacement": {
+        "event": "would_enter",
+        "result": {
+          "mode": "also",
+          "steps": [
+            {
+              "kind": "add_counters",
+              "on": "self",
+              "counterKind": "charge",
+              "amount": {
+                "ref": "times_kicked"
+              }
+            }
+          ]
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "replacement:would_enter",
+        "step:add_counters",
+        "quantity:times_kicked",
+        "field:add_counters.on"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "mana",
+      "text": "{T}: Add {C} for each charge counter on this artifact.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "mana": {
+        "produces": [
+          {
+            "perAmount": {
+              "ref": "counters",
+              "kind": "charge",
+              "on": "self"
+            },
+            "color": "{C}"
+          }
+        ]
+      },
+      "implementation": "needed",
+      "needs": [
+        "mana:variable"
+      ]
+    }
+  ],
+  "castOptions": [
+    {
+      "id": "c1",
+      "kind": "kicker",
+      "from": "hand",
+      "cost": [
+        {
+          "mana": "{2}"
+        }
+      ],
+      "replacesManaCost": false,
+      "optional": true,
+      "multi": true,
+      "prompt": {
+        "title": "Everflowing Chalice: kicker option",
+        "instruction": "Do you want to pay the additional kicker cost ({2})?",
+        "source": {
+          "card": "Everflowing Chalice",
+          "ability": "c1"
+        }
+      },
+      "implementation": "needed",
+      "needs": [
+        "cast_option:kicker"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

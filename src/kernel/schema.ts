@@ -33,7 +33,9 @@ export const NEW_STEP_KINDS = [
   // step 11: "you and target opponent / two target players each reveal the top card, lose life equal to the other's card, put it into hand"
   "mutual_reveal",
   // Approach of the Second Sun: "you win the game"
-  "win_game"
+  "win_game",
+  // Karn deck: discover N (exile from the top until a nonland card with mana value N or less; cast it free or put it into hand), Doubling Cube
+  "discover", "double_mana"
 ] as const;
 
 export const STEP_KINDS = [...EXISTING_STEP_KINDS, ...NEW_STEP_KINDS] as const;
@@ -141,6 +143,11 @@ export type Quantity =
   | { ref: "saved_count"; list: string; zone?: Zone }
   // total damage dealt to a player this turn ("an opponent was dealt 7 or more damage this turn": use inside players_count.where with who "that_player")
   | { ref: "damage_taken_this_turn"; who: PlayerRef }
+  // Karn deck: how many different names the objects matching `of` have ("seven or more lands with different names"); the mana spent to cast a spell
+  // (`of` = the spell, e.g. event_object); how many times the spell that became this permanent was kicked (multikicker)
+  | { ref: "distinct_names"; of: ObjectFilter }
+  | { ref: "mana_spent"; of: ObjRef }
+  | { ref: "times_kicked" }
   // div_down / div_up: args[0] divided by args[1], rounded down / up ("half X, rounded down")
   | { math: "+" | "-" | "*" | "min" | "max" | "div_down" | "div_up"; args: Quantity[] };
 
@@ -166,6 +173,8 @@ export interface ObjectFilter {
   isCommander?: boolean;           // "your commander", "a commander you control"
   sameName?: boolean;              // group qualifier: the matching objects all share one name ("three lands with the same name")
   sharesCreatureTypeWith?: ObjRef; // "shares a creature type with it"
+  sharesCardTypeWith?: ObjRef;     // "shares a card type with the exiled card" (Semblance Anvil)
+  manaCost?: string[];             // "with mana cost {0} or {1}": the printed mana cost is exactly one of these strings (Urza's Saga chapter III)
   chosenType?: boolean;            // has the creature type remembered by the source (see step choose + remember)
   chosenColor?: boolean;           // is the color remembered by the source
   attackingYou?: boolean;          // "attacking you" (the controller of the ability)
@@ -238,6 +247,9 @@ export const QuantitySchema: z.ZodType<Quantity> = z.lazy(() =>
     z.object({ ref: z.literal("players_count"), who: PlayerRefSchema, where: PredicateSchema }).strict(),
     z.object({ ref: z.literal("saved_count"), list: z.string(), zone: ZoneSchema.optional() }).strict(),
     z.object({ ref: z.literal("damage_taken_this_turn"), who: PlayerRefSchema }).strict(),
+    z.object({ ref: z.literal("distinct_names"), of: ObjectFilterSchema }).strict(),
+    z.object({ ref: z.literal("mana_spent"), of: ObjRefSchema }).strict(),
+    z.object({ ref: z.literal("times_kicked") }).strict(),
     z.object({ math: z.enum(["+", "-", "*", "min", "max", "div_down", "div_up"]), args: z.array(QuantitySchema) }).strict()
   ])
 ) as z.ZodType<Quantity>;
@@ -265,6 +277,7 @@ export const ObjectFilterSchema: z.ZodType<ObjectFilter> = z.lazy(() =>
     controllerDealtDamageBy: ObjRefSchema.optional(),
     notSubtypes: strArr.optional(), without: strArr.optional(), isCommander: z.boolean().optional(),
     sameName: z.boolean().optional(), sharesCreatureTypeWith: ObjRefSchema.optional(),
+    sharesCardTypeWith: ObjRefSchema.optional(), manaCost: strArr.optional(),
     chosenType: z.boolean().optional(), chosenColor: z.boolean().optional(), attackingYou: z.boolean().optional(),
     blocking: z.boolean().optional(), unblocked: z.boolean().optional(), enteredThisTurn: z.boolean().optional(), attackingOpponent: z.boolean().optional(),
     sameNameAs: ObjRefSchema.optional(),
@@ -537,6 +550,8 @@ export const CastOptionSchema = z.object({
   condition: PredicateSchema.optional(),
   // escalate: the cost is paid once for each mode chosen beyond the first
   perExtraMode: z.boolean().optional(),
+  // multikicker: the (optional) cost may be paid any number of times; `times_kicked` reads how often
+  multi: z.boolean().optional(),
   // gift: what the chosen opponent receives ("card", "Treasure", "Food", "Fish", "tapped Fish", "Octopus", "extra turn")
   gift: z.string().optional(),
   prompt: PromptSchema.optional(),
@@ -624,7 +639,7 @@ export const StaticSpecSchema = z.object({
     z.object({ lose: z.string() }).strict(),
     z.object({ setTypes: strArr }).strict(),
     // protects: the restriction only covers attacks aimed at you ("can't attack you or planeswalkers you control")
-    z.object({ cant: z.enum(["attack", "block", "be_blocked", "be_countered", "cast", "gain_life", "search", "be_made_to_sacrifice_by_opponents"]), except: ObjectFilterSchema.optional(), protects: z.enum(["you", "you_and_planeswalkers"]).optional() }).strict(),
+    z.object({ cant: z.enum(["attack", "block", "be_blocked", "be_countered", "cast", "gain_life", "search", "be_made_to_sacrifice_by_opponents", "be_attacked"]), except: ObjectFilterSchema.optional(), protects: z.enum(["you", "you_and_planeswalkers"]).optional() }).strict(),
     z.object({ evasion: z.object({ cantBeBlockedBy: ObjectFilterSchema.optional(), unlessDefenderControls: ObjectFilterSchema.optional() }).strict() }).strict(),
     z.object({ costMod: z.object({ filter: ObjectFilterSchema, delta: QuantitySchema }).strict() }).strict(),
     z.object({ copyOf: ObjRefSchema }).strict(),
@@ -655,6 +670,7 @@ export type ManaSpec =
   | { colors: string; restriction?: ObjectFilter; abilitiesOf?: ObjectFilter }
   | { anyColor: Quantity; restriction?: ObjectFilter; abilitiesOf?: ObjectFilter }
   | { perCount: ObjectFilter; color: string; restriction?: ObjectFilter; abilitiesOf?: ObjectFilter }
+  | { perAmount: Quantity; color: string; restriction?: ObjectFilter; abilitiesOf?: ObjectFilter }   // "Add {C} for each charge counter on this artifact"
   | { commanderIdentity: number }
   | { chosenColor: number; restriction?: ObjectFilter; abilitiesOf?: ObjectFilter }   // the color remembered by the source
   | { anyColorAmount: Quantity; restriction?: ObjectFilter; abilitiesOf?: ObjectFilter } // "X mana in any combination of colors"
@@ -663,6 +679,7 @@ export const ManaSpecSchema: z.ZodType<ManaSpec> = z.lazy(() => z.union([
   z.object({ colors: z.string(), ...manaRestriction }).strict(),
   z.object({ anyColor: QuantitySchema, ...manaRestriction }).strict(),
   z.object({ perCount: ObjectFilterSchema, color: z.string(), ...manaRestriction }).strict(),
+  z.object({ perAmount: QuantitySchema, color: z.string(), ...manaRestriction }).strict(),
   // "one mana of any color in your commander's color identity"
   z.object({ commanderIdentity: int.min(1) }).strict(),
   z.object({ chosenColor: int.min(1), ...manaRestriction }).strict(),
@@ -706,6 +723,8 @@ export const AbilitySchema = z.object({
   // prompts (Phase 0b): ability-level "may", and the X choice
   prompt: PromptSchema.optional(),
   xPrompt: PromptSchema.optional(),
+  // an {X} that is not chosen but fixed by a rule ("X is the mana value of that card", Prototype Portal): the Quantity is evaluated when the ability is activated
+  xFixed: QuantitySchema.optional(),
   // v1 free-text fields kept for traceability when lifted
   legacy: z.object({ condition: z.string().optional(), cost: z.string().optional(), triggerEvent: z.string().optional() }).strict().optional(),
   ...implFields

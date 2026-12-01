@@ -1,0 +1,284 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "triggered",
+      "text": "Whenever an artifact you control enters, put a loyalty counter on Tezzeret.",
+      "trigger": {
+        "event": "etb",
+        "subject": {
+          "types": [
+            "artifact"
+          ],
+          "controller": "you"
+        }
+      },
+      "steps": [
+        {
+          "kind": "add_counters",
+          "on": "self",
+          "counterKind": "loyalty",
+          "amount": 1
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "trigger:subject",
+        "step:add_counters",
+        "field:add_counters.on"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "0: Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it.",
+      "costs": [
+        {
+          "loyalty": 0
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "untap_target",
+          "target": "t1"
+        },
+        {
+          "kind": "if_else",
+          "if": {
+            "check": "matches",
+            "obj": "t1",
+            "filter": {
+              "types": [
+                "artifact",
+                "creature"
+              ]
+            }
+          },
+          "then": [
+            {
+              "kind": "add_counters",
+              "on": "t1",
+              "counterKind": "+1/+1",
+              "amount": 1
+            }
+          ],
+          "else": []
+        }
+      ],
+      "targets": [
+        {
+          "id": "t1",
+          "what": "object",
+          "filter": {
+            "anyOf": [
+              {
+                "types": [
+                  "artifact"
+                ]
+              },
+              {
+                "types": [
+                  "creature"
+                ]
+              }
+            ]
+          },
+          "count": {
+            "min": 1,
+            "max": 1
+          },
+          "prompt": {
+            "title": "Tezzeret, Cruel Captain: choose a target",
+            "instruction": "Choose target artifact or creature.",
+            "source": {
+              "card": "Tezzeret, Cruel Captain",
+              "ability": "a2"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "step:if_else",
+        "field:if_else.else",
+        "field:if_else.if",
+        "field:if_else.then",
+        "predicate:matches",
+        "step:add_counters",
+        "field:add_counters.on"
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "activated",
+      "text": "−3: Search your library for an artifact card with mana value 1 or less, reveal it, put it into your hand, then shuffle.",
+      "costs": [
+        {
+          "loyalty": -3
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "search_library",
+          "who": "you",
+          "filter": {
+            "types": [
+              "artifact"
+            ],
+            "mv": {
+              "op": "<=",
+              "value": 1
+            }
+          },
+          "count": 1,
+          "to": "hand",
+          "reveal": true,
+          "shuffle": true,
+          "prompt": {
+            "title": "Tezzeret, Cruel Captain: search",
+            "instruction": "Choose an artifact with mana value 1 or less from the library.",
+            "source": {
+              "card": "Tezzeret, Cruel Captain",
+              "ability": "a3"
+            }
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "step:search_library",
+        "field:search_library.count",
+        "field:search_library.filter",
+        "field:search_library.reveal",
+        "field:search_library.shuffle",
+        "field:search_library.to"
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "activated",
+      "text": "−7: You get an emblem with \"At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a creature, it becomes a 0/0 Robot artifact creature.\"",
+      "costs": [
+        {
+          "loyalty": -7
+        }
+      ],
+      "timing": {
+        "speed": "sorcery",
+        "limit": {
+          "count": 1,
+          "per": "turn"
+        }
+      },
+      "steps": [
+        {
+          "kind": "create_emblem",
+          "who": "you",
+          "emblem": {
+            "abilities": [
+              {
+                "id": "em1",
+                "kind": "triggered",
+                "text": "At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a creature, it becomes a 0/0 Robot artifact creature.",
+                "trigger": {
+                  "event": "begin_step",
+                  "step": "beginning_of_combat",
+                  "whose": "yours"
+                },
+                "targets": [
+                  {
+                    "id": "t1",
+                    "what": "object",
+                    "filter": {
+                      "types": [
+                        "artifact"
+                      ],
+                      "controller": "you"
+                    },
+                    "count": {
+                      "min": 1,
+                      "max": 1
+                    }
+                  }
+                ],
+                "steps": [
+                  {
+                    "kind": "add_counters",
+                    "on": "t1",
+                    "counterKind": "+1/+1",
+                    "amount": 3
+                  },
+                  {
+                    "kind": "if_else",
+                    "if": {
+                      "not": {
+                        "check": "matches",
+                        "obj": "t1",
+                        "filter": {
+                          "types": [
+                            "creature"
+                          ]
+                        }
+                      }
+                    },
+                    "then": [
+                      {
+                        "kind": "grant_effect",
+                        "target": "t1",
+                        "modify": [
+                          {
+                            "addTypes": [
+                              "Artifact",
+                              "Creature",
+                              "Robot"
+                            ]
+                          },
+                          {
+                            "setBasePT": {
+                              "power": 0,
+                              "toughness": 0
+                            }
+                          }
+                        ]
+                      }
+                    ],
+                    "else": []
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "timing",
+        "cost:loyalty",
+        "step:create_emblem",
+        "field:create_emblem.emblem"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}

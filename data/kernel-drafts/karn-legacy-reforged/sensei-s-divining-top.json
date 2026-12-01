@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 2,
+  "abilities": [
+    {
+      "id": "a1",
+      "kind": "activated",
+      "text": "{1}: Look at the top three cards of your library, then put them back in any order.",
+      "costs": [
+        {
+          "mana": "{1}"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "look_top",
+          "amount": 3
+        },
+        {
+          "kind": "move_card_zone",
+          "what": "rest_of_looked_cards",
+          "moveTo": "library",
+          "position": "top",
+          "order": "chosen"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "step:look_top",
+        "field:move_card_zone.order",
+        "field:move_card_zone.position",
+        "field:move_card_zone.what"
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "activated",
+      "text": "{T}: Draw a card, then put this artifact on top of its owner's library.",
+      "costs": [
+        {
+          "tap": "self"
+        }
+      ],
+      "steps": [
+        {
+          "kind": "draw_cards",
+          "who": "you",
+          "amount": 1
+        },
+        {
+          "kind": "move_card_zone",
+          "target": "self",
+          "from": "battlefield",
+          "moveTo": "library",
+          "position": "top"
+        }
+      ],
+      "implementation": "needed",
+      "needs": [
+        "field:move_card_zone.from",
+        "field:move_card_zone.position"
+      ]
+    }
+  ],
+  "review": {
+    "status": "draft"
+  }
+}
