@@ -52,6 +52,15 @@ function mayDoing(r: Run, env: Env, step: Step): string {
   try { return withNamedRefs(names, () => describeStep(step)); } catch { return plain; }
 }
 
+/** "Do you want to exchange life totals with target player?" -> names the chosen player ("... with Aminatou?") when exactly one player was targeted (players are not objects, so they cannot be `subjects`). */
+function namePlayerTarget(r: Run, ex: Exec, p: Prompt): Prompt {
+  if (!/\btarget (?:player|opponent)\b/.test(p.instruction)) return p;
+  const players = [...new Set(Object.values(ex.env.targets).flat().filter((id) => !isObjId(id) && r.s.players.some((x) => x.id === id)))];
+  if (players.length !== 1) return p;
+  const name = label(r, players[0]);
+  return { ...p, instruction: p.instruction.replace(/\btarget (?:player|opponent)\b/, name) };
+}
+
 export const META_FIELDS = ["kind", "id", "src", "srcs", "prompt", "optional", "condition", "__asked", "unlessPay", "amountLockedOn", "optionalCost", "reflexive", "onlyPlayers"];
 
 /** Validate an answer against the spec computed from the current state. */
@@ -201,7 +210,12 @@ export function runInline(r: Run, o: { source: ObjId; controller: PlayerId; step
   let st = runExec(r, ex);
   while (st.status === "ask") {
     const given = takeAnswer(r);
-    if (given === undefined) throw new NeedAsk(st.spec);
+    if (given === undefined) {
+      // a choice opened outside a resolving ability (Devour, Read ahead, riot...) still knows the object whose replacement asks: it is the source card of the dialog
+      const src = tryObj(r, o.source);
+      const card = src && !src.faceDown ? src.token?.name ?? src.cardName : undefined;
+      throw new NeedAsk(card && !st.spec.prompt.source?.card ? { ...st.spec, prompt: { ...st.spec.prompt, source: { ...st.spec.prompt.source, card } } } : st.spec);
+    }
     st = runExec(r, ex, given);
   }
 }
@@ -720,7 +734,7 @@ const INTERNAL: Record<string, Handler> = {
     const subj: ObjId[] = [];
     const innerRef = (step.inner as Step | undefined)?.what ?? (step.inner as Step | undefined)?.target;
     if (typeof innerRef === "string" && innerRef !== "self") { try { for (const id of resolveObjs(r, innerRef, ex.env)) { const z = tryObj(r, id)?.zone; if (z && (z !== "battlefield" || innerRef in ex.env.targets) && !subj.includes(id)) subj.push(id); } } catch { /* a reference that does not resolve here has no subject */ } }
-    const spec: AskSpec = { kind: "choose_yes_no", player: (step.asker as PlayerId | undefined) ?? ex.env.controller, prompt: step.prompt!, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], min: 1, max: 1, ...(subj.length ? { subjects: subj } : {}) };
+    const spec: AskSpec = { kind: "choose_yes_no", player: (step.asker as PlayerId | undefined) ?? ex.env.controller, prompt: namePlayerTarget(r, ex, step.prompt!), options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], min: 1, max: 1, ...(subj.length ? { subjects: subj } : {}) };
     const d = decide(spec, answer);
     if ("ask" in d) return d;
     if (!d.yes) {
@@ -739,7 +753,7 @@ const INTERNAL: Record<string, Handler> = {
     const spec: AskSpec = {
       kind: "choose_yes_no",
       player: (step.asker as PlayerId | undefined) ?? ex.env.controller,
-      prompt: step.prompt!,
+      prompt: namePlayerTarget(r, ex, step.prompt!),
       options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }],
       min: 1,
       max: 1,

@@ -216,8 +216,24 @@ function withAskingSource(r: Run, spec: AskSpec, ctx: Pending["ctx"]): AskSpec {
   return { ...spec, prompt: { ...p, title, instruction, source: { ...p.source, card, ...(ability && !p.source?.ability ? { ability } : {}) } } };
 }
 
+/** Options of one decision that carry the same label (two "Foundry Inspector" cards in different graveyards) get the owner and zone appended: "Foundry Inspector (Aminatou's graveyard)". */
+export function disambiguateOptions(r: Run, spec: AskSpec): AskSpec {
+  const counts = new Map<string, number>();
+  for (const o of spec.options) counts.set(o.label, (counts.get(o.label) ?? 0) + 1);
+  if (![...counts.values()].some((n) => n > 1)) return spec;
+  const where = (id: string): string | undefined => {
+    const o = r.s.objects[id];
+    if (!o) return undefined;
+    const who = label(r, o.zone === "battlefield" ? o.controller : o.owner);
+    return o.zone === "battlefield" ? `${who} controls` : o.zone === "stack" ? `on the stack, ${who}` : `${who}'s ${o.zone}`;
+  };
+  const options = spec.options.map((o) => { const w = (counts.get(o.label) ?? 0) > 1 ? where(o.id) : undefined; return w ? { ...o, label: `${o.label} (${w})` } : o; });
+  // still identical after adding owner and zone: leave the labels alone
+  return options.some((o, i) => o !== spec.options[i]) ? { ...spec, options } : spec;
+}
+
 function setPending(r: Run, spec: AskSpec, ctx: Pending["ctx"], cancellable = false): void {
-  spec = withAskingSource(r, spec, ctx);
+  spec = withAskingSource(r, disambiguateOptions(r, spec), ctx);
   r.s.priority = null;
   r.s.pending = { ...spec, id: `d${++r.s.decisionSeq}`, ctx, cancellable };
 }

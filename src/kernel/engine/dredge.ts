@@ -4,6 +4,7 @@
 // policy that picks the first option never dredges.
 import { NeedAsk, moveObject, player, printedAbilities, takeAnswer, tryObj, label, emit, type Run } from "./core";
 import type { ObjId, PlayerId } from "./types";
+import type { Prompt } from "../schema";
 
 const dredgeN = (r: Run, id: ObjId): number | undefined => {
   const o = tryObj(r, id);
@@ -12,6 +13,17 @@ const dredgeN = (r: Run, id: ObjId): number | undefined => {
   const n = Number(k?.keyword?.param);
   return Number.isFinite(n) && n > 0 ? n : undefined;
 };
+
+/** The dredge card(s) in the graveyard are the source of the question (the draw that triggers it can come from any card). */
+function dredgePrompt(r: Run, cands: ObjId[]): Prompt {
+  const names = [...new Set(cands.map((id) => tryObj(r, id)?.cardName).filter((n): n is string => !!n))];
+  const list = cands.map((id) => `${label(r, id)} (dredge ${dredgeN(r, id)})`).join(", ");
+  return {
+    title: names.length === 1 ? `${names[0]}: dredge?` : "Dredge?",
+    instruction: `You would draw a card. You may instead mill cards equal to the dredge number of a card in your graveyard (${list}) and return that card to your hand.`,
+    ...(names.length === 1 ? { source: { card: names[0] } } : {})
+  };
+}
 
 /** true = a dredge happened instead of the draw */
 export function offerDredge(r: Run, pid: PlayerId): boolean {
@@ -22,7 +34,7 @@ export function offerDredge(r: Run, pid: PlayerId): boolean {
   if (given === undefined) {
     throw new NeedAsk({
       kind: "choose_option", player: pid,
-      prompt: { title: "Dredge?", instruction: "You would draw a card. You may instead mill cards equal to a dredge number and return that card from your graveyard to your hand." },
+      prompt: dredgePrompt(r, cands),
       options: [{ id: "draw", label: "Draw normally" }, ...cands.map((id) => ({ id, label: `Dredge ${dredgeN(r, id)}: ${label(r, id)}` }))], min: 1, max: 1
     });
   }

@@ -53,7 +53,7 @@ export class HumanPlayer {
     if (this.samePos >= 6) return "stuck";
     const fallback = this.samePos >= 2; // the last tries did not move the game: take the plain way out
     if (s.pending) return this.pending(fallback);
-    if (c.declaration()) return this.declare(fallback);
+    if (c.declaration()) return c.paying() ? this.pay(fallback) : this.declare(fallback); // a refused declaration with an attack / block tax keeps its banner up
     if (c.manaChoice()) { const k = (c.manaChoice()!.choices as unknown as string[])[0]; c.chooseMana(k); return "acted"; }
     return this.window(fallback);
   }
@@ -130,6 +130,12 @@ export class HumanPlayer {
     let pick = c.boardPick();
     if (!pick) return "waiting";
     if (fallback || this.chance(0.06)) { pick.onCancel?.(); return "acted"; }
+    if (/^Tap sources for the tax/.test(pick.summary)) {
+      // the attack / block tax banner: like a player, click glowing sources until the pool covers the tax (the first tries tap a couple, later ones more), then "Declare again"
+      const want = 2 + 2 * Math.min(this.samePos, 4);
+      for (const id of pick.legalCardIds.slice(0, want)) { pick.onToggleCard(id); const mc = c.manaChoice(); if (mc) c.chooseMana((mc.choices as unknown as string[])[0]); pick = c.boardPick() ?? pick; }
+      pick.onConfirm(); return "acted";
+    }
     if (/^Suggested/.test(pick.summary) && pick.canConfirm) { pick.onConfirm(); return "acted"; }
     if (/^No automatic suggestion/.test(pick.summary)) {
       // tap the glowing sources one by one, like clicking them

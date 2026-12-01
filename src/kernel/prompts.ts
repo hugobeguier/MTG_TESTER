@@ -329,7 +329,7 @@ export function describeTarget(t: TargetSpec): string {
   if (t.what === "player") noun = multi ? "players" : "player";
   else if (t.what === "any") noun = "any target";
   else noun = describeFilter(t.filter ?? {}, { plural: multi, skipAnother: true });
-  if (t.what === "any") return `${countPhrase(min, max)}${another}${multi ? "targets" : "target"}`.trim();
+  if (t.what === "any") return `${countPhrase(min, max)}${another}${multi ? "targets" : another ? "target" : "any target"}`.trim(); // "Choose any target." (a bare "target" has lost its noun)
   if (t.perOpponent) return `${countPhrase(min, max)}${another}target ${noun} (one choice for each opponent)`.trim();
   return `${countPhrase(min, max)}${another}target ${noun}`.trim();
 }
@@ -560,6 +560,20 @@ export function promptForReplacement(name: string, r: NonNullable<Ability["repla
     const extra = copy.addAbility ? " (with the extra ability it lists)" : "";
     return { title: `${name}: enter as a copy?`, instruction: `Do you want ${name} to enter as a copy of ${withArticle(noun)}${own}${extra}? If you do, you choose which one as it enters.`, yesLabel: `Copy ${withArticle(noun)}`, noLabel: "Enter as itself" };
   }
+  // "as it enters, you may have it become a copy of a creature ... except it has haste": say what the choice does
+  const selfCopy = steps.find((st) => st.kind === "copy" && !st.asEnters && (st.target === "self" || st.target === undefined) && (st.of ?? st.what) && typeof (st.of ?? st.what) === "object");
+  if (selfCopy && r.event === "would_enter") {
+    const of = (selfCopy.of ?? selfCopy.what) as ObjectFilter;
+    const noun = describeFilter({ ...of, controller: undefined, zone: undefined });
+    const own = of.controller === "you" ? " you control" : of.controller === "opponent" ? " an opponent controls" : of.zone === "battlefield" || of.zone === undefined ? " on the battlefield" : "";
+    const grant = Array.isArray(selfCopy.exceptGrant) && selfCopy.exceptGrant.length ? `, except it has ${(selfCopy.exceptGrant as string[]).join(" and ")}` : "";
+    const dur = describeDuration(selfCopy.duration);
+    return { title: `${name}: enter as a copy?`, instruction: `Do you want ${name} to enter as a copy of ${withArticle(noun)}${own}${dur}${grant}? If you do, you choose which one as it enters.`, yesLabel: `Copy ${withArticle(noun)}`, noLabel: "Enter as itself" };
+  }
+  if (r.result.mode !== "prevent" && r.result.mode !== "modify" && steps.length && !steps.some((st) => st.kind === "copy")) {
+    const subj = r.subject === undefined ? name : typeof r.subject === "string" ? playerName(r.subject) : withArticle(describeFilter(r.subject));
+    return { title: `${name}: optional`, instruction: `Do you want to ${steps.map((st) => describeStep(st)).join(", then ")}${r.result.mode === "instead" ? " instead" : " as well"}? (${subj} would ${r.event.replace(/^would_/, "").replace(/_/g, " ")}.)` };
+  }
   return { title: `${name}: optional`, instruction: `Do you want to apply this replacement? ${describeReplacement(r)}.` };
 }
 
@@ -648,7 +662,7 @@ export function generatePrompts(card: Card, cardName: string): Card {
  * "Do you want to shuffle?" and the vague "apply this replacement" question. Applied when a draft is loaded (draftLookup / packLookup) and after generatePrompts.
  */
 export function polishCard(card: Card, cardName: string): Card {
-  const abilities = card.abilities.map((a) => (a.replacement?.optional && a.replacement.prompt && /Do you want to apply this replacement[?]$/.test(a.replacement.prompt.instruction) ? { ...a, replacement: { ...a.replacement, prompt: withSource(promptForReplacement(cardName, a.replacement), cardName, a.id) } } : a));
+  const abilities = card.abilities.map((a) => (a.replacement?.optional && a.replacement.prompt && /^Do you want to apply this replacement[?]/.test(a.replacement.prompt.instruction) ? { ...a, replacement: { ...a.replacement, prompt: withSource(promptForReplacement(cardName, a.replacement), cardName, a.id) } } : a));
   return withCardName(cardName, () => polishPrompts(abilities.every((a, i) => a === card.abilities[i]) ? card : { ...card, abilities }, cardName));
 }
 
@@ -662,6 +676,7 @@ function polishPrompts<T>(node: T, cardName: string): T {
   for (const [k, v] of Object.entries(o)) out[k] = polishPrompts(v, cardName);
   if (typeof out.title === "string" && typeof out.instruction === "string") {
     if (out.instruction === "Do you want to shuffle?") { const p = promptForMay(cardName, "shuffle"); out.title = p.title; out.instruction = p.instruction; out.yesLabel ??= p.yesLabel; out.noLabel ??= p.noLabel; } // a bare question stored by an older generator
+    if (out.instruction === "Choose target.") out.instruction = "Choose any target."; // the noun an older generator dropped for an "any target" spec
     out.title = fixArticles(out.title as string);
     out.instruction = fixArticles((out.instruction as string).replace(/, put it onto the library, then shuffle\b/g, ", then shuffle and put it on top of your library").replace(/, put it onto the library\b/g, ", put it on top of your library"));
   }
@@ -691,7 +706,7 @@ function generatePromptsFor(card: Card, cardName: string): Card {
     if (a.replacement) {
       const r = a.replacement;
       const result = "steps" in r.result ? { ...r.result, steps: stepList(cardName, r.result.steps, abilityTargets, a.id) } : r.result;
-      out.replacement = { ...r, result, prompt: r.optional && (!r.prompt || /Do you want to apply this replacement[?]$/.test(r.prompt.instruction)) ? withSource(promptForReplacement(cardName, r), cardName, a.id) : r.prompt };
+      out.replacement = { ...r, result, prompt: r.optional && (!r.prompt || /^Do you want to apply this replacement[?]/.test(r.prompt.instruction)) ? withSource(promptForReplacement(cardName, r), cardName, a.id) : r.prompt };
     }
     if (a.costs) {
       out.costs = a.costs.map((c) => {
