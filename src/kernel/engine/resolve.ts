@@ -100,8 +100,9 @@ function runAction(state: GameState, action: Action, ctx: EngineContext, answers
     if (e instanceof LoopDetected) {
       const s = structuredClone(state);
       s.pending = null; s.priority = null;
-      s.gameOver = { draw: true, reason: "loop detected: a mandatory loop never ends, the game is a draw (rule 722)" };
-      return { state: s, events: [{ type: "loop_detected", seq: 0, message: e.message }], error: { code: "loop_detected", message: e.message } };
+      s.gameOver = { draw: true, reason: "Mandatory infinite loop: the game is a draw (CR 104.4b)" };
+      s.loopWatch = undefined;
+      return { state: s, events: [{ type: "loop_detected", seq: 0, message: `Mandatory infinite loop: the game is a draw (CR 104.4b). ${e.message}` }, { type: "game_over", seq: 1, draw: true, reason: s.gameOver.reason }], error: { code: "loop_detected", message: e.message } };
     }
     throw e;
   }
@@ -128,6 +129,7 @@ function dispatch(r: Run, a: Action): void {
   const p = r.s.players.find((x) => x.id === a.player);
   if (!p) throw new Reject("unknown_object", `unknown player ${a.player}`);
   if (p.hasLost) throw new Reject("game_over", `${a.player} has lost the game`);
+  if (a.type !== "passPriority" && !(a.type === "answerDecision" && vacuousOrder(r.s.pending))) r.s.loopWatch = undefined; // somebody did something: a loop must run on passes alone
   if (a.type === "answerDecision") return answer(r, a);
   if (a.type === "sandboxMode") return runSandbox(r, a, { castSpell, finish }); // the host's switch works even while a decision is open
   if (a.type !== "activateAbility" && a.type !== "untapForMana" && a.type !== "setBatchMarker") clearManaTaps(r); // anything but a mana tap (or its take-back) closes every take-back window
@@ -1320,13 +1322,42 @@ function playLand(r: Run, a: Extract<Action, { type: "playLand" }>): void {
 
 // ================================================================ priority / stack / turn structure
 
+/** Rounds of net stack growth, with nobody acting, after which a mandatory loop is declared (a finite chain this deep and still growing is not a thing in Magic). */
+const LOOP_GROWTH_ROUNDS = 150;
+/** A loop that has run at least LOOP_BOARD_MIN_ROUNDS rounds and put this many permanents on the battlefield ends sooner (an exponential loop would otherwise bury the table). */
+const LOOP_BOARD_CAP = 2500, LOOP_BOARD_MIN_ROUNDS = 12;
+
+/**
+ * Mandatory infinite loop detection (CR 104.4b: a loop of mandatory actions that no player can stop is a draw; 726.4).
+ * Called before each stack resolution. Every player had the chance to respond in each of these rounds (each resolution needs all passes), and any
+ * action by a player (cast, activate, play land, a real decision) resets the watch, so a loop only counts while everybody just passes. A merely HUGE
+ * finite resolution (Scute Swarm x800 batched into one item) is a single round, so it never counts; a loop must keep the stack growing round after round.
+ */
+function watchLoop(r: Run): void {
+  const w = r.s.stack.reduce((a, x) => a + (x.count ?? 1), 0);
+  const lw = r.s.loopWatch;
+  if (!lw) { r.s.loopWatch = { n: 0, low: w, last: w }; return; }
+  if (w < lw.low) { r.s.loopWatch = { n: 0, low: w, last: w }; return; }
+  if (w > lw.last) lw.n++;
+  lw.last = w;
+  if (lw.n >= LOOP_GROWTH_ROUNDS || (lw.n >= LOOP_BOARD_MIN_ROUNDS && r.s.battlefield.length >= LOOP_BOARD_CAP)) throw new LoopDetected(`a mandatory loop keeps growing the stack (${lw.n} rounds, ${w} abilities waiting) and nobody can stop it`);
+}
+
+/** True for an order_triggers question whose options are all the same trigger (same text, label and cause): answering it decides nothing. */
+function vacuousOrder(p: Pending | null): boolean {
+  if (!p || p.kind !== "order_triggers" || !p.options.length) return false;
+  const key = (o: DecisionOption) => `${o.label}|${o.text ?? ""}|${o.cause ?? ""}`;
+  return p.options.every((o) => key(o) === key(p.options[0]));
+}
+
 function passPriority(r: Run, pid: PlayerId, fast: boolean): void {
   r.s.passes.push(pid);
   const n = alive(r).length;
   if (r.s.passes.length < n) { r.s.priority = nextPlayer(r, pid).id; return; }
   for (;;) {
     r.s.passes = [];
-    if (r.s.stack.length === 0) { advanceStep(r); return; }
+    if (r.s.stack.length === 0) { r.s.loopWatch = undefined; advanceStep(r); return; }
+    watchLoop(r);
     resolveTop(r);
     if (r.s.pending || r.s.gameOver) return;
     if (!fast || r.s.stack.length === 0) return;
@@ -2066,7 +2097,9 @@ function scanTriggers(r: Run): void {
     // a permanent whose PRINTED abilities have no trigger for this event cannot have one after layer 6 either unless something in play grants abilities: skip its layer pass
     const mayGrant = abilityGrantsActive(r);
     const printedReacts = (ho: GameObject): boolean => rawPrintedAbilities(r, ho).some((a) => a.kind === "triggered" && !!a.trigger && triggerAlternatives(a.trigger).some((tr) => names.includes(tr.event)));
-    const holderAbilities = withCharsEpoch(r, () => holders.map((h) => { const ho = r.s.objects[h.id]; if (!ho) return undefined; if (!mayGrant && !h.lki && ho.zone === "battlefield" && !ho.faceDown && !ho.mutateStack && !printedReacts(ho)) return []; return abilitiesOf(r, ho); }));
+    // the matching loop stays inside the SAME memo: queueing a trigger changes nothing a characteristics pass reads, and without this every queued trigger (26 Archons x each Pegasus entering) re-derived the layers of the whole battlefield
+    withCharsEpoch(r, () => {
+    const holderAbilities = holders.map((h) => { const ho = r.s.objects[h.id]; if (!ho) return undefined; if (!mayGrant && !h.lki && ho.zone === "battlefield" && !ho.faceDown && !ho.mutateStack && !printedReacts(ho)) return []; return abilitiesOf(r, ho); });
     for (const [hi, h] of holders.entries()) {
       const o = r.s.objects[h.id];
       if (!o) continue;
@@ -2212,6 +2245,7 @@ function scanTriggers(r: Run): void {
         }
       }
     }
+    });
   }
 }
 

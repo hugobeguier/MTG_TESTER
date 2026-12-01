@@ -398,6 +398,12 @@ export interface GameState {
   priorityAfter: PlayerId | null;
   pending: Pending | null;
   gameOver: { winner?: PlayerId; draw?: boolean; reason: string } | null;
+  /**
+   * Mandatory-loop watch (CR 104.4b / 726.4): over consecutive stack resolutions in which nobody did anything (only priority passes, no decision beyond a
+   * meaningless trigger order), `n` counts the rounds in which the stack GREW (total triggers, counting batches), `low` is the smallest stack seen, `last` the
+   * previous size. Any player action, genuine decision or a shrink below `low` resets it; see passPriority.
+   */
+  loopWatch?: { n: number; low: number; last: number };
   /** every spell each player has cast this game, by name, in order (cast_same_name_before: Approach of the Second Sun) */
   castNames?: Record<PlayerId, string[]>;
   /** null outside the combat phase */

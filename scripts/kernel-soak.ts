@@ -253,6 +253,8 @@ function playGame(spec: Spec, beat?: (turn: number, actions: number) => void): G
     tm.checks += performance.now() - tChk;
   }
   if (!ks.gameOver && !reason) reason = total >= MAX_ACTIONS ? "step cap" : "stopped";
+  // a mandatory infinite loop ends the game as a draw (CR 104.4b, resolve.ts watchLoop): a rules outcome, not a hang; the pod and seed identify the game
+  if (ks.gameOver?.draw && /mandatory infinite loop/i.test(ks.gameOver.reason)) cc.add({ severity: "info", detector: "loop_draw", card: "(game)", turn: turnNo(), at: at(), message: `draw by mandatory infinite loop (pod: ${spec.decks.join(" vs ")}, seed ${spec.seed}): ${ks.gameOver.reason}; battlefield ${ks.state.battlefield.length} objects`, key: "loop_draw" });
   if (reason === "step cap") cc.add({ severity: "error", detector: "stall", card: "(engine)", turn: turnNo(), at: at(), message: `game still running after ${MAX_ACTIONS} actions (turn ${turnNo()})`, key: "step cap" });
 
   if (capFinding) {

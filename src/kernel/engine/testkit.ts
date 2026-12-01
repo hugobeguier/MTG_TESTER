@@ -170,7 +170,7 @@ export function table(playerIds: PlayerId[] = ["p1", "p2"], opts: { phase?: "upk
     lands(owner: PlayerId, name: string, n: number): ObjId[] { return Array.from({ length: n }, () => api.give(owner, name, "battlefield")); },
     do(action: Action): ResolveResult {
       const res = eng.resolve(state, action);
-      if (!res.error) state = res.state;
+      if (!res.error || res.error.code === "loop_detected") state = res.state; // a loop draw is a real outcome: the session keeps that state too
       return res;
     },
     ok(action: Action): ResolveResult {

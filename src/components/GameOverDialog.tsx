@@ -15,9 +15,10 @@ export function GameOverDialog({ session, gameStarting, setupMessage, onPlayAgai
       <article className="mana-choice-modal">
         <header>
           <p className="eyebrow">Game over</p>
-          <h2>{session.winnerSeatId ? `${session.seats.find((seat) => seat.id === session.winnerSeatId)?.name ?? "A player"} won!` : "The game ended with no winner."}</h2>
+          <h2>{session.winnerSeatId ? `${session.seats.find((seat) => seat.id === session.winnerSeatId)?.name ?? "A player"} won!` : session.drawn ? "Draw: no winner." : "The game ended with no winner."}</h2>
         </header>
-        <p>{session.seats.filter((seat) => seat.hasLost).map((seat) => `${seat.name}: ${seat.lossReason ?? "lost"}`).join(" · ")}</p>
+        {session.drawn ? <p>{session.endReason ?? "The game is a draw."}</p> : null}
+        <p>{session.drawn ? session.seats.map((seat) => `${seat.name}: draws`).join(" · ") : session.seats.filter((seat) => seat.hasLost).map((seat) => `${seat.name}: ${seat.lossReason ?? "lost"}`).join(" · ")}</p>
         {gameStarting ? (
           <p>Dealing new hands. Each AI seat decides its mulligan with its own model (and loads it first), so this can take a minute or two - the board changes when they are done.</p>
         ) : setupMessage ? (

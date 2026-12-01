@@ -543,6 +543,10 @@ export interface GameSession {
   createdAt: string;
   status: "lobby" | "deckbuilding" | "ready" | "playing" | "complete";
   winnerSeatId?: string;
+  /** the game ended in a draw (no winner, every player draws): a mandatory infinite loop (CR 104.4b), all players losing at once */
+  drawn?: boolean;
+  /** why the game ended when it was not a plain win (shown in the game-over dialog) */
+  endReason?: string;
   activePlayerId?: string;
   phase: string;
   turn: number;
