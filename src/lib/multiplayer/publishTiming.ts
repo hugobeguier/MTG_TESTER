@@ -10,3 +10,15 @@ export function publishDelayMs(now: number, lastPublishStartedAt: number | undef
   if (lastPublishStartedAt === undefined) return PUBLISH_LEAD_MS;
   return Math.max(PUBLISH_LEAD_MS, lastPublishStartedAt + PUBLISH_MIN_INTERVAL_MS - now);
 }
+
+// A friend's own click is different from background churn (AI turns, timers): that friend is staring at the screen waiting for the answer, so the host
+// publishes THEIR snapshot right after running the intent, skipping the lead and the min interval above. Other guests and unrelated changes keep the throttle
+// (a long AI turn must not flood the relay). Only an immediate publish for the same guest within IMMEDIATE_COALESCE_MS of the previous one waits for the rest
+// of that window, so a burst of clicks arriving together becomes one or two snapshots instead of one per click.
+export const IMMEDIATE_COALESCE_MS = 15;
+
+/** Milliseconds to wait before an intent-caused publish for one guest (0 = now), given when that guest's previous intent-caused publish went out. */
+export function immediatePublishDelayMs(now: number, lastImmediateAt: number | undefined): number {
+  if (lastImmediateAt === undefined) return 0;
+  return Math.max(0, lastImmediateAt + IMMEDIATE_COALESCE_MS - now);
+}

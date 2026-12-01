@@ -1,8 +1,9 @@
 // Guest side of multiplayer: joins a room, holds the relay stream open (auto-reconnect with backoff; the relay replays the last snapshot) and exposes
 // the latest snapshot. State transitions are the pure guestReducer in src/lib/multiplayer/connectionState.ts.
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import { latencyProbe } from "@/lib/multiplayer/latencyProbe";
 import { guestReducer, initialGuestState, reconnectDelayMs, type GuestState } from "@/lib/multiplayer/connectionState";
-import { POLL_INTERVAL_MS, STREAM_OPEN_TIMEOUT_MS, chooseTransport, diagnosticsReducer, forcePollRequested, initialDiagnostics, type GuestDiagnostics } from "@/lib/multiplayer/guestTransport";
+import { POLL_INTERVAL_MS, STREAM_OPEN_TIMEOUT_MS, chooseTransport, createIntentSender, diagnosticsReducer, forcePollRequested, initialDiagnostics, type GuestDiagnostics } from "@/lib/multiplayer/guestTransport";
 import type { GuestEvent } from "@/lib/multiplayer/protocol";
 import { isLobbyMessage } from "@/lib/multiplayer/lobby";
 import { isMpSnapshot } from "@/lib/multiplayer/snapshot";
@@ -77,7 +78,7 @@ export function useMpGuest(): MpGuestApi {
       diagDispatch({ type: "event", now: Date.now() });
       if (event.type === "welcome") dispatch({ type: "welcome", seatId: event.seatId, roomCode: event.roomCode });
       else if (event.type === "snapshot" && isLobbyMessage(event.snapshot)) dispatch({ type: "lobby", message: event.snapshot });
-      else if (event.type === "snapshot" && isKernelSnapshot(event.snapshot)) dispatch({ type: "kernel", rev: event.rev, snapshot: event.snapshot });
+      else if (event.type === "snapshot" && isKernelSnapshot(event.snapshot)) { latencyProbe.guestSnapshot(event.snapshot.ack?.seq); dispatch({ type: "kernel", rev: event.rev, snapshot: event.snapshot }); }
       else if (event.type === "snapshot" && isMpSnapshot(event.snapshot)) dispatch({ type: "snapshot", rev: event.rev, snapshot: event.snapshot });
       else if (event.type === "room_closed") {
         stop();
@@ -229,37 +230,34 @@ export function useMpGuest(): MpGuestApi {
     dispatch({ type: "room_closed" });
   }, [stop]);
 
-  // Intents leave ONE AT A TIME, in click order: the host drops an intent whose clientSeq is not newer than the last one it ran, so two parallel POSTs that
-  // overtake each other (toggle card A, toggle card B, Confirm) would lose clicks. A transient failure (network blip, host stream reconnecting, rate limit) is retried.
-  const sendChain = useRef<Promise<unknown>>(Promise.resolve());
+  // Intents leave one at a time in click order (createIntentSender, lib/multiplayer/guestTransport.ts: why it is not pipelined). A transient failure (network
+  // blip, host stream reconnecting, rate limit) is retried. The latency probe (lib/multiplayer/latencyProbe.ts, off by default) times each stage.
+  const senderRef = useRef<ReturnType<typeof createIntentSender> | undefined>(undefined);
   const sendIntent = useCallback((name: string, args: unknown[]): Promise<string | undefined> => {
-    const clientSeq = ++seqRef.current;
-    const once = async (): Promise<{ error?: string; retry: boolean }> => {
-      const token = tokenRef.current;
-      if (!token) return { error: "Not connected.", retry: false };
-      try {
-        const res = await fetch("/api/mp/intent", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ name, args, clientSeq })
-        });
-        if (res.ok) return { retry: false };
-        const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        return { error: body?.error ?? `Request failed (HTTP ${res.status})`, retry: res.status === 409 || res.status === 429 || res.status >= 500 };
-      } catch {
-        return { error: "Could not reach the host.", retry: true };
-      }
-    };
-    const run = async (): Promise<string | undefined> => {
-      let last: { error?: string; retry: boolean } = { retry: true };
-      for (let attempt = 0; attempt < 4 && last.retry; attempt++) {
-        if (attempt) await new Promise((r) => setTimeout(r, 250 * attempt));
-        last = await once();
-      }
-      return last.error;
-    };
-    const result = sendChain.current.then(run, run);
-    sendChain.current = result.catch(() => undefined);
+    if (!senderRef.current) {
+      senderRef.current = createIntentSender({
+        nextSeq: () => ++seqRef.current,
+        hooks: { sent: (seq) => latencyProbe.guestSent(seq), posted: (seq) => latencyProbe.guestPosted(seq) },
+        deliver: async (intentName, intentArgs, clientSeq) => {
+          const token = tokenRef.current;
+          if (!token) return { error: "Not connected.", retry: false };
+          try {
+            const res = await fetch("/api/mp/intent", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ name: intentName, args: intentArgs, clientSeq })
+            });
+            if (res.ok) return { retry: false };
+            const body = (await res.json().catch(() => null)) as { error?: string } | null;
+            return { error: body?.error ?? `Request failed (HTTP ${res.status})`, retry: res.status === 409 || res.status === 429 || res.status >= 500 };
+          } catch {
+            return { error: "Could not reach the host.", retry: true };
+          }
+        }
+      });
+    }
+    const result = senderRef.current(name, args);
+    latencyProbe.guestClick(seqRef.current, name); // the seq createIntentSender just took (same tick)
     return result;
   }, []);
 

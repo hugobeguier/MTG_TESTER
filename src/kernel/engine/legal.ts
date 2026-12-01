@@ -426,3 +426,16 @@ function viewIn(r: Run, id: ObjId): ObjectView {
     ...(loyalty !== undefined ? { loyalty } : {})
   };
 }
+
+/**
+ * The player's mana taps that can still be taken back (the same ones `legalActions(..., { untap: true })` lists as `untapForMana`), without enumerating every other
+ * action: a friend's table snapshot carries them so a click on "my permanent that I just tapped" can show the untap at once.
+ */
+export function takeBackTaps(state: GameState, player: PlayerId, ctx: EngineContext): Array<{ source: ObjId; colors: string[] }> {
+  const me = state.players.find((p) => p.id === player);
+  if (!me?.manaTaps?.length || me.hasLost || state.gameOver || state.pending || state.combat?.expect || state.priority !== player) return [];
+  const r = makeRun(state, ctx);
+  return me.manaTaps
+    .filter((t) => !untapForManaProblem(r, { type: "untapForMana", player, permanentId: t.source }))
+    .map((t) => ({ source: t.source, colors: [...t.colors] }));
+}

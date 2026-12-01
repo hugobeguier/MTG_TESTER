@@ -74,6 +74,8 @@ export interface KernelSeatUi {
   manaChoice?: { cardName: string; choices: never[]; hints: Record<string, string> };
   commanderCast: { castable: boolean; cardId?: string; reason?: string };
   cardActions: Record<string, CardAction[]>;
+  /** my mana taps that can still be taken back right now (a click on that permanent untaps it): lets the friend's table show the untap at once */
+  takeBack?: Array<{ cardId: string; colors: string[] }>;
   selectedCanRespond: boolean;
   selectedCardId?: string;
   inspectedCard?: VisibleCard;
@@ -112,12 +114,13 @@ export function buildSeatUi(c: KernelGameController, host?: { thinking?: string 
   const degraded = c.degradedWhy();
   const art = c.decisionSourceArt();
   const explain = c.priorityExplain();
+  const takeBack = c.ks.takeBackTaps(c.human);
   return {
     ...(explain ? { priorityExplain: explain } : {}),
     human: c.human, ...(thinking ? { thinking } : {}), ...(degraded ? { degraded } : {}), phase: c.turnPhase(),
     ...(boardPick ? { boardPick } : {}), handHints: c.handHints(), paying: c.paying(), stackFeed: c.stackFeed(), stops: c.stops(),
     yielding: c.isYielding(), holdArmed: c.isHoldArmed(), ...(mana ? { manaChoice: mana } : {}), commanderCast: c.commanderCast(), cardActions,
     selectedCanRespond: c.selectedCanRespond(), ...(c.selectedCardId ? { selectedCardId: c.selectedCardId } : {}), ...(c.inspectedCard ? { inspectedCard: c.inspectedCard } : {}),
-    combat, ...(art ? { sourceArt: art } : {})
+    combat, ...(art ? { sourceArt: art } : {}), ...(takeBack.length ? { takeBack } : {})
   };
 }

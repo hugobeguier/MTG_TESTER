@@ -9,7 +9,8 @@ import { hostGameStore, hostStatusStore } from "@/lib/multiplayer/hostStatusStor
 import type { HostEvent } from "@/lib/multiplayer/protocol";
 import { buildSnapshot, snapshotFingerprint, type SnapshotInput } from "@/lib/multiplayer/snapshot";
 import { backgroundTimers } from "@/lib/multiplayer/backgroundTimer";
-import { publishDelayMs } from "@/lib/multiplayer/publishTiming";
+import { latencyProbe } from "@/lib/multiplayer/latencyProbe";
+import { immediatePublishDelayMs, publishDelayMs } from "@/lib/multiplayer/publishTiming";
 import { seatForSlot } from "@/lib/multiplayer/seatMap";
 import { SPECTATOR_VIEWER } from "@/lib/multiplayer/view";
 import type { GameContext } from "./context";
@@ -121,11 +122,21 @@ export function useMpHost(ctx: GameContext, config: MpHostConfig): HostState {
         const { ctx: live, hostName: name, guestSlots, enabled: on, kernelGroup: kg } = latestRef.current;
         if (!token || !on || !guestSlots.includes(slot) || live.mode !== "game") return;
         if (kg) { // kernel game: this guest's seat view (or the spectator view); the ticking countdown is left out of the fingerprint (its key is in)
+          const buildStart = latencyProbe.stamp();
           const snap = kg.snapshotFor(slot);
+          const builtAt = latencyProbe.stamp();
           const gate = gateFor(slot);
           const rev = gate.admit(JSON.stringify({ ...snap, timer: kg.timerKey() }));
           if (rev === undefined) continue;
-          try { await post("/api/mp/publish", token, { toSeatId: slot, snapshot: { ...snap, rev }, rev }); } catch (e) { gate.failed(); dispatch({ type: "error", message: `Publish failed: ${e instanceof Error ? e.message : String(e)}` }); }
+          const body = { toSeatId: slot, snapshot: { ...snap, rev }, rev };
+          const ackSeq = snap.ack?.seq;
+          let postStart = 0;
+          if (latencyProbe.enabled) { // opt-in timing (lib/multiplayer/latencyProbe.ts): the fingerprint stringify above is part of "stringify"
+            const stringified = latencyProbe.stamp();
+            latencyProbe.hostBuilt(slot, ackSeq, { startAt: buildStart, buildMs: builtAt - buildStart, stringifyMs: stringified - builtAt });
+            postStart = stringified;
+          }
+          try { await post("/api/mp/publish", token, body); if (latencyProbe.enabled) latencyProbe.hostPublished(slot, ackSeq, { startAt: postStart, doneAt: latencyProbe.stamp(), bytes: JSON.stringify(body).length }); } catch (e) { gate.failed(); dispatch({ type: "error", message: `Publish failed: ${e instanceof Error ? e.message : String(e)}` }); }
           continue;
         }
         // The (costly) game read is shared by all slots of one render.
@@ -159,6 +170,22 @@ export function useMpHost(ctx: GameContext, config: MpHostConfig): HostState {
     lastPublishAtRef.current = Date.now();
     inputCacheRef.current = undefined;
     for (const slot of latestRef.current.guestSlots) void publishSlot(slot);
+  }
+
+  // A friend's own click: publish THAT friend's snapshot right away (publishTiming.ts), the throttle stays for everything else.
+  const lastImmediateRef = useRef(new Map<string, number>());
+  const immediateTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  function publishAfterIntent(slot: string) {
+    if (immediateTimersRef.current.has(slot)) return; // a (minimally delayed) one is already on its way and reads the newest state
+    const go = () => {
+      immediateTimersRef.current.delete(slot);
+      lastImmediateRef.current.set(slot, Date.now());
+      inputCacheRef.current = undefined;
+      void publishSlot(slot);
+    };
+    const wait = immediatePublishDelayMs(Date.now(), lastImmediateRef.current.get(slot));
+    if (wait <= 0) go();
+    else immediateTimersRef.current.set(slot, backgroundTimers().setT(go, wait));
   }
 
   function schedule() {
@@ -197,7 +224,13 @@ export function useMpHost(ctx: GameContext, config: MpHostConfig): HostState {
               const kg = latestRef.current.kernelGroup;
               if (kg) { // kernel game: only newer clientSeqs run, as the sender's seat
                 const last = kernelSeqRef.current.get(event.fromSeatId);
-                if (last === undefined || event.clientSeq > last) { kernelSeqRef.current.set(event.fromSeatId, event.clientSeq); kg.handleIntent(event.fromSeatId, event.name, event.args, event.clientSeq); }
+                if (last === undefined || event.clientSeq > last) {
+                  kernelSeqRef.current.set(event.fromSeatId, event.clientSeq);
+                  latencyProbe.hostArrived(event.clientSeq, event.fromSeatId, event.name);
+                  kg.handleIntent(event.fromSeatId, event.name, event.args, event.clientSeq);
+                  latencyProbe.hostHandled(event.clientSeq, event.fromSeatId);
+                  publishAfterIntent(event.fromSeatId);
+                }
               } else gameIntentRef.current?.(event); // game intents (opening hand, later priority/stack/...)
             }
             if (event.type === "guest_joined") gateFor(event.seatId).force();
@@ -220,6 +253,8 @@ export function useMpHost(ctx: GameContext, config: MpHostConfig): HostState {
       source?.close();
       if (timerRef.current) backgroundTimers().clearT(timerRef.current);
       timerRef.current = undefined;
+      for (const t of immediateTimersRef.current.values()) backgroundTimers().clearT(t);
+      immediateTimersRef.current.clear();
       const token = tokenRef.current;
       tokenRef.current = null;
       if (token) void post("/api/mp/close", token, {}, true).catch(() => {});

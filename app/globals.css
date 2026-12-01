@@ -3083,3 +3083,6 @@ ol {
 .deck-draft-validation.ok { color: var(--green); }
 .deck-draft-validation.bad { color: var(--red); }
 .deck-draft-warnings { color: #f0b26b; margin: 0; padding-left: 1.1rem; }
+
+/* friend's table: a clicked button that waits for the host's answer (RemoteKernelTable adds .mp-pending for up to 1 s or until the next snapshot) */
+button.mp-pending { cursor: progress; filter: brightness(0.85); opacity: 0.75; transition: opacity 0.1s; }

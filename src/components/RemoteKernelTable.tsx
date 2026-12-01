@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { KernelSeatSnapshot } from "@/lib/multiplayer/kernelSnapshot";
 import { KernelGameTable } from "./KernelGameTable";
 import { KernelTimerBar } from "./KernelTimerBar";
+import { latencyProbe } from "@/lib/multiplayer/latencyProbe";
 import { RemoteKernelSource, type KernelIntentSend } from "./game/remoteKernelSource";
 
 export function RemoteKernelTable({ snapshot, send, lastSeq, onLeave }: { snapshot: KernelSeatSnapshot; send: KernelIntentSend; lastSeq?: () => number; onLeave: () => void }) {
@@ -17,6 +18,30 @@ export function RemoteKernelTable({ snapshot, send, lastSeq, onLeave }: { snapsh
     applied.current = snapshot;
     source.apply(snapshot);
   }, [snapshot, source]);
+
+  // Latency probe (off by default, lib/multiplayer/latencyProbe.ts): the table re-rendered this snapshot -> after the next paint, close the intents it acknowledges.
+  const ackSeq = snapshot.ack?.seq;
+  useEffect(() => {
+    if (!latencyProbe.enabled) return;
+    const raf = requestAnimationFrame(() => latencyProbe.guestRendered(ackSeq));
+    return () => cancelAnimationFrame(raf);
+  }, [snapshot, ackSeq]);
+
+  // A clicked button that only the host can answer (cast, pass, confirm, ...) shows a subtle "sent ..." state until the next snapshot arrives or 1 s passed, so a click never looks dead.
+  const pendingRef = useRef<Set<HTMLElement>>(new Set());
+  const clearPending = () => { for (const el of pendingRef.current) el.classList.remove("mp-pending"); pendingRef.current.clear(); };
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const btn = (e.target as HTMLElement | null)?.closest?.("button") as HTMLButtonElement | null;
+      if (!btn || btn.disabled || source.spectator) return;
+      btn.classList.add("mp-pending");
+      pendingRef.current.add(btn);
+      setTimeout(() => { btn.classList.remove("mp-pending"); pendingRef.current.delete(btn); }, 1000);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => { document.removeEventListener("click", onClick, true); clearPending(); };
+  }, [source]);
+  useEffect(() => { clearPending(); }, [snapshot]);
 
   const names = new Map(snapshot.view.table.session.seats.map((seat) => [seat.id, seat.name]));
   const timer = snapshot.timer ? <KernelTimerBar key={snapshot.rev} wire={snapshot.timer} seatName={names.get(snapshot.timer.seat) ?? snapshot.timer.seat} /> : null;

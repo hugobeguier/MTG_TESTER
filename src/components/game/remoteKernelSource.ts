@@ -9,6 +9,8 @@ import type { KernelSeatSnapshot } from "@/lib/multiplayer/kernelSnapshot";
 import { relabelForGuest } from "@/lib/multiplayer/view";
 import { applyDragOverlay, DRAG_OVERLAY_TTL_MS, pruneDragOverlay, recordDrag, samePos, type DragOverlay } from "@/lib/multiplayer/dragOverlay";
 import type { Choice } from "@/kernel/engine/types";
+import { STOP_INTENTS } from "@/lib/multiplayer/optimisticTable";
+import { OptimisticLayer } from "./remoteKernelOptimistic";
 import { canConfirm, confirmLabel, selectionHint } from "./kernelDecisionView";
 import type { TableState } from "@/kernel/integration/tableState";
 import type { VisibleCard } from "@/lib/types";
@@ -62,12 +64,30 @@ export class RemoteKernelSource implements KernelTableSource {
     this.touch();
   }
 
+  // Local-first taps / attacker + blocker picks / stack counter / stop toggles (remoteKernelOptimistic.ts): shown at once, ended by the host's answer, snap back on refusal.
+  private opt = new OptimisticLayer();
+  private optTimer?: ReturnType<typeof setTimeout>;
+  private armOpt(): void {
+    if (this.optTimer) clearTimeout(this.optTimer);
+    const ms = this.opt.nextExpiryMs(Date.now());
+    this.optTimer = ms === undefined ? undefined : setTimeout(() => { this.optTimer = undefined; this.opt.prune(this.snap, this.human, Date.now()); this.armOpt(); this.touch(); }, ms);
+  }
+  /** show the click locally (`show`), send it as usual, then tie what was shown to the clientSeq it was sent with */
+  private local(show: () => boolean, name: string, args: unknown[]): void {
+    let shown = false;
+    try { shown = show(); } catch { shown = false; }
+    try { this.emit(name, args); } finally { if (shown) { this.opt.tag(this.lastSeq?.(), this.snap.ack?.seq); this.armOpt(); } else this.opt.discardFresh(); }
+    this.touch();
+  }
+
   /** the host published a newer snapshot (or the sender changed): show it */
   apply(snapshot: KernelSeatSnapshot): void {
     const keepPick = this.pickOverlay && (this.pickInFlight > 0 || snapshot.ack?.seq === this.pickOverlay.ackAtClick);
     this.snap = snapshot;
     this.overlay = {};
     this.pruneDrag();
+    this.opt.prune(snapshot, this.human, Date.now());
+    this.armOpt();
     if (!keepPick) this.dropOverlay();
     if (this.localRefusal && snapshot.ack && snapshot.ack.seq > 0) this.localRefusal = undefined; // a newer host answer replaces a delivery failure
     this.ver++;
@@ -100,15 +120,17 @@ export class RemoteKernelSource implements KernelTableSource {
   set inspectedCard(v: VisibleCard | undefined) { this.overlay.inspected = { v }; }
   get refusal(): { id: number; message: string } | undefined { return this.localRefusal ?? (this.snap.ack?.error ? { id: this.snap.ack.seq, message: this.snap.ack.error } : this.ui?.refusal); }
 
-  private shown?: { snap: KernelSeatSnapshot; drag: DragOverlay; table: TableState };
+  private shown?: { snap: KernelSeatSnapshot; drag: DragOverlay; optVer: number; table: TableState };
   /** the table UI treats the first human seat as "me": relabel so that is this friend's seat (a spectator watches from the first human's chair, hand hidden), as the legacy guest does */
   table = (): TableState => {
-    if (this.shown?.snap === this.snap && this.shown.drag === this.drag) return this.shown.table;
+    if (this.shown?.snap === this.snap && this.shown.drag === this.drag && this.shown.optVer === this.opt.ver) return this.shown.table;
     const t = this.snap.view.table;
     const me = this.human;
-    const base = me ? applyDragOverlay(t.session, me, this.drag) : t.session;
-    const table = me && base.seats.some((seat) => seat.id === me) ? { ...t, session: relabelForGuest(base, me) } : base === t.session ? t : { ...t, session: base };
-    this.shown = { snap: this.snap, drag: this.drag, table };
+    const dragged = me ? applyDragOverlay(t.session, me, this.drag) : t.session;
+    const local = me && this.opt.active ? this.opt.applyTable(dragged === t.session ? t : { ...t, session: dragged }, me) : dragged === t.session ? t : { ...t, session: dragged };
+    const base = local.session;
+    const table = me && base.seats.some((seat) => seat.id === me) ? { ...local, session: relabelForGuest(base, me) } : local;
+    this.shown = { snap: this.snap, drag: this.drag, optVer: this.opt.ver, table };
     return table;
   };
   thinkingSeat = (): string | undefined => this.ui?.thinking;
@@ -118,10 +140,11 @@ export class RemoteKernelSource implements KernelTableSource {
   paying = (): boolean => this.ui?.paying ?? false;
   stackFeed = (): StackFeedEntry[] => this.ui?.stackFeed ?? [];
   stackLogView = () => this.snap.stackLog;
-  stops = (): PriorityStopSettings => this.ui?.stops ?? DEFAULT_STOP_SETTINGS;
+  private stopsBase = () => ({ settings: this.ui?.stops ?? DEFAULT_STOP_SETTINGS, yielding: this.ui?.yielding ?? false, holdArmed: this.ui?.holdArmed ?? false });
+  stops = (): PriorityStopSettings => this.opt.stopsView(this.stopsBase()).settings;
   priorityExplain = (): PriorityExplain | undefined => this.ui?.priorityExplain;
-  isYielding = (): boolean => this.ui?.yielding ?? false;
-  isHoldArmed = (): boolean => this.ui?.holdArmed ?? false;
+  isYielding = (): boolean => this.opt.stopsView(this.stopsBase()).yielding;
+  isHoldArmed = (): boolean => this.opt.stopsView(this.stopsBase()).holdArmed;
   manaChoice = () => this.ui?.manaChoice;
   commanderCast = (): { castable: boolean; cardId?: string; reason?: string } => this.ui?.commanderCast ?? { castable: false };
   cardActions = (cardId: string): CardAction[] => this.ui?.cardActions[cardId] ?? [];
@@ -180,8 +203,8 @@ export class RemoteKernelSource implements KernelTableSource {
   combatProps = (): Record<string, unknown> => {
     const combat = { ...(this.ui?.combat ?? {}) };
     const stack = combat.inspectedStack as { count: number; chosen: number | undefined } | undefined;
-    if (stack) combat.inspectedStack = { ...stack, onChange: (n: number | undefined) => this.emit("setStackChosen", [n]) };
-    return combat;
+    if (stack) combat.inspectedStack = { ...stack, onChange: (n: number | undefined) => this.local(() => this.opt.setStackChosen(this.snap, n, Date.now()), "setStackChosen", [n]) };
+    return this.opt.active ? this.opt.applyCombat(combat) : combat;
   };
 
   doOption = (id: string): boolean => { this.closeInspect(); this.emit("legalAction", [id]); return true; };
@@ -199,6 +222,16 @@ export class RemoteKernelSource implements KernelTableSource {
       props[name] = (...args: unknown[]) => {
         if (this.spectator) return;
         if (name === "onSelectHandCard") { const id = String(idOf(args[0])); this.selectedCardId = this.selectedCardId === id ? undefined : id; this.touch(); this.emit(name, [id]); return; }
+        const now = Date.now();
+        if (STOP_INTENTS.has(name)) { this.local(() => this.opt.stopIntent(this.snap, name, args, now), name, args); return; }
+        if (name === "onTapForMana" && args[0] === this.human) { const id = String(args[1]); this.local(() => this.opt.tapMana(this.snap, this.human, id, now), name, args); return; }
+        if (name === "onToggleTapCard" && args[0] === this.human) { const id = String(args[1]); this.local(() => this.opt.tapMana(this.snap, this.human, id, now) || this.opt.untapMana(this.snap, this.human, id, now), name, args); return; }
+        if (name === "onDeclareAttack") { const id = String(args[0]); this.local(() => { const ok = this.opt.attack(this.snap, this.human, id, String(args[1] ?? ""), now); if (ok) this.inspectedCard = undefined; return ok; }, name, args); return; }
+        if (name === "onToggleBlocker") { const id = String(args[0]); this.local(() => this.opt.toggleBlocker(this.snap, id, now), name, args); return; }
+        if (name === "onInspectCard" && args[0] && typeof args[0] === "object") { // a click on my own permanent whose mana tap can be taken back untaps it on the host instead of inspecting it
+          const id = String(idOf(args[0]));
+          if (this.snap.ui?.takeBack?.some((t) => t.cardId === id)) { this.local(() => this.opt.untapMana(this.snap, this.human, id, now), name, [id]); return; }
+        }
         if (name === "onInspectCard") { this.inspectedCard = args[0] as VisibleCard; this.touch(); this.emit(name, [idOf(args[0])]); return; }
         if (name === "onCloseInspectCard") { this.closeInspect(); return; }
         if (name === "onMoveBattlefieldCard") { this.moveCard(args[0], args[1], args[2], args[3]); return; }

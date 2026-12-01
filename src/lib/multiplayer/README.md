@@ -93,3 +93,43 @@ Same lobby, relay and room as above; only the game engine behind the table chang
   a fresh 3:00 starts; every item that lands on the stack during the wait adds 15 s (capped at 5:00 total). AI seats and the host's own seat have no timer.
 * **Disconnect**: the relay replays the last snapshot to a reconnecting guest, `guest_joined` forces a fresh publish; while a friend's slot is disconnected
   their seat is paused (no automatic passes) and everyone sees "waiting for X"; the timer still runs, so the game moves on.
+
+## How to measure friend latency
+
+A friend's click travels guest -> relay -> host -> relay -> guest. `latencyProbe.ts` (stage math in `latency.ts`) times every stage, correlated by the intent's `clientSeq`.
+It is OFF by default (one flag check per call). Turn it on in the browser you want to measure, with any of: `localStorage.setItem("mtg-mp-timing", "1")` then reload,
+`?mptiming=1` on the page URL (`/mp/join?mptiming=1`, `/mp/host?mptiming=1`), or `window.__mpTiming = true` in the console (the older host-only flag).
+
+**On the friend's laptop** (`/mp/join`), each finished click prints one line in the console:
+`[mp-guest] #1733 onTapForMana: total=412 ms | queue=0 post=96 hostLoop=287 render=21`
+* `queue` - waited behind the friend's earlier clicks (intents leave one at a time, the next starts when the relay answered the previous POST).
+* `post` - the POST to the relay (friend -> relay round trip). This is the friend's network / the relay.
+* `hostLoop` - relay answered -> the snapshot carrying the answer arrived: the host applying the click + building + publishing + the relay pushing it back. Compare with the host's line.
+* `render` - snapshot arrived -> the table was re-rendered and painted (a slow laptop shows up here).
+* `total` - click -> painted. This is what the friend feels (optimistic taps / picks / drags show before this).
+`window.__mpTimings.table()` prints the last rows and the median / p95 / max of every stage; `window.__mpTimings.guest` / `.host` are the raw rows, `.summary()` the numbers.
+
+**On the host** (`/mp/host`), one line per friend click after its snapshot was published:
+`[mp-host] #1733 onTapForMana: total=61 ms | apply=3 debounce=0 build=14 stringify=9 publish=35 (48210 bytes)`
+* `apply` - the intent arrived on the host's SSE stream -> `handleIntent` finished (the game applying the click).
+* `debounce` - `handleIntent` finished -> the snapshot started building (about 0 now: a friend's own click publishes at once; a few ms when a publish to that friend was already in flight).
+* `build` / `stringify` - `snapshotFor` and the fingerprint `JSON.stringify` (the host CPU; large boards make these grow), `bytes` = the published snapshot size.
+* `publish` - the POST /api/mp/publish round trip (host -> relay).
+Guest and host clocks are different machines: never subtract a guest time from a host time. Read the guest's `hostLoop` and compare it with the host's `total` plus the relay hops
+(`hostLoop - hostTotal` is roughly relay -> host delivery of the intent plus relay -> guest delivery of the snapshot).
+
+Reading it: big `post` = friend's network or the relay; big `hostLoop` with a small host `total` = network between relay and the two browsers (or the host tab being throttled in the
+background); big host `build`/`stringify` = snapshot cost (see `bytes`); big `render` = the friend's laptop.
+
+## Local-first friend table, immediate publish
+
+* Friend side shows these before the host answers (`optimisticTable.ts`, `components/game/remoteKernelOptimistic.ts`, used by `RemoteKernelSource`): card drag (`dragOverlay.ts`),
+  tapping a PLAIN `{T}: Add ...` mana source (permanent + pool), the take-back of an unspent mana tap (the snapshot carries `ui.takeBack`), attacker picks ("Attack X" / "Do not attack"),
+  blocker picks before Confirm, the token-stack counter, board-pick selections, stop checkboxes / Full Control / Yield / Stop Next. The intent is ALWAYS sent too (the host's own state is what
+  Confirm uses). Each local value ends when the snapshot's `ack.seq` reaches that click's `clientSeq` (the host answered: a refusal snaps back and the toast says why), when the snapshot already
+  shows it, or after 3 s. Casting, non-mana abilities, passing priority, answering decisions and anything with a choice or a side effect are never shown locally: the clicked button just gets a
+  subtle `mp-pending` look until the next snapshot (max 1 s).
+* `publishTiming.ts`: a friend's own click publishes THAT friend's snapshot immediately after `handleIntent` (`publishAfterIntent` in `useMpHost.ts`; a second one within 15 ms for the same guest
+  waits out the rest of that window). Other guests and unrelated churn (AI turns, timers) keep the 40 ms lead / 120 ms min interval.
+* Guest intents stay strictly sequential (`createIntentSender` in `guestTransport.ts`): the host runs only intents with a newer `clientSeq`, so overtaking POSTs would lose clicks. The next POST
+  starts as soon as the relay answered the previous one, not when the host's snapshot returns.

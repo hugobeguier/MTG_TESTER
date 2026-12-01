@@ -8,7 +8,7 @@
 import { resolve } from "../engine/resolve";
 import { newGame, type PlayerSetup } from "../engine/setup";
 import { eventsFor, pendingFor, viewFor, type PlayerView } from "../engine/view";
-import { legalActions, type LegalAction, type LegalOptions } from "../engine/legal";
+import { legalActions, takeBackTaps, type LegalAction, type LegalOptions } from "../engine/legal";
 import type { Action, Choice, EngineContext, EngineError, GameEvent, GameState, ObjId, PendingView, PlayerId } from "../engine/types";
 import type { GameEvent as LogLine, GameSession, VisibleCard } from "../../lib/types";
 import { UnresolvedBridge, type BridgeContext } from "../unresolvedBridge";
@@ -221,6 +221,8 @@ export class KernelSession {
   recording(): { initialState: GameState; steps: readonly RecordedStep[]; seats: Record<PlayerId, SeatMeta> | undefined } { return { initialState: this.initial, steps: this.steps, seats: this.opts.seats }; }
   /** everything `player` may start now */
   legal(player: PlayerId, o?: LegalOptions): LegalAction[] { return legalActions(this.st, player, this.ctx, o); }
+  /** the mana taps `player` could take back right now, as table card ids (see engine/legal.ts takeBackTaps) */
+  takeBackTaps(player: PlayerId): Array<{ cardId: string; colors: string[] }> { return takeBackTaps(this.st, player, this.ctx).map((t) => ({ cardId: this.legacyIdOf(t.source) ?? t.source, colors: t.colors })); }
 
   // ------------------------------------------------------------------ acting
 
