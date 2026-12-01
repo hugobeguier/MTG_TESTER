@@ -1,9 +1,9 @@
 # src/components map
 
 * `AppFlow.tsx` - the `AppFlow()` component: now only glue + JSX (state and handlers live in `game/`, see below). Also re-exports engine symbols that tests import.
-* `SetupScreen.tsx` - setup-screen JSX (status tiles, PLAY, saved games list, per-seat deck panels). Props only.
+* `SetupScreen.tsx` - setup-screen JSX (status tiles, PLAY, saved games list, seat columns). Props only. `setup/` holds the Page-1 deck UI: `SeatColumns` (shared host/friend), `DeckWindow` (+ `DeckDraftForm`, `useDeckWindow`), `HostDeckBoard`; pure models in `src/lib/deckView.ts`, `deckWindowState.ts`.
 * `GameOverDialog.tsx` - "Game over" modal. Props only.
-* `DeckSetup.tsx` - `DeckSetupPanel`, `Topbar`, `Status`, `SeatConfig`/`SavedDeck`, deck validation and `applyDeckToSeat`.
+* `DeckSetup.tsx` - `Topbar`, `Status`, `SeatConfig`/`SavedDeck`, deck validation and `applyDeckToSeat`.
 * `LobbyHostPanel.tsx` / `LobbyScreen.tsx` - multiplayer lobby UI: host panel on the setup screen (Kick / Free seat) and the friend's lobby on `/mp/join` (see `src/lib/multiplayer/README.md`).
 * `ThreeGameTable.tsx`, `VisualCard.tsx` - the in-game table UI.
 * `viewModels.ts` - `ruleChoiceView` / `blockChoiceView` (what choice dialogs show).

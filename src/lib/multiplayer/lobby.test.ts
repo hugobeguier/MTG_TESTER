@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { REMOTE_UNASSIGNED } from "./seatMap";
 import type { GuestInfo } from "./protocol";
-import { buildLobbyMessage, claimSeat, commanderFromList, isLobbyMessage, lobbyBlockers, lobbyFingerprint, parseLobbyIntent, parseMyDecks, reconcileClaims, releaseSlot, rememberDeck, resolveDeckChoice, type LobbyConfig } from "./lobby";
+import { LOBBY_MAX_VIEW_CARDS, buildLobbyMessage, claimSeat, commanderFromList, isLobbyMessage, lobbyBlockers, lobbyFingerprint, parseDeckView, parseLobbyIntent, parseMyDecks, reconcileClaims, releaseSlot, rememberDeck, resolveDeckChoice, type LobbyConfig } from "./lobby";
 
 const g = (seatId: string, connected = true): GuestInfo => ({ seatId, displayName: `Name ${seatId}`, connected });
 const legalDeck = { validation: { legal: true, errors: [], warnings: ["w"] } };
@@ -98,5 +98,39 @@ describe("my decks", () => {
     expect(parseMyDecks('[{"name":1}]')).toEqual([]);
     const a = { name: "A", commander: "c", deckList: "l" };
     expect(rememberDeck(rememberDeck([], a), { ...a, name: "a", deckList: "l2" })).toEqual([{ name: "a", commander: "c", deckList: "l2" }]);
+  });
+});
+
+describe("deck view in the lobby message (read-only deck window for friends)", () => {
+  const built = {
+    validation: { legal: true, errors: [], warnings: [] },
+    commander: "Meren",
+    cards: [
+      { name: "Meren", count: 1, role: "commander", card: { name: "Meren", typeLine: "Legendary Creature", imageUris: { normal: "https://img.example/meren.jpg" } } },
+      { name: "Forest", count: 30, card: { typeLine: "Basic Land", imageUris: { normal: "javascript:alert(1)" } } }
+    ]
+  } as unknown as LobbyConfig["deck"];
+  const configs = [cfg("a", { kind: "human", deck: built, status: "ready", commander: "Meren" }), cfg("b", { deck: built, status: "ready", commander: "Meren", deckList: "x" }), open("c"), cfg("d", { kind: "agent" })];
+  const message = buildLobbyMessage({ configs, guests: [g("guest-1")], slot: "guest-1", hostName: "H", hostDecks: [], deckNames: { b: "Meren deck" }, rev: 1 });
+
+  it("gives every built seat a deck view with commander art; unbuilt and open seats have none", () => {
+    expect(message.seats[0].deckView).toMatchObject({ commander: "Meren", commanderCard: { art: "https://img.example/meren.jpg" } });
+    expect(message.seats[1].deckView?.label).toBe("Meren deck");
+    expect(message.seats[0].deckView?.cards.map((c) => [c.name, c.count])).toEqual([["Forest", 30]]);
+    expect(message.seats[2].deckView).toBeUndefined();
+    expect(message.seats[3].deckView).toBeUndefined();
+    expect(isLobbyMessage(JSON.parse(JSON.stringify(message)))).toBe(true);
+  });
+  it("drops non-http art URLs", () => {
+    expect(message.seats[0].deckView?.cards[0].art).toBeUndefined();
+  });
+  it("parseDeckView validates untrusted input", () => {
+    expect(parseDeckView(null)).toBeUndefined();
+    expect(parseDeckView({ commander: 5, cards: [] })).toBeUndefined();
+    expect(parseDeckView({ commander: "X" })).toBeUndefined();
+    const v = parseDeckView({ commander: "X", cards: [{ name: "A", count: 2, art: "https://a/b.jpg" }, { name: "", count: 1 }, { name: "B", count: 0 }, { name: "C", count: 1.5 }, "junk", { name: "D", count: 1, art: "ftp://x" }] });
+    expect(v?.cards).toEqual([{ name: "A", count: 2, art: "https://a/b.jpg" }, { name: "D", count: 1 }]);
+    const big = parseDeckView({ commander: "X", cards: Array.from({ length: 1000 }, (_, i) => ({ name: `C${i}`, count: 1 })) });
+    expect(big?.cards).toHaveLength(LOBBY_MAX_VIEW_CARDS);
   });
 });

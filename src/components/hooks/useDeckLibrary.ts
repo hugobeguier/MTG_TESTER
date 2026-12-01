@@ -3,6 +3,7 @@
 // sets it (the loaded game's seats must not be overwritten by a late library response).
 import { useEffect, useRef, useState } from "react";
 import type { PlayerSeat } from "@/lib/types";
+import { DECK_LIBRARY_CHANGED_EVENT } from "@/components/setup/deckLibraryApi";
 import { applyDefaultDecks, createInitialConfigs, type SavedDeck, type SeatConfig } from "@/components/DeckSetup";
 
 export function useDeckLibrary(initialSeats: PlayerSeat[], options: { emptyNonHostSeats?: boolean } = {}) {
@@ -21,6 +22,17 @@ export function useDeckLibrary(initialSeats: PlayerSeat[], options: { emptyNonHo
         setConfigs((current) => applyDefaultDecks(current, decks));
       })
       .catch(() => {});
+  }, []);
+  // The deck window saved / deleted a deck: refresh the dropdown list (seats keep their decks; defaults are not re-applied).
+  useEffect(() => {
+    const refresh = () => {
+      fetch("/api/decks/library")
+        .then((response) => (response.ok ? response.json() : undefined))
+        .then((decks: SavedDeck[] | undefined) => decks && setDeckLibrary(decks))
+        .catch(() => {});
+    };
+    window.addEventListener(DECK_LIBRARY_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(DECK_LIBRARY_CHANGED_EVENT, refresh);
   }, []);
   return { configs, setConfigs, deckLibrary, defaultDecksApplied };
 }

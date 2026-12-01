@@ -6,6 +6,7 @@
 import { z } from "zod";
 import type { GuestInfo, SlotId } from "./protocol";
 import { REMOTE_UNASSIGNED, activeSeats } from "./seatMap";
+import { deckViewFromDeck, type DeckSource, type DeckViewCard, type DeckViewModel } from "@/lib/deckView";
 
 export const LOBBY_VERSION = 1;
 export const LOBBY_MAX_DECKLIST_CHARS = 20_000;
@@ -26,7 +27,7 @@ export interface LobbyConfig {
   mode: "commander" | "decklist";
   commander: string;
   deckList: string;
-  deck?: { validation: { legal: boolean; errors: string[]; warnings: string[] } };
+  deck?: { validation: { legal: boolean; errors: string[]; warnings: string[] } } & Partial<DeckSource>;
   status: "empty" | "building" | "ready" | "error";
   message: string;
   activity: string[];
@@ -47,6 +48,8 @@ export interface LobbySeatView {
   connected?: boolean;
   you: boolean;
   deck?: { status: LobbyDeckStatus; name?: string; commander?: string; message?: string; errors: string[]; warnings: string[] };
+  /** The seat's built deck (commander, cards with counts, type lines and art URLs) for the read-only deck window and the commander art. Present for every kind of seat once its deck is built; the host's own page shows the same thing to the whole table. */
+  deckView?: DeckViewModel;
 }
 
 export interface LobbyMessage {
@@ -188,6 +191,41 @@ export function lobbyBlockers(configs: LobbyConfig[], guests: GuestInfo[]): { se
 
 const deckName = (c: LobbyConfig, names: Record<string, string>) => (c.deckList.trim() ? names[c.seatId] || undefined : undefined);
 
+export const LOBBY_MAX_VIEW_CARDS = 400;
+const MAX_CARD_NAME = 200;
+const MAX_ART_URL = 600;
+
+/** The deck window data of a seat (only once the deck is built; a friend's half-typed list is not shown). */
+function seatDeckView(c: LobbyConfig, names: Record<string, string>): DeckViewModel | undefined {
+  const deck = c.deck;
+  if (!deck?.cards || !deck.commander) return undefined;
+  const view = deckViewFromDeck(deck as DeckSource, deckName(c, names));
+  return parseDeckView(view);
+}
+
+const isHttpUrl = (value: unknown): value is string => typeof value === "string" && value.length <= MAX_ART_URL && /^https?:\/\//i.test(value);
+
+function parseViewCard(value: unknown): DeckViewCard | undefined {
+  const v = value as Partial<DeckViewCard> | null;
+  if (!v || typeof v !== "object" || typeof v.name !== "string" || !v.name || v.name.length > MAX_CARD_NAME) return undefined;
+  if (typeof v.count !== "number" || !Number.isInteger(v.count) || v.count < 1 || v.count > 999) return undefined;
+  return { name: v.name, count: v.count, ...(typeof v.typeLine === "string" ? { typeLine: v.typeLine.slice(0, 120) } : {}), ...(isHttpUrl(v.art) ? { art: v.art } : {}) };
+}
+
+/** Defensive copy of a deck view received over the relay (or about to be sent): drops malformed cards, non-http art URLs and anything past the size caps. Undefined when it is not a deck view at all. */
+export function parseDeckView(value: unknown): DeckViewModel | undefined {
+  const v = value as Partial<DeckViewModel> | null;
+  if (!v || typeof v !== "object" || typeof v.commander !== "string" || !Array.isArray(v.cards)) return undefined;
+  const cards = v.cards.slice(0, LOBBY_MAX_VIEW_CARDS).map(parseViewCard).filter((card): card is DeckViewCard => card !== undefined);
+  const commanderCard = parseViewCard(v.commanderCard);
+  return {
+    label: typeof v.label === "string" ? v.label.slice(0, LOBBY_MAX_NAME_CHARS * 3) : v.commander,
+    commander: v.commander.slice(0, MAX_CARD_NAME),
+    ...(commanderCard ? { commanderCard } : {}),
+    cards
+  };
+}
+
 /** What `slot` may see: everyone's seat + deck status/commander, but deck errors/warnings and notices only for their own seat. */
 export function buildLobbyMessage(input: {
   configs: LobbyConfig[];
@@ -202,7 +240,8 @@ export function buildLobbyMessage(input: {
   const names = input.deckNames ?? {};
   const seats: LobbySeatView[] = activeSeats(input.configs).map((c) => {
     const you = c.remoteSlot === input.slot;
-    const base = { seatId: c.seatId, label: c.name, you };
+    const view = seatDeckView(c, names);
+    const base = { seatId: c.seatId, label: c.name, you, ...(view ? { deckView: view } : {}) };
     if (!isRemoteConfig(c)) return { ...base, kind: c.kind === "agent" ? "agent" : "host" };
     if (isOpenConfig(c)) return { ...base, kind: "open" };
     const guest = input.guests.find((g) => g.seatId === c.remoteSlot);

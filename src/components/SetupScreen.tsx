@@ -7,7 +7,8 @@ import { LobbyHostPanel } from "@/components/LobbyHostPanel";
 import type { GameSession } from "@/lib/types";
 import type { SavedGameSummary } from "@/lib/saveGame";
 import { SAVE_FORMAT_VERSION } from "@/lib/saveGame";
-import { DeckSetupPanel, Status, Topbar, type SavedDeck, type SeatConfig } from "@/components/DeckSetup";
+import { Status, Topbar, type SavedDeck, type SeatConfig } from "@/components/DeckSetup";
+import { HostDeckBoard } from "@/components/setup/HostDeckBoard";
 
 export interface SetupScreenProps {
   setupSummary: string;
@@ -38,7 +39,7 @@ export function SetupScreen({ setupSummary, ollama, xmage, setupMessage, playBlo
         <Status label="Ollama" value={ollama.ok ? "Ready" : "Offline"} detail={ollama.message} />
         <Status label="XMage" value={xmage.status.replace("_", " ")} detail={xmage.message} />
         <Status label="Format" value="Commander" detail={multiplayerHost ? "1 to 4 seats (you, friends, optional AI), 40 life, Bracket 3 target." : "One human plus three AI seats, 40 life, Bracket 3 target."} />
-        <Status label="Setup" value={setupSummary} detail="Build AI decks from commanders or validate pasted deck lists." />
+        <Status label="Setup" value={setupSummary} detail="Pick a saved deck for each seat, or create decks in the deck window." />
       </section>
       <section className="setup-board">
         <div className="setup-heading">
@@ -81,14 +82,7 @@ export function SetupScreen({ setupSummary, ollama, xmage, setupMessage, playBlo
             </ul>
           </div>
         ) : null}
-        <p>
-          <a href="/decks">Create or edit decks</a>
-        </p>
-        <div className="setup-grid">
-          {configs.map((config) => (
-            <DeckSetupPanel config={config} key={config.seatId} library={deckLibrary} onBuild={onBuildDeck} onUpdate={onUpdateConfig} offerRemote={multiplayerHost} lobbyNote={blockers.find((b) => b.seatId === config.seatId)?.reason} />
-          ))}
-        </div>
+        <HostDeckBoard configs={configs} library={deckLibrary} onBuildDeck={onBuildDeck} onUpdateConfig={onUpdateConfig} multiplayerHost={multiplayerHost} seatNotes={Object.fromEntries(blockers.map((b) => [b.seatId, b.reason]))} />
       </section>
     </main>
   );
