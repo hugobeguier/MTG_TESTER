@@ -6,6 +6,7 @@ import { resolve } from "../engine/resolve";
 import { defaultAnswer } from "../observer/actions";
 import { effectiveViews } from "../engine/legal";
 import { objectValue } from "./evaluate";
+import { namedAnswer } from "./named";
 import type { Action, Choice, DecisionKind, EngineContext, GameState, PendingView, PlayerId } from "../engine/types";
 
 export interface Work { n: number; cap: number }
@@ -47,6 +48,8 @@ function ranked(p: PendingView, state: GameState, ctx: EngineContext, who: Playe
 
 /** Fast deterministic answer (no lookahead): targets go to the other side's best, picks give up the least valuable, "may" yes, "unless" no. */
 export function policyAnswer(p: PendingView, state: GameState, ctx: EngineContext, who: PlayerId, opp?: Record<PlayerId, number>): Choice {
+  // "choose a creature type / land type / card type / card name / colour": a sensible pick from the seat's own cards instead of the first option alphabetically (named.ts)
+  if (p.kind === "choose_option" || p.kind === "choose_color") { const named = namedAnswer(p, state, ctx, who); if (named) return named; }
   switch (p.kind) {
     case "choose_yes_no": return { yes: true };
     case "pay_unless": return { yes: false };
@@ -113,6 +116,8 @@ export function candidates(p: PendingView, state: GameState, ctx: EngineContext,
     return thin(xs, 8).map((number) => ({ number }));
   }
   const pol = policyAnswer(p, state, ctx, who, weights);
+  // a named pick (creature type ...) is ONE sensible answer, not a branch over ~250 options
+  if ((p.kind === "choose_option" || p.kind === "choose_color") && namedAnswer(p, state, ctx, who)) return [pol];
   const out: Choice[] = [pol];
   const add = (c: Choice) => { if (!out.some((x) => JSON.stringify(x) === JSON.stringify(c))) out.push(c); };
   const maxN = p.max < 0 ? p.options.length : p.max;
