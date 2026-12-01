@@ -112,6 +112,7 @@ export function KernelGameTable({ controller, onBack, group, remote = false, tim
   useEffect(() => { if (process.env.NODE_ENV !== "production" && full) (window as unknown as { __kc?: unknown }).__kc = full; }, [full]); // dev-only console hook (window.__kc)
   usePacingSkipKey(controller);
   const [stackLogOpen, setStackLogOpen] = useState(false);
+  const [gameOverDismissed, setGameOverDismissed] = useState(false); // "Look at the board": hide the game-over dialog to inspect the final position (a pill brings it back)
   useStackLogKey(() => setStackLogOpen((o) => !o));
   const stackLog = controller.stackLogView(); // the host's / solo player's live log, or a friend's read-only copy (public events only); the debug panel stays solo-only
   const table = controller.table();
@@ -131,8 +132,13 @@ export function KernelGameTable({ controller, onBack, group, remote = false, tim
           {vis.hidden ? showLabel(table.decision?.title ?? pick!.title) : "Hide choice (Esc)"}
         </button>
       ) : null}
-      {table.session.status === "complete" ? (
-        <GameOverDialog session={table.session} gameStarting={false} setupMessage={undefined} onPlayAgain={onBack} onDismiss={() => undefined} onBackToSetup={onBack} />
+      {table.session.status === "complete" && !gameOverDismissed ? (
+        <GameOverDialog session={table.session} gameStarting={false} setupMessage={undefined} onPlayAgain={onBack} onDismiss={() => setGameOverDismissed(true)} onBackToSetup={onBack} />
+      ) : null}
+      {table.session.status === "complete" && gameOverDismissed ? (
+        <button type="button" className="choice-minimize-toggle kernel-choice-toggle is-minimized" onClick={() => setGameOverDismissed(false)} data-testid="kernel-gameover-reopen" title="Show the game result again">
+          Game over - show result
+        </button>
       ) : null}
       <button className="game-back-button" type="button" onClick={onBack} aria-label="Back to setup">×</button>
       <ThreeGameTable
