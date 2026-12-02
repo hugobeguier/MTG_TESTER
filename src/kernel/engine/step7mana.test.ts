@@ -183,6 +183,31 @@ describe("filter lands: hybrid cost, several-symbol alternatives (Fetid Heath)",
     const heath = t.give("p1", "Fetid Heath", "battlefield"); t.give("p1", "Swamp", "battlefield");
     expect(t.do({ type: "activateAbility", player: "p1", sourceId: heath, abilityId: "a2", color: "RR" }).error?.code).toBe("invalid_choice");
   });
+  for (const [floating, other] of [["B", "W"], ["W", "B"]] as const) {
+    it(`paying by hand: floating ${floating} pays {W/B} (the filter land never pays itself)`, () => {
+      const t = realTable(["p1", "p2"], famCards); t.state.config.manualPay = ["p1"];
+      const heath = t.give("p1", "Fetid Heath", "battlefield");
+      t.p("p1").manaPool[floating] = 1;
+      t.ok({ type: "activateAbility", player: "p1", sourceId: heath, abilityId: "a2", color: "WW" });
+      expect(t.p("p1").manaPool).toMatchObject({ W: 2, B: 0 });
+      expect(t.obj(heath).tapped).toBe(true);
+      expect(other).not.toBe(floating);
+    });
+  }
+  it("paying by hand with an empty pool: the refusal names the hybrid symbol", () => {
+    const t = realTable(["p1", "p2"], famCards); t.state.config.manualPay = ["p1"];
+    const heath = t.give("p1", "Fetid Heath", "battlefield"); t.give("p1", "Swamp", "battlefield");
+    const res = t.do({ type: "activateAbility", player: "p1", sourceId: heath, abilityId: "a2", color: "BB" });
+    expect(res.error?.message).toContain("{W/B}");
+  });
+  it("automatic payment: another source of either colour pays {W/B}", () => {
+    for (const land of ["Plains", "Swamp"]) {
+      const t = realTable(["p1", "p2"], famCards);
+      const heath = t.give("p1", "Fetid Heath", "battlefield"); t.give("p1", land, "battlefield");
+      t.ok({ type: "activateAbility", player: "p1", sourceId: heath, abilityId: "a2", color: "BB" });
+      expect(t.p("p1").manaPool.B).toBe(2);
+    }
+  });
   it("auto-tap never uses the filter land by itself (it needs a hand-made activation)", () => {
     const t = realTable(["p1", "p2"], famCards);
     t.give("p1", "Fetid Heath", "battlefield");

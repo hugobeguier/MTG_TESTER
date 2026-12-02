@@ -64,15 +64,17 @@ describe("sweep: each colour button of every drafted mana source produces exactl
     if (!offered) return; // one way only (or a decision of its own): nothing to pick between
     for (const key of offered.choices as string[]) {
       if (key === "Any") continue;
-      const run = (extra: boolean) => {
-        const g = game(extra ? [name, "Swamp"] : [name]);
-        if (extra) g.c.tapForMana("p1", g.src[1]); // a filter land pays its own hybrid cost from floating mana: that Swamp's {B}
+      const run = (extra?: string) => {
+        const g = game(extra ? [name, extra] : [name]);
+        if (extra) g.c.tapForMana("p1", g.src[1]); // a filter land pays its own hybrid cost from floating mana: that basic land's mana
         g.c.tapForMana("p1", g.src[0]);
         g.c.chooseMana(key);
         return g;
       };
-      let g = run(false);
-      if (!pooled(g.ks)) g = run(true);
+      const total = (x: ReturnType<typeof run>) => Object.values(pool(x.ks)).reduce((s, n) => s + n, 0);
+      let g = run();
+      // the hybrid cost needs one of its two colours: try a Swamp's {B}, an Island's {U}, then a Forest's {G} until the filter land paid
+      for (const land of ["Swamp", "Island", "Forest"]) if (total(g) < key.length) g = run(land);
       if (g.ks.state.pending) continue; // the source asks something else of its own
       const want = key.split("").sort().join("");
       const got = Object.entries(pool(g.ks)).flatMap(([k, n]) => Array(n).fill(k) as string[]).sort().join("");

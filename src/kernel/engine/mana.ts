@@ -375,21 +375,28 @@ export function totalPotentialMana(r: Run, pid: PlayerId): number {
  * alternative the player can produce (pool first, then untapped mana sources), the generic {2} alternative last; a Phyrexian symbol is paid
  * with mana when the player can produce one of its colors, otherwise with 2 life.
  */
-export function settleCost(r: Run, pid: PlayerId, cost: ParsedCost, phy?: Array<"mana" | "life">, only?: ObjId[]): { cost: ParsedCost; life: number } {
+export function settleCost(r: Run, pid: PlayerId, cost: ParsedCost, phy?: Array<"mana" | "life">, only?: ObjId[], exclude: ObjId[] = []): { cost: ParsedCost; life: number } {
   if (!cost.hybrid?.length && !cost.phyrexian?.length) return { cost, life: 0 };
   const p = player(r, pid);
-  const avail: Record<string, number> = { ...p.manaPool };
-  for (const [c, n] of Object.entries(cost.colored)) avail[c] = (avail[c] ?? 0) - n;
+  // the pool (what is already floating) pays first; sources that could still make mana come after (a source in `exclude`, e.g. the permanent whose own ability is being paid for, never counts)
+  const pool: Record<string, number> = { ...p.manaPool };
+  for (const u of unitsOf(r, pid)) if (!u.restriction && !u.abilities) pool[u.color] = (pool[u.color] ?? 0) + 1;
+  for (const [c, n] of Object.entries(cost.colored)) pool[c] = (pool[c] ?? 0) - n;
+  const avail: Record<string, number> = {};
   for (const id of r.s.battlefield) {
     const o = r.s.objects[id];
-    if (o.controller !== pid || (only && !only.includes(id))) continue; // with an explicit payWith list only those sources can make the mana
+    if (o.controller !== pid || exclude.includes(id) || (only && !only.includes(id))) continue; // with an explicit payWith list only those sources can make the mana
     for (const a of manaAbilities(r, o)) if (manaAbilityUsable(r, o, a)) {
       try { const pr = productionOfAbility(r, pid, a); const cs: ManaColor[] = "fixed" in pr ? pr.fixed.slice(0, 1) : "choose" in pr ? pr.choose.options : pr.alternatives.flat(); for (const c of new Set(cs)) avail[c] = (avail[c] ?? 0) + 1; } catch { /* not counted */ }
       break;
     }
   }
   const out: ParsedCost = { generic: cost.generic, colored: { ...cost.colored }, x: cost.x, mv: cost.mv, symbolColors: cost.symbolColors };
-  const take = (opts: string[]): string | undefined => { const c = opts.find((k) => (avail[k] ?? 0) > 0); if (c) avail[c]--; return c; };
+  const take = (opts: string[]): string | undefined => {
+    const fromPool = opts.find((k) => (pool[k] ?? 0) > 0);
+    if (fromPool) { pool[fromPool]--; return fromPool; }
+    const c = opts.find((k) => (avail[k] ?? 0) > 0); if (c) avail[c]--; return c;
+  };
   for (const alts of cost.hybrid ?? []) {
     const colors = alts.filter((a) => a !== "2");
     const c = take(colors);
@@ -472,6 +479,8 @@ export function costString(c: ParsedCost, x = 0): string {
   let s = g > 0 ? SYM(String(g)) : "";
   for (const k of ["W", "U", "B", "R", "G", "C"]) s += SYM(k).repeat(c.colored[k] ?? 0);
   for (const [k, n] of Object.entries(c.colored)) if (!["W", "U", "B", "R", "G", "C"].includes(k)) s += SYM(k).repeat(n);
+  for (const h of c.hybrid ?? []) s += SYM(h.join("/"));
+  for (const h of c.phyrexian ?? []) s += SYM(`${h.join("/")}/P`);
   return s;
 }
 

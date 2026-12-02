@@ -1199,11 +1199,12 @@ function activateMana(r: Run, pid: PlayerId, src: GameObject, ab: Ability, color
   }
   // a mana COST on the ability ("{W/B}, {T}: Add ..."): paid first, from the pool or by tapping other sources (never this one)
   for (const c of costs) if ("mana" in c) {
-    const { cost, life } = settleCost(r, pid, parseManaCost(c.mana));
+    const raw = parseManaCost(c.mana);
+    const byHand = isManualPayer(r, pid) && autoPay !== true; // the {1} of a Signet comes from YOUR pool: tap another source first
+    const { cost, life } = settleCost(r, pid, raw, undefined, byHand ? [] : undefined, [src.id]); // by hand only the pool counts; this permanent never pays its own ability
     const sctx = { abilitySource: src.id, spent: [] as never[] };
     if (life > 0 && player(r, pid).life < life) throw new Reject("cannot_pay", "not enough life to pay the Phyrexian mana");
-    const byHand = isManualPayer(r, pid) && autoPay !== true; // the {1} of a Signet comes from YOUR pool: tap another source first
-    if (!payFromPool(r, pid, cost, 0, sctx) && !(!byHand && autoTapFor(r, pid, cost, 0, undefined, [src.id], sctx) && payFromPool(r, pid, cost, 0, sctx))) throw new Reject("cannot_pay", byHand ? `${label(r, src.id)} needs ${costString(cost)} from your mana pool: tap another source for it first` : "cannot pay the mana cost of this mana ability");
+    if (!payFromPool(r, pid, cost, 0, sctx) && !(!byHand && autoTapFor(r, pid, cost, 0, undefined, [src.id], sctx) && payFromPool(r, pid, cost, 0, sctx))) throw new Reject("cannot_pay", byHand ? `${label(r, src.id)} needs ${costString(raw)} from your mana pool: tap another source for it first` : "cannot pay the mana cost of this mana ability");
     if (life > 0) changeLife(r, undefined, pid, -life);
   }
   for (const c of costs) if ("life" in c) { // Hazel of the Rootbloom: "Pay 2 life" is part of the mana ability
