@@ -105,6 +105,23 @@ export class LatencyProbe {
       this.log(`[mp-host] #${row.seq} ${row.name}: total=${Math.round(row.hostTotalMs ?? 0)} ms |${fmt("apply", row.applyMs)}${fmt("debounce", row.debounceMs)}${fmt("build", row.buildMs)}${fmt("stringify", row.stringifyMs)}${fmt("publish", row.publishMs)} (${row.bytes ?? "?"} bytes)`);
     }
   }
+  // ---------------------------------------------------------------- render side
+  readonly rebuildMs: number[] = [];
+  private rebuildStamps: number[] = [];
+  /** the 3D table rebuilt its scene (rebuildDynamicScene took `ms`): feeds __mpTimings.render.sceneRebuildMs and rebuildsPerSecond */
+  sceneRebuilt(ms: number): void {
+    if (!this.on()) return;
+    const t = this.now();
+    this.rebuildMs.push(ms);
+    if (this.rebuildMs.length > MAX_ROWS) this.rebuildMs.shift();
+    this.rebuildStamps.push(t);
+    while (this.rebuildStamps.length && t - this.rebuildStamps[0] > 1000) this.rebuildStamps.shift();
+    this.expose();
+  }
+  renderStats(): { sceneRebuildMs: ReturnType<typeof summarizeStages>; rebuildsPerSecond: number; rebuilds: number } {
+    const t = this.now();
+    return { sceneRebuildMs: summarizeStages(this.rebuildMs.map((v) => ({ sceneRebuildMs: v })), ["sceneRebuildMs"]), rebuildsPerSecond: this.rebuildStamps.filter((x) => t - x <= 1000).length, rebuilds: this.rebuildMs.length };
+  }
   /** a clock read for callers that time a step themselves */
   stamp(): number { return this.now(); }
 
@@ -121,7 +138,7 @@ export class LatencyProbe {
   private expose(): void {
     if (this.exposed || typeof window === "undefined") return;
     this.exposed = true;
-    (window as unknown as { __mpTimings?: unknown }).__mpTimings = { guest: this.guest, host: this.host, summary: () => this.summary(), table: () => this.table() };
+    (window as unknown as { __mpTimings?: unknown }).__mpTimings = { guest: this.guest, host: this.host, summary: () => this.summary(), render: () => this.renderStats(), table: () => this.table() };
   }
 }
 

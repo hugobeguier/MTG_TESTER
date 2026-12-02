@@ -7,6 +7,7 @@ import { DEFAULT_STOP_SETTINGS, type PriorityStopSettings } from "@/lib/priority
 import { KERNEL_INTENT_NAMES, kernelIntentArity } from "@/lib/multiplayer/kernelIntentSpecs";
 import type { KernelSeatSnapshot } from "@/lib/multiplayer/kernelSnapshot";
 import { relabelForGuest } from "@/lib/multiplayer/view";
+import { shareSessionSeats } from "@/lib/structuralShare";
 import { applyDragOverlay, DRAG_OVERLAY_TTL_MS, pruneDragOverlay, recordDrag, samePos, type DragOverlay } from "@/lib/multiplayer/dragOverlay";
 import type { Choice } from "@/kernel/engine/types";
 import { STOP_INTENTS } from "@/lib/multiplayer/optimisticTable";
@@ -19,6 +20,16 @@ import type { PriorityExplain } from "./priorityExplain";
 
 /** may return a Promise resolving to an error text when the intent could not be delivered to the host; the table toasts it instead of swallowing the click */
 export type KernelIntentSend = (name: string, args: unknown[]) => unknown;
+
+/** Every snapshot arrives as freshly parsed JSON, so every card is a new object. Reuse the previous snapshot's seats / cards that did not change (structuralShare.ts): the table's memoised parts and render keys then see the same references. */
+export function shareSnapshot(prev: KernelSeatSnapshot, next: KernelSeatSnapshot): KernelSeatSnapshot {
+  try {
+    const before = next.view.table.session;
+    const session = shareSessionSeats(prev.view.table.session, before);
+    if (session === before) return next;
+    return { ...next, view: { ...next.view, table: { ...next.view.table, session } } };
+  } catch { return next; }
+}
 
 const idOf = (value: unknown): unknown => (typeof value === "object" && value !== null ? (value as { id?: unknown }).id : value);
 
@@ -83,7 +94,8 @@ export class RemoteKernelSource implements KernelTableSource {
   /** the host published a newer snapshot (or the sender changed): show it */
   apply(snapshot: KernelSeatSnapshot): void {
     const keepPick = this.pickOverlay && (this.pickInFlight > 0 || snapshot.ack?.seq === this.pickOverlay.ackAtClick);
-    this.snap = snapshot;
+    this.snap = shareSnapshot(this.snap, snapshot);
+    snapshot = this.snap;
     this.overlay = {};
     this.pruneDrag();
     this.opt.prune(snapshot, this.human, Date.now());

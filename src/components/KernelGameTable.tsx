@@ -3,7 +3,8 @@
 // plus the generic decision dialog (the legacy table has no kernel-shaped UI for that).
 // Combat uses the LEGACY UI only: attack targets in the card inspector + Continue, the per-attacker block panel; there is no kernel-only declaration bar.
 // Priority uses the LEGACY UI only (the stack dock with Pass Priority / Respond Selected, Space to pass, the glowing hand cards); there is no second panel.
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { KernelTimerUi } from "./KernelTimerBar";
 import { escapeToggles, hideHint, initialVisibility, isHidden, keyAnswers, setHidden as setHiddenState, showLabel, toggleHidden, type DialogVisibility } from "./game/kernelDialogVisibility";
 import type { KernelBoardPick } from "./ThreeGameTable";
 import { classifyDecision } from "./game/kernelDecisionView";
@@ -105,7 +106,7 @@ function PacingControls({ controller }: { controller: KernelTableSource }) {
  * `controller` is anything that can feed the table (kernelTableSource.ts): the host's KernelGameController, or a friend's RemoteKernelSource (`remote`: no driver, no debug panel,
  * a read-only stack log, no "Save game log"; every click is an intent to the host). `group` = the host of a multiplayer game (drives the friends' seats + the decision timer); `timer` = the countdown bar everyone sees.
  */
-export function KernelGameTable({ controller, onBack, onPlayAgain, setupMessage, group, remote = false, timer }: { controller: KernelTableSource; onBack: () => void; /** starts a new game with the same decks and seats (absent = the game-over dialog offers no restart) */ onPlayAgain?: () => unknown; setupMessage?: string; group?: KernelSeatGroup | null; remote?: boolean; timer?: ReactNode }) {
+export function KernelGameTable({ controller, onBack, onPlayAgain, setupMessage, group, remote = false, timer }: { controller: KernelTableSource; onBack: () => void; /** starts a new game with the same decks and seats (absent = the game-over dialog offers no restart) */ onPlayAgain?: () => unknown; setupMessage?: string; group?: KernelSeatGroup | null; remote?: boolean; timer?: KernelTimerUi | null }) {
   const [restarting, setRestarting] = useState(false);
   useSyncExternalStore(controller.subscribe, controller.getVersion, controller.getVersion);
   const full = remote ? null : (controller as KernelGameController);
@@ -143,9 +144,10 @@ export function KernelGameTable({ controller, onBack, onPlayAgain, setupMessage,
       ) : null}
       <button className="game-back-button" type="button" onClick={onBack} aria-label="Back to setup">×</button>
       <ThreeGameTable
+        kernelSeatClock={timer?.board}
         kernelHudExtras={(
           <div className="kernel-hud-extras">
-            {timer}
+            {timer?.bar}
             <div data-testid="kernel-badge" className="kernel-badge">
               Kernel engine ({remote ? "multiplayer" : group ? "multiplayer host" : "dev"}){degraded ? ` - degraded: ${degraded}` : ""}
             </div>

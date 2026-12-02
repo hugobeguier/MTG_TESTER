@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { KernelSeatSnapshot } from "@/lib/multiplayer/kernelSnapshot";
 import { KernelGameTable } from "./KernelGameTable";
-import { KernelTimerBar } from "./KernelTimerBar";
+import { kernelTimerUi } from "./KernelTimerBar";
 import { latencyProbe } from "@/lib/multiplayer/latencyProbe";
 import { RemoteKernelSource, type KernelIntentSend } from "./game/remoteKernelSource";
 
@@ -44,7 +44,7 @@ export function RemoteKernelTable({ snapshot, send, lastSeq, onLeave }: { snapsh
   useEffect(() => { clearPending(); }, [snapshot]);
 
   const names = new Map(snapshot.view.table.session.seats.map((seat) => [seat.id, seat.name]));
-  const timer = snapshot.timer ? <KernelTimerBar key={snapshot.rev} wire={snapshot.timer} seatName={names.get(snapshot.timer.seat) ?? snapshot.timer.seat} /> : null;
+  const timer = snapshot.timer ? kernelTimerUi(snapshot.timer, names.get(snapshot.timer.seat) ?? snapshot.timer.seat, snapshot.rev) : null;
   return (
     <>
       {snapshot.absent?.length ? (

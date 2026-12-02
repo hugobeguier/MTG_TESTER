@@ -156,7 +156,16 @@ export function relabelForGuest(session: GameSession, viewerSeatId: string): Gam
   // Spectator: the table needs exactly one "human" (its camera/hand panel), so the first human seat (the host) plays that role, shown with a hidden hand.
   const meId = viewerSeatId === SPECTATOR_VIEWER ? (hostHumanSeat(session.seats) ?? session.seats[0])?.id : viewerSeatId;
   if (!session.seats.some((seat) => seat.id === meId)) throw new Error(`relabelForGuest: unknown seat ${viewerSeatId}`);
-  return { ...session, seats: session.seats.map((seat) => ({ ...seat, kind: seat.id === meId ? "human" : "agent" })) };
+  return { ...session, seats: session.seats.map((seat) => relabelSeat(seat, seat.id === meId ? "human" : "agent")) };
+}
+
+// The relabelled copy of a seat object is cached by the seat's identity, so an unchanged seat keeps one identity from render to render (memoised children skip work).
+const relabelCache = new WeakMap<object, { human?: PlayerSeat; agent?: PlayerSeat }>();
+function relabelSeat(seat: PlayerSeat, kind: "human" | "agent"): PlayerSeat {
+  if (seat.kind === kind) return seat;
+  const slot = relabelCache.get(seat) ?? {};
+  relabelCache.set(seat, slot);
+  return (slot[kind] ??= { ...seat, kind });
 }
 
 /** filterForSeat + relabelForGuest. Named to avoid clashing with decisions.ts `viewForSeat` (which redacts PendingDecision payloads, not sessions). */

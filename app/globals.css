@@ -3088,3 +3088,15 @@ ol {
 
 /* friend's table: a clicked button that waits for the host's answer (RemoteKernelTable adds .mp-pending for up to 1 s or until the next snapshot) */
 button.mp-pending { cursor: progress; filter: brightness(0.85); opacity: 0.75; transition: opacity 0.1s; }
+
+/* the decision clock on the board (BoardSeatClock): anchored by ThreeGameTable.updateSeatClock to the waited-for seat's life plate, pushed outward (left seats left, right seats right) */
+.seat-clock-anchor { display: none; pointer-events: none; position: absolute; transform: translate(-50%, -50%); z-index: 4; }
+.seat-clock-anchor[data-side="left"] { transform: translate(calc(-100% - 40px), -50%); }
+.seat-clock-anchor[data-side="right"] { transform: translate(40px, -50%); }
+.board-seat-clock { align-items: center; background: rgba(15, 18, 24, 0.94); border: 3px solid rgba(255, 255, 255, 0.35); border-radius: 18px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6); color: #fff; display: grid; gap: 2px; justify-items: center; min-width: 120px; padding: 6px 14px 8px; text-align: center; }
+.board-seat-clock-name { color: #d9d8cf; font-size: 14px; font-weight: 600; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-seat-clock-time { font-size: 46px; font-variant-numeric: tabular-nums; font-weight: 800; line-height: 1; }
+.board-seat-clock-warning { animation: board-clock-pulse 0.8s infinite; border-color: #ff3b1f; color: #ffb4a0; }
+.board-seat-clock-warning .board-seat-clock-time { color: #ff6a52; }
+.board-seat-clock .kernel-timer-track { width: 100%; }
+@keyframes board-clock-pulse { 0%, 100% { box-shadow: 0 0 0 rgba(255, 59, 31, 0); } 50% { box-shadow: 0 0 22px rgba(255, 59, 31, 0.9); } }

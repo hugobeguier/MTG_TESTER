@@ -20,6 +20,9 @@ import * as THREE from "three";
 import type { AgentReasoning, GameSession, PlayerSeat, VisibleCard } from "@/lib/types";
 import type { AgentLesson } from "@/lib/agentLessons";
 import { effectivePower, effectiveToughness } from "@/lib/counters";
+import { battlefieldImageUrls, buildTableRenderKey } from "@/components/game/tableRenderKey";
+import { FramePerf, nextPerfPref, pixelRatioFor, readPerfPref, writePerfPref, type PerfPref } from "@/components/game/framePerf";
+import { latencyProbe } from "@/lib/multiplayer/latencyProbe";
 import { HOURGLASS_PATH, SUMMONING_SICK_TOOLTIP, isSummoningSick } from "@/lib/summoningSickness";
 import { attachmentLayout } from "@/components/game/attachmentLayout";
 import { SummoningSickBadge } from "@/components/SummoningSickBadge";
@@ -280,6 +283,8 @@ interface ThreeGameTableProps {
   kernelWaiting?: { seatId: string; kind: "choice" | "attackers" | "blockers" };
   /** Kernel mode: small controls (engine badge, game speed) rendered in the top-left HUD under the turn indicator, in normal flow so they never cover the turn text. */
   kernelHudExtras?: ReactNode;
+  /** Kernel multiplayer: the decision clock drawn ON THE TABLE beside this seat's life plate (a DOM overlay projected every frame; ticking happens inside `node`, never here). */
+  kernelSeatClock?: { seatId: string; node: ReactNode };
   /** Kernel mode: an open target / card pick answered by clicking the highlighted permanents, players and hand cards (ids are the table's card / seat ids). Absent = legacy behaviour. */
   kernelPick?: KernelBoardPick;
   /** kernel mode: card names in the action log show the full card on hover */
@@ -912,6 +917,7 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
   // is imperative, so tracking a moving/orbiting camera doesn't mean a state update (and full
   // reconciliation) 60 times a second.
   const agentHandAnchorRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const seatClockRef = useRef<HTMLDivElement | null>(null);
   const [draggingHandCardId, setDraggingHandCardId] = useState<string | undefined>();
   const [draggingZone, setDraggingZone] = useState<DraggedZone | undefined>();
   const [zoneView, setZoneView] = useState<{ seatId: string; zone: TableZone } | undefined>();
@@ -1071,7 +1077,14 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
   const stackTopFirst = [...displayedStack].reverse();
   const mulliganSelectedCount = props.mulliganReturnCardIds?.length ?? 0;
   const mulliganRequired = props.mulliganReturnRequired ?? 0;
-  const tableRenderKey = useMemo(() => buildTableRenderKey(props.session, props.selectedCardId), [props.session, props.selectedCardId]);
+  // A battlefield card being dragged by the player: its mesh (and badges) follow the pointer directly (moveCardObjects) and its x/z are left out of the render key,
+  // so a drag costs one cheap object move per frame instead of a full React render + scene rebuild per pointer move. The drop commits the final position once.
+  const liveDragRef = useRef<{ cardId: string; pos: { x: number; z: number } } | undefined>(undefined);
+  const perfRef = useRef<FramePerf | null>(null);
+  if (!perfRef.current) perfRef.current = new FramePerf(readPerfPref());
+  const [perfPref, setPerfPref] = useState<PerfPref>(() => perfRef.current?.low ? "on" : "auto");
+  useEffect(() => { setPerfPref(readPerfPref()); }, []);
+  const tableRenderKey = useMemo(() => buildTableRenderKey(props.session, props.selectedCardId, liveDragRef.current?.cardId), [props.session, props.selectedCardId]);
   const boardTargetingChoice = asBoardTargetingChoice(props.ruleChoice);
   // A plain string rather than the choice object itself, since ruleChoiceView derives a fresh
   // object every render — using the object as a dependency would rebuild the highlight rings every
@@ -1131,7 +1144,7 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(pixelRatioFor(window.devicePixelRatio, Boolean(perfRef.current?.low)));
     renderer.domElement.tabIndex = 0;
     rendererRef.current = renderer;
     mount.appendChild(renderer.domElement);
@@ -1269,13 +1282,34 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
       });
     };
 
+    // The decision clock: pinned to the waited-for seat's life plate (addLifeTotalPlate sits it at x +-0.38, z +-0.27 of the table centre), pushed outward
+    // sideways so it never covers the 2x2 cluster of plates. Positions only; the countdown itself ticks inside the clock component.
+    const updateSeatClock = () => {
+      const el = seatClockRef.current;
+      const clock = propsRef.current.kernelSeatClock;
+      if (!el || !clock) return;
+      const index = propsRef.current.session.seats.findIndex((seat) => seat.id === clock.seatId);
+      const width = mount.clientWidth;
+      const height = mount.clientHeight;
+      if (index < 0 || width === 0 || height === 0) { el.style.display = "none"; return; }
+      const area = PLAYER_AREAS[index] ?? PLAYER_AREAS[0];
+      projected.set(area.x > 0 ? 0.38 : -0.38, 0.12, area.z > 0 ? 0.27 : -0.27).project(camera);
+      if (projected.z > 1) { el.style.display = "none"; return; }
+      el.style.display = "block";
+      el.dataset.side = area.x > 0 ? "right" : "left";
+      el.style.left = `${Math.min(Math.max((projected.x * 0.5 + 0.5) * width, 90), width - 90)}px`;
+      el.style.top = `${Math.min(Math.max((-projected.y * 0.5 + 0.5) * height, 40), height - 40)}px`;
+    };
+
     const animate = () => {
       const now = performance.now();
       const deltaSeconds = Math.min((now - lastFrameTime) / 1000, 0.05);
+      if (perfRef.current?.frame(now - lastFrameTime)) { renderer.setPixelRatio(pixelRatioFor(window.devicePixelRatio, perfRef.current.low)); resize(); }
       lastFrameTime = now;
       updateKeyboardMovement(deltaSeconds);
       updateCamera();
       updateAgentHandAnchors(deltaSeconds);
+      updateSeatClock();
       renderer.render(scene, camera);
       frameRef.current = requestAnimationFrame(animate);
     };
@@ -1434,7 +1468,11 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
       if (Math.abs(dx) + Math.abs(dy) > 3) pointer.current.moved = true;
       const draggedCard = draggedBattlefieldCardRef.current;
       if (draggedCard) {
-        propsRef.current.onMoveBattlefieldCard?.(draggedCard.seatId, draggedCard.card.id, getTablePosition(event, draggedCard.seatId), "drag");
+        const dragPos = getTablePosition(event, draggedCard.seatId);
+        liveDragRef.current = { cardId: draggedCard.card.id, pos: dragPos };
+        moveCardObjects(draggedCard.card.id, dragPos);
+        // no onMoveBattlefieldCard("drag") call: nothing consumes it (the host controller treats every call as final and re-derives the table, a friend's source would re-render
+        // the whole table), the mesh already follows the pointer. Only the drop is reported.
         return;
       }
       const draggedCommander = draggedCommanderRef.current;
@@ -1485,10 +1523,14 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
       // a plain click still opens the inspector (attack targets, tap abilities, equip, ...) instead
       // of being swallowed as a no-op reposition every time.
       if (draggedCard && pointer.current.moved) {
-        propsRef.current.onMoveBattlefieldCard?.(draggedCard.seatId, draggedCard.card.id, getTablePosition(event, draggedCard.seatId), "drop");
+        const dropPos = getTablePosition(event, draggedCard.seatId);
+        moveCardObjects(draggedCard.card.id, dropPos);
+        propsRef.current.onMoveBattlefieldCard?.(draggedCard.seatId, draggedCard.card.id, dropPos, "drop");
+        liveDragRef.current = undefined; // the drop's state update renders after this handler: its position is now part of the key (one rebuild)
         draggedBattlefieldCardRef.current = undefined;
         updateHoveredCard(event);
       } else {
+        liveDragRef.current = undefined;
         draggedBattlefieldCardRef.current = undefined;
         if (!pointer.current.moved) pickCard(event);
       }
@@ -1606,7 +1648,12 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
   }, []);
 
   useEffect(() => {
+    const probeOn = latencyProbe.enabled;
+    const t0 = probeOn ? latencyProbe.stamp() : 0;
     rebuildDynamicScene(dynamicGroupRef.current, propsRef.current.session, propsRef.current.selectedCardId, cardMeshesRef, showCommanderDamage);
+    const live = liveDragRef.current;
+    if (live) moveCardObjects(live.cardId, live.pos); // a rebuild during a drag (someone else's change) must not snap the dragged card back
+    if (probeOn) latencyProbe.sceneRebuilt(latencyProbe.stamp() - t0);
   }, [tableRenderKey, showCommanderDamage]);
 
   // Legal-target ring meshes for the active board-targeting choice — runs after the scene rebuild
@@ -1944,6 +1991,7 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
         </div>
       ) : null}
       {incomingAttack ? <IncomingAttackBanner view={incomingAttack} /> : null}
+      {props.kernelSeatClock ? <div className="seat-clock-anchor" ref={seatClockRef}>{props.kernelSeatClock.node}</div> : null}
       <div className="three-hud top-left">
         {/* session.turn increments once per individual player's turn (a 4-player round spans
             turns 1-4), not once per round — divide it back down to the round number players
@@ -1977,6 +2025,14 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
         {props.guestActing ? null : <button type="button" onClick={() => setActivityOpen((current) => !current)}>Agent Activity</button>}
         <button type="button" onClick={() => setActionLogOpen((current) => !current)}>Action Log</button>
         <button type="button" onClick={() => setPriorityStopsOpen(true)}>Stops</button>
+        <button
+          type="button"
+          className={perfPref !== "auto" ? "is-active" : undefined}
+          onClick={() => { const next = nextPerfPref(perfPref); writePerfPref(next); perfRef.current?.setPref(next); setPerfPref(next); rendererRef.current?.setPixelRatio(pixelRatioFor(window.devicePixelRatio, Boolean(perfRef.current?.low))); }}
+          title="Performance mode lowers the 3D resolution on slow machines. Auto switches it on when the table runs below ~25 fps."
+        >
+          Performance: {perfPref === "auto" ? "Auto" : perfPref === "on" ? "On" : "Off"}
+        </button>
         <button
           type="button"
           className={showCommanderDamage ? "is-active" : undefined}
@@ -4972,51 +5028,6 @@ function FallbackHandCard({ card }: { card: VisibleCard }) {
   );
 }
 
-function buildTableRenderKey(session: GameSession, selectedCardId: string | undefined) {
-  return JSON.stringify({
-    active: session.activePlayerId,
-    monarch: session.monarchSeatId,
-    initiative: session.initiativeSeatId,
-    selected: selectedCardId,
-    seats: session.seats.map((seat) => ({
-      id: seat.id,
-      life: seat.life,
-      // The corner badges on the life plate (emblem count, experience) are painted into its texture, so they must be part of the rebuild key.
-      emblems: seat.emblems?.length ?? 0,
-      experience: seat.experienceCounters ?? 0,
-      zones: {
-        library: seat.zones.library,
-        hand: seat.zones.hand,
-        graveyard: seat.zones.graveyard,
-        exile: seat.zones.exile,
-        command: seat.zones.command
-      },
-      commander: seat.board.commander ? cardRenderKey(seat.board.commander) : undefined,
-      battlefield: seat.board.battlefield.map(cardRenderKey)
-    }))
-  });
-}
-
-function cardRenderKey(card: VisibleCard) {
-  return {
-    id: card.id,
-    name: card.name,
-    tapped: Boolean(card.tapped),
-    attacking: Boolean(card.attacking),
-    attackTarget: card.attackTargetId,
-    blocking: Boolean(card.blocking),
-    sick: isSummoningSick(card),
-    image: battlefieldImageUrls(card)[0],
-    x: card.battlefieldPosition?.x,
-    z: card.battlefieldPosition?.z,
-    counters: card.counters?.map((counter) => `${counter.kind}:${counter.count}`).join("|"),
-    damage: card.damage ?? 0,
-    stack: card.stackCount ? `${card.stackCount}/${card.stackSelected ?? 0}` : undefined,
-    // The power/toughness plate follows the live values (counters, until-end-of-turn bonuses, Auras and Equipment), so a change redraws it.
-    pt: card.typeLine.includes("Creature") ? `${effectivePower(card)}/${effectiveToughness(card)}` : undefined
-  };
-}
-
 function rebuildDynamicScene(
   group: THREE.Group | null,
   session: GameSession,
@@ -5028,6 +5039,7 @@ function rebuildDynamicScene(
   disposeSceneChildren(group);
   group.clear();
   cardMeshesRef.current = [];
+  cardObjectsById.clear();
 
   // Where every NON-attached permanent on the table lands, across all seats, computed up front: an Aura
   // or Equipment is tucked against the permanent it's attached to, and that permanent can belong to a
@@ -5294,6 +5306,7 @@ function addCard(
   mesh.position.set(x, depth?.y ?? 0.08, z);
   if (depth) mesh.renderOrder = depth.renderOrder;
   mesh.userData = { kind: "card", card, seatId, location } satisfies CardUserData;
+  const firstObject = group.children.length;
   group.add(mesh);
   cardMeshesRef.current.push(mesh);
   addCounterBadges(group, card, x, z);
@@ -5305,6 +5318,19 @@ function addCard(
   addPhaseVisual(group, mesh, material, card, x, z);
   if (incomingAttack) addIncomingAttackMarker(group, mesh, x, z);
   if (location === "battlefield") addRoomLockOverlays(mesh, card);
+  if (location === "battlefield") cardObjectsById.set(card.id, { mesh, objects: group.children.slice(firstObject) });
+}
+
+// Every object addCard put in the group for a battlefield card (the card, its counter / token / stack / sick badges, halos), by card id; rebuilt with the scene.
+// moveCardObjects shifts them together so a dragged card follows the pointer without a rebuild.
+const cardObjectsById = new Map<string, { mesh: THREE.Mesh; objects: THREE.Object3D[] }>();
+function moveCardObjects(cardId: string, pos: { x: number; z: number }): void {
+  const entry = cardObjectsById.get(cardId);
+  if (!entry) return;
+  const dx = pos.x - entry.mesh.position.x;
+  const dz = pos.z - entry.mesh.position.z;
+  if (dx === 0 && dz === 0) return;
+  for (const object of entry.objects) { object.position.x += dx; object.position.z += dz; }
 }
 
 let incomingAttackTexture: THREE.Texture | undefined;
@@ -5778,24 +5804,6 @@ function loadCardImageTexture(url: string) {
 
   cardImageTexturePending.set(url, request);
   return request;
-}
-
-function battlefieldImageUrls(card: VisibleCard) {
-  return Array.from(new Set([
-    card.imageUris?.normal ??
-      card.imageUris?.large ??
-      card.imageUris?.png ??
-      card.faces?.[0]?.imageUris?.normal ??
-      card.faces?.[0]?.imageUris?.large ??
-      card.imageUris?.borderCrop ??
-      card.faces?.[0]?.imageUris?.borderCrop,
-    card.imageUris?.large,
-    card.imageUris?.png,
-    card.faces?.[0]?.imageUris?.normal,
-    card.faces?.[0]?.imageUris?.large,
-    card.imageUris?.borderCrop,
-    card.faces?.[0]?.imageUris?.borderCrop
-  ].filter((url): url is string => Boolean(url))));
 }
 
 function addZonePile(
