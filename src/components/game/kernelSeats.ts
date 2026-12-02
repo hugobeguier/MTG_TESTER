@@ -38,17 +38,18 @@ export class KernelSeatGroup {
     this.now = o.now ?? (() => Date.now());
     this.bridge = new KernelMultiplayerBridge(ks);
     const remoteIds = o.remote.map((r) => r.seatId);
+    const positions = new Map<string, { x: number; z: number; seatId: string }>(); // dragged battlefield positions, one store for every seat's controller
     const everyone = (): KernelGameController[] => [this.host, ...this.seats.values()];
     const link = (from: KernelGameController): void => {
       for (const c of everyone()) if (c !== from) c.externalChange();
       this.notify();
     };
     const othersAhead = (self: () => KernelGameController | undefined) => (): boolean => everyone().some((c) => c !== self() && c.wouldStopAhead());
-    this.host = new KernelGameController(ks, { ...o.base, human: o.hostSeat, remoteSeats: remoteIds, link, othersAhead: othersAhead(() => this.host) });
+    this.host = new KernelGameController(ks, { ...o.base, human: o.hostSeat, remoteSeats: remoteIds, link, positions, othersAhead: othersAhead(() => this.host) });
     for (const r of o.remote) {
       this.slotSeat.set(r.slot, r.seatId);
       // a friend uses THEIR OWN stop settings (the defaults, never the host's) and nothing saves them
-      const c: KernelGameController = new KernelGameController(ks, { ...o.base, human: r.seatId, stops: { ...DEFAULT_STOP_SETTINGS, fullControl: false }, saveStops: undefined, selfOnly: true, link, othersAhead: othersAhead(() => c) });
+      const c: KernelGameController = new KernelGameController(ks, { ...o.base, human: r.seatId, stops: { ...DEFAULT_STOP_SETTINGS, fullControl: false }, saveStops: undefined, selfOnly: true, link, positions, othersAhead: othersAhead(() => c) });
       this.seats.set(r.seatId, c);
     }
   }
@@ -92,7 +93,11 @@ export class KernelSeatGroup {
     const absent = this.absentNames();
     const stackLog = stackLogWire(this.ks.stackLog(seat && c ? seat : SPECTATOR)); // that seat's own (event-filtered) log, never the host's
     const common = { v: KERNEL_SNAPSHOT_VERSION, engine: "kernel-mp" as const, hostBuild: BUILD_ID, stackLog, ...(timer ? { timer } : {}), ...(absent.length ? { absent } : {}) };
-    if (!c || !seat) return { ...common, view: this.bridge.view(SPECTATOR) };
+    if (!c || !seat) {
+      const view = this.bridge.view(SPECTATOR);
+      const session = this.host.withPositions(view.table.session); // spectators see the same dragged positions
+      return { ...common, view: session === view.table.session ? view : { ...view, table: { ...view.table, session } } };
+    }
     const ack = this.acks.get(slot);
     return { ...common, view: this.bridge.view(seat, { table: c.table(), legal: c.legalNow() }), ui: buildSeatUi(c, { thinking: this.host.thinkingSeat() }), ...(ack ? { ack } : {}) };
   }

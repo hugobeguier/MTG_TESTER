@@ -85,6 +85,8 @@ export interface ControllerOptions {
   selfOnly?: boolean;
   /** multiplayer: called after this controller changed the shared game, so the sibling controllers of the other seats refresh (kernelSeats.ts) */
   link?: (from: KernelGameController) => void;
+  /** multiplayer: the group-wide store of dragged battlefield positions (cosmetic), shared by every seat's controller; absent = this controller's own */
+  positions?: Map<string, { x: number; z: number; seatId: string }>;
   /** multiplayer: would some OTHER human seat be stopped in this step? Then an automatic advance becomes a priority pass so that seat gets its window */
   othersAhead?: () => boolean;
 }
@@ -204,6 +206,7 @@ export class KernelGameController {
     this.remoteSeats = new Set(o.remoteSeats ?? []);
     this.selfOnly = o.selfOnly === true;
     this.link = o.link;
+    this.positions = o.positions ?? new Map();
     this.othersAhead = o.othersAhead;
     this.syncedVer = ks.version;
     this.pace = o.pace ?? ((ms) => ms);
@@ -287,7 +290,7 @@ export class KernelGameController {
   }
 
   /** where the player dragged battlefield cards (purely visual: the kernel has no positions); cards keep their object identity unless they were moved */
-  private positions = new Map<string, { x: number; z: number; seatId: string }>();
+  private positions: Map<string, { x: number; z: number; seatId: string }>;
   /**
    * Where the player DROPPED a hand card (the yellow landing preview): the card is on the stack for a while, then enters; an object keeps its id across zones, so the spot
    * is promoted to a real battlefield position when the card arrives, and forgotten when the cast did not happen (the card is back in a hand / library).
@@ -305,7 +308,8 @@ export class KernelGameController {
       else if (zone !== "stack" && !this.ks.state.pending && this.ks.version > pos.ver) this.pendingDrops.delete(tableId); // refused, cancelled, countered or an instant resolved: no spot to keep. While a question is open (targets, payment banner) the card is still in its old zone: keep it
     }
   }
-  private withPositions(session: GameSession): GameSession {
+  /** a session with the dragged positions applied (the group uses it for spectators, who have no controller of their own) */
+  withPositions(session: GameSession): GameSession {
     let changed = false;
     const seats = session.seats.map((seat) => {
       if (!seat.board.battlefield.some((c) => this.positions.has(c.id))) return seat;
@@ -333,8 +337,16 @@ export class KernelGameController {
     return { ...session, seats };
   }
   moveBattlefieldCard = (seatId: string, cardId: string, position: { x: number; z: number }): void => {
-    for (const id of this.stackMembers(cardId)) this.positions.set(id, { ...position, seatId }); // a stack moves as one: every member keeps the new spot, so it stays put when the stack splits
+    const members = this.stackMembers(cardId);
+    if (this.selfOnly) {
+      // a friend positions only permanents their own seat controls (the host may arrange anything, as always)
+      const obj = this.ks.state.objects[this.kid(cardId)];
+      if (!obj || obj.zone !== "battlefield" || obj.controller !== this.human) { this.note("You can only move permanents you control.", "Rules"); return; }
+      seatId = this.human;
+    }
+    for (const id of members) this.positions.set(id, { ...position, seatId }); // a stack moves as one: every member keeps the new spot, so it stays put when the stack splits
     this.bump();
+    this.link?.(this); // the position is shared by the whole group: every seat's table (and every guest's snapshot) re-reads it even though the game itself did not change
   };
 
   /** the latest refused action, shown as a toast by the table; the id changes with every refusal */
