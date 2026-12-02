@@ -2995,11 +2995,6 @@ ol {
 
 /* kernel multiplayer: the decision countdown (KernelTimerBar) and the "waiting for a friend to reconnect" banner (RemoteKernelTable) */
 /* the clock sits right under the "Waiting for X" turn panel (first item of the kernel HUD extras), visible on every table whenever the game waits on a friend */
-.kernel-timer { align-items: center; background: rgba(15, 18, 24, 0.92); border: 2px solid rgba(255, 255, 255, 0.25); border-radius: 8px; color: #fff; display: flex; font-size: 34px; font-variant-numeric: tabular-nums; font-weight: 700; gap: 10px; justify-content: center; margin: 8px 0; padding: 6px 12px; pointer-events: none; flex-wrap: wrap; text-align: center; }
-.kernel-timer-warning { border-color: #ff6a3d; color: #ffb4a0; }
-.kernel-timer-track { background: rgba(255, 255, 255, 0.15); border-radius: 3px; display: inline-block; height: 8px; overflow: hidden; width: 100%; }
-.kernel-timer-rope { animation: kernel-rope-burn 0.5s infinite; background: linear-gradient(90deg, #ff3b1f, #ffb21f); display: block; height: 100%; transition: width 0.25s linear; }
-@keyframes kernel-rope-burn { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.8); } }
 .kernel-absent-banner { background: rgba(40, 30, 10, 0.92); border-radius: 6px; color: #fff; left: 50%; padding: 4px 12px; position: fixed; top: 56px; transform: translateX(-50%); z-index: 9000; }
 
 /* ---- Setup page (Page 1: Deck Building): seat columns + deck window (components/setup/*) ---- */
@@ -3090,13 +3085,3 @@ ol {
 button.mp-pending { cursor: progress; filter: brightness(0.85); opacity: 0.75; transition: opacity 0.1s; }
 
 /* the decision clock on the board (BoardSeatClock): anchored by ThreeGameTable.updateSeatClock to the waited-for seat's life plate, pushed outward (left seats left, right seats right) */
-.seat-clock-anchor { display: none; pointer-events: none; position: absolute; transform: translate(-50%, -50%); z-index: 4; }
-.seat-clock-anchor[data-side="left"] { transform: translate(calc(-100% - 40px), -50%); }
-.seat-clock-anchor[data-side="right"] { transform: translate(40px, -50%); }
-.board-seat-clock { align-items: center; background: rgba(15, 18, 24, 0.94); border: 3px solid rgba(255, 255, 255, 0.35); border-radius: 18px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6); color: #fff; display: grid; gap: 2px; justify-items: center; min-width: 120px; padding: 6px 14px 8px; text-align: center; }
-.board-seat-clock-name { color: #d9d8cf; font-size: 14px; font-weight: 600; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board-seat-clock-time { font-size: 46px; font-variant-numeric: tabular-nums; font-weight: 800; line-height: 1; }
-.board-seat-clock-warning { animation: board-clock-pulse 0.8s infinite; border-color: #ff3b1f; color: #ffb4a0; }
-.board-seat-clock-warning .board-seat-clock-time { color: #ff6a52; }
-.board-seat-clock .kernel-timer-track { width: 100%; }
-@keyframes board-clock-pulse { 0%, 100% { box-shadow: 0 0 0 rgba(255, 59, 31, 0); } 50% { box-shadow: 0 0 22px rgba(255, 59, 31, 0.9); } }

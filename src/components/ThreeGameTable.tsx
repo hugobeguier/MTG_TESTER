@@ -19,6 +19,8 @@ import {
   type ReactNode
 } from "react";
 import * as THREE from "three";
+import { useSeatClockPlates } from "./game/useSeatClockPlates";
+import type { SeatClocks } from "@/lib/multiplayer/seatClockPlates";
 import type { AgentReasoning, GameSession, PlayerSeat, VisibleCard } from "@/lib/types";
 import type { AgentLesson } from "@/lib/agentLessons";
 import { effectivePower, effectiveToughness } from "@/lib/counters";
@@ -285,8 +287,8 @@ interface ThreeGameTableProps {
   kernelWaiting?: { seatId: string; kind: "choice" | "attackers" | "blockers" };
   /** Kernel mode: small controls (engine badge, game speed) rendered in the top-left HUD under the turn indicator, in normal flow so they never cover the turn text. */
   kernelHudExtras?: ReactNode;
-  /** Kernel multiplayer: the decision clock drawn ON THE TABLE beside this seat's life plate (a DOM overlay projected every frame; ticking happens inside `node`, never here). */
-  kernelSeatClock?: { seatId: string; node: ReactNode };
+  /** Kernel multiplayer: one decision-clock plate per human seat, drawn ON THE TABLE in that seat's area (useSeatClockPlates; absent = no plates: solo games, legacy tables). */
+  kernelSeatClocks?: SeatClocks | null;
   /** Kernel mode: an open target / card pick answered by clicking the highlighted permanents, players and hand cards (ids are the table's card / seat ids). Absent = legacy behaviour. */
   kernelPick?: KernelBoardPick;
   /** kernel mode: card names in the action log show the full card on hover */
@@ -930,7 +932,6 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
   // is imperative, so tracking a moving/orbiting camera doesn't mean a state update (and full
   // reconciliation) 60 times a second.
   const agentHandAnchorRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const seatClockRef = useRef<HTMLDivElement | null>(null);
   const [draggingHandCardId, setDraggingHandCardId] = useState<string | undefined>();
   const [draggingZone, setDraggingZone] = useState<DraggedZone | undefined>();
   const [zoneView, setZoneView] = useState<{ seatId: string; zone: TableZone } | undefined>();
@@ -1313,25 +1314,6 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
       });
     };
 
-    // The decision clock: pinned to the waited-for seat's life plate (addLifeTotalPlate sits it at x +-0.38, z +-0.27 of the table centre), pushed outward
-    // sideways so it never covers the 2x2 cluster of plates. Positions only; the countdown itself ticks inside the clock component.
-    const updateSeatClock = () => {
-      const el = seatClockRef.current;
-      const clock = propsRef.current.kernelSeatClock;
-      if (!el || !clock) return;
-      const index = propsRef.current.session.seats.findIndex((seat) => seat.id === clock.seatId);
-      const width = mount.clientWidth;
-      const height = mount.clientHeight;
-      if (index < 0 || width === 0 || height === 0) { el.style.display = "none"; return; }
-      const area = PLAYER_AREAS[index] ?? PLAYER_AREAS[0];
-      projected.set(area.x > 0 ? 0.38 : -0.38, 0.12, area.z > 0 ? 0.27 : -0.27).project(camera);
-      if (projected.z > 1) { el.style.display = "none"; return; }
-      el.style.display = "block";
-      el.dataset.side = area.x > 0 ? "right" : "left";
-      el.style.left = `${Math.min(Math.max((projected.x * 0.5 + 0.5) * width, 90), width - 90)}px`;
-      el.style.top = `${Math.min(Math.max((-projected.y * 0.5 + 0.5) * height, 40), height - 40)}px`;
-    };
-
     const animate = () => {
       const now = performance.now();
       const deltaSeconds = Math.min((now - lastFrameTime) / 1000, 0.05);
@@ -1340,7 +1322,6 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
       updateKeyboardMovement(deltaSeconds);
       updateCamera();
       updateAgentHandAnchors(deltaSeconds);
-      updateSeatClock();
       renderer.render(scene, camera);
       frameRef.current = requestAnimationFrame(animate);
     };
@@ -1677,6 +1658,8 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
       renderer.forceContextLoss();
     };
   }, []);
+
+  useSeatClockPlates(sceneRef, props.session.seats, PLAYER_AREAS, props.kernelSeatClocks);
 
   useEffect(() => {
     const probeOn = latencyProbe.enabled;
@@ -2022,7 +2005,6 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
         </div>
       ) : null}
       {incomingAttack ? <IncomingAttackBanner view={incomingAttack} /> : null}
-      {props.kernelSeatClock ? <div className="seat-clock-anchor" ref={seatClockRef}>{props.kernelSeatClock.node}</div> : null}
       <div className="three-hud top-left">
         {/* session.turn increments once per individual player's turn (a 4-player round spans
             turns 1-4), not once per round — divide it back down to the round number players

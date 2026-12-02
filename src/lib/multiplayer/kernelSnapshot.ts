@@ -22,6 +22,8 @@ export interface KernelSeatSnapshot {
   stackLog?: StackLogWire;
   /** who the game is waiting for and how long they have left (public) */
   timer?: TimerWire;
+  /** ids of the seats that have a decision clock (every human seat, the host's included): each gets a clock plate on the board, idle until the game waits on it */
+  timerSeats?: string[];
   /** names of seated friends who are disconnected (the game waits for them; the timer applies) */
   absent?: string[];
   /** build id of the host page (buildInfo.ts); the friend warns when its own page differs */
@@ -30,5 +32,5 @@ export interface KernelSeatSnapshot {
 
 export function isKernelSnapshot(value: unknown): value is KernelSeatSnapshot {
   const s = value as Partial<KernelSeatSnapshot> | null;
-  return Boolean(s && typeof s === "object" && s.engine === "kernel-mp" && s.v === KERNEL_SNAPSHOT_VERSION && typeof s.rev === "number" && s.view && typeof s.view === "object" && s.view.table?.session);
+  return Boolean(s && typeof s === "object" && s.engine === "kernel-mp" && s.v === KERNEL_SNAPSHOT_VERSION && typeof s.rev === "number" && (s.timerSeats === undefined || (Array.isArray(s.timerSeats) && s.timerSeats.every((id) => typeof id === "string"))) && s.view && typeof s.view === "object" && s.view.table?.session);
 }

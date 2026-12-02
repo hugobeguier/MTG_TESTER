@@ -1,13 +1,12 @@
 "use client";
-// The countdown bar for the HOST's own table: re-reads the group's timer whenever it starts / restarts / is extended (KernelSeatGroup.timerKey).
+// The clocks for the HOST's own table: which seats have a plate, plus the current wait; re-reads whenever the timer starts / restarts / is extended (KernelSeatGroup.timerKey).
 import { useSyncExternalStore } from "react";
-import { kernelTimerUi, type KernelTimerUi } from "../KernelTimerBar";
+import type { SeatClocks } from "@/lib/multiplayer/seatClockPlates";
 import type { KernelSeatGroup } from "./kernelSeats";
 
-export function useKernelHostTimer(group: KernelSeatGroup | null): KernelTimerUi | null {
+export function useKernelHostTimer(group: KernelSeatGroup | null): SeatClocks | null {
   const key = useSyncExternalStore((fn) => (group ? group.subscribe(fn) : () => undefined), () => (group ? group.timerKey() : ""), () => "");
-  const wire = group?.timerWire();
-  if (!group || !wire) return null;
-  const name = group.ks.state.players.find((p) => p.id === wire.seat)?.name ?? wire.seat;
-  return kernelTimerUi(wire, name, key);
+  if (!group) return null;
+  const wire = group.timerWire();
+  return { seats: group.timerSeats(), ...(wire ? { wire } : {}), key };
 }

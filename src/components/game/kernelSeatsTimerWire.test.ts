@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ctx, mini } from "@/kernel/integration/testgame";
 import { KernelSession } from "@/kernel/integration/kernelSession";
 import { KernelSeatGroup } from "./kernelSeats";
+import { isKernelSnapshot } from "@/lib/multiplayer/kernelSnapshot";
 import { TIMER_TOTAL_MS } from "@/lib/multiplayer/decisionTimer";
 
 function setup(active: "p1" | "p2" | "p3") {
@@ -47,10 +48,20 @@ describe("decision timer on the wire", () => {
     for (const slot of ["guest-1", "guest-9"]) expect(group.snapshotFor(slot).timer).toMatchObject({ seat: "p1", warning: false });
   });
 
-  it("no clock while the game waits on an AI seat", () => {
+  it("no clock while the game waits on an AI seat, but every human seat still has its plate", () => {
     const { group } = setup("p3");
     group.tick();
     expect(group.snapshotFor("guest-1").timer).toBeUndefined();
     expect(group.snapshotFor("guest-9").timer).toBeUndefined();
+    for (const slot of ["guest-1", "guest-9"]) expect(group.snapshotFor(slot).timerSeats).toEqual(["p1", "p2"]); // host + friend; the AI seat p3 has none
+    expect(JSON.parse(JSON.stringify(group.snapshotFor("guest-1"))).timerSeats).toEqual(["p1", "p2"]);
+  });
+
+  it("isKernelSnapshot rejects a malformed timerSeats", () => {
+    const { group } = setup("p1");
+    const good = { ...group.snapshotFor("guest-1"), rev: 1 };
+    expect(isKernelSnapshot(good)).toBe(true);
+    expect(isKernelSnapshot({ ...good, timerSeats: [1, 2] })).toBe(false);
+    expect(isKernelSnapshot({ ...good, timerSeats: "p1" })).toBe(false);
   });
 });

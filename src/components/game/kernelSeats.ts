@@ -83,6 +83,8 @@ export class KernelSeatGroup {
 
   /** the public countdown (undefined when nobody is waited for) */
   timerWire(now = this.now()) { return timerWire(this.timer, now); }
+  /** the seats with a clock plate on the board: the host's seat and every friend's (AI seats have none) */
+  timerSeats(): string[] { return [this.host.human, ...this.seats.keys()]; }
   /** changes whenever the timer starts, restarts or is extended (the publish gate fingerprints it instead of the ticking remaining time) */
   timerKey(): string { return this.timer ? `${this.timer.wait.seat}|${this.timer.wait.id}|${this.timer.deadline}` : ""; }
 
@@ -92,7 +94,7 @@ export class KernelSeatGroup {
     const timer = this.timerWire();
     const absent = this.absentNames();
     const stackLog = stackLogWire(this.ks.stackLog(seat && c ? seat : SPECTATOR)); // that seat's own (event-filtered) log, never the host's
-    const common = { v: KERNEL_SNAPSHOT_VERSION, engine: "kernel-mp" as const, hostBuild: BUILD_ID, stackLog, ...(timer ? { timer } : {}), ...(absent.length ? { absent } : {}) };
+    const common = { v: KERNEL_SNAPSHOT_VERSION, engine: "kernel-mp" as const, hostBuild: BUILD_ID, stackLog, timerSeats: this.timerSeats(), ...(timer ? { timer } : {}), ...(absent.length ? { absent } : {}) };
     if (!c || !seat) {
       const view = this.bridge.view(SPECTATOR);
       const session = this.host.withPositions(view.table.session); // spectators see the same dragged positions
