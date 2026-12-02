@@ -10,6 +10,7 @@ import type { KernelSession } from "@/kernel/integration/kernelSession";
 import { SPECTATOR } from "@/kernel/integration/kernelSession";
 import { stackLogWire } from "@/kernel/integration/stackLog";
 import { KernelMultiplayerBridge } from "@/kernel/integration/kernelMultiplayer";
+import { BUILD_ID } from "@/lib/buildInfo";
 import { DEFAULT_STOP_SETTINGS } from "@/lib/priorityStops";
 import { KERNEL_SNAPSHOT_VERSION, type KernelSeatSnapshot } from "@/lib/multiplayer/kernelSnapshot";
 import { checkKernelIntent } from "@/lib/multiplayer/kernelIntentSpecs";
@@ -90,7 +91,7 @@ export class KernelSeatGroup {
     const timer = this.timerWire();
     const absent = this.absentNames();
     const stackLog = stackLogWire(this.ks.stackLog(seat && c ? seat : SPECTATOR)); // that seat's own (event-filtered) log, never the host's
-    const common = { v: KERNEL_SNAPSHOT_VERSION, engine: "kernel-mp" as const, stackLog, ...(timer ? { timer } : {}), ...(absent.length ? { absent } : {}) };
+    const common = { v: KERNEL_SNAPSHOT_VERSION, engine: "kernel-mp" as const, hostBuild: BUILD_ID, stackLog, ...(timer ? { timer } : {}), ...(absent.length ? { absent } : {}) };
     if (!c || !seat) return { ...common, view: this.bridge.view(SPECTATOR) };
     const ack = this.acks.get(slot);
     return { ...common, view: this.bridge.view(seat, { table: c.table(), legal: c.legalNow() }), ui: buildSeatUi(c, { thinking: this.host.thinkingSeat() }), ...(ack ? { ack } : {}) };

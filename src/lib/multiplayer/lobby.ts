@@ -4,6 +4,7 @@
 //
 // A friend's seat is a SeatConfig with `remoteSlot`: REMOTE_UNASSIGNED = open for a friend, a real slot id ("guest-1") = claimed by that guest.
 import { z } from "zod";
+import { BUILD_ID, cleanBuildId } from "@/lib/buildInfo";
 import type { GuestInfo, SlotId } from "./protocol";
 import { REMOTE_UNASSIGNED, activeSeats } from "./seatMap";
 import { deckViewFromDeck, type DeckSource, type DeckViewCard, type DeckViewModel } from "@/lib/deckView";
@@ -61,6 +62,8 @@ export interface LobbyMessage {
   v: typeof LOBBY_VERSION;
   rev: number;
   hostName: string;
+  /** Build id of the host page (src/lib/buildInfo.ts); the friend compares it with its own. */
+  hostBuild?: string;
   seats: LobbySeatView[];
   /** Names (+ commander) of the decks saved on the host machine. */
   hostDecks: HostDeckSummary[];
@@ -265,6 +268,8 @@ export function buildLobbyMessage(input: {
   guests: GuestInfo[];
   slot: SlotId;
   hostName: string;
+  /** defaults to this page's own build id */
+  hostBuild?: string;
   hostDecks: HostDeckSummary[];
   deckNames?: Record<string, string>;
   /** seatId -> id of the saved deck the seat holds */
@@ -297,6 +302,7 @@ export function buildLobbyMessage(input: {
     v: LOBBY_VERSION,
     rev: input.rev,
     hostName: input.hostName,
+    ...(cleanBuildId(input.hostBuild ?? BUILD_ID) ? { hostBuild: cleanBuildId(input.hostBuild ?? BUILD_ID) } : {}),
     seats,
     hostDecks: parseHostDecks(input.hostDecks),
     yourSeatId: seatOfSlot(input.configs, input.slot)?.seatId,

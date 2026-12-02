@@ -43,7 +43,7 @@ export function hostReducer(state: HostState, action: HostAction): HostState {
     case "event": {
       const e = action.event;
       if (e.type === "host_ready") return { ...state, status: e.guests.some((g) => g.connected) ? "live" : "waiting", roomCode: e.roomCode, guests: e.guests };
-      if (e.type === "guest_joined") return { ...state, status: "live", guests: upsert(state.guests, { seatId: e.seatId, displayName: e.displayName, connected: true }) };
+      if (e.type === "guest_joined") return { ...state, status: "live", guests: upsert(state.guests, { seatId: e.seatId, displayName: e.displayName, connected: true, ...(e.build ? { build: e.build } : {}) }) };
       if (e.type === "guest_left") {
         const guests = state.guests.map((g) => (g.seatId === e.seatId ? { ...g, connected: false } : g));
         return { ...state, guests, status: guests.some((g) => g.connected) ? "live" : "waiting" };

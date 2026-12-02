@@ -24,6 +24,8 @@ export interface KernelSeatSnapshot {
   timer?: TimerWire;
   /** names of seated friends who are disconnected (the game waits for them; the timer applies) */
   absent?: string[];
+  /** build id of the host page (buildInfo.ts); the friend warns when its own page differs */
+  hostBuild?: string;
 }
 
 export function isKernelSnapshot(value: unknown): value is KernelSeatSnapshot {

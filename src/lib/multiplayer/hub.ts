@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { cleanBuildId } from "@/lib/buildInfo";
 import {
   DEFAULT_MAX_GUESTS,
   HubError,
@@ -24,6 +25,8 @@ const CODE_LENGTH = 6;
 interface Guest {
   seatId: SlotId;
   displayName: string;
+  /** Build id the guest page reported when it joined (clamped). */
+  build?: string;
   tokenHash: string;
   sinks: Set<Sink>;
   /** Newest message published to this guest; `id` is a hub-assigned counter (not the host's rev), so lobby messages and table snapshots order correctly. */
@@ -109,13 +112,17 @@ export class MultiplayerHub {
   join(
     roomCode: string,
     displayName: string,
-    existingSeatToken?: string
+    existingSeatToken?: string,
+    build?: string
   ): { seatToken: string; seatId: SlotId } {
     this.sweep();
     const room = this.requireRoom(roomCode);
     if (existingSeatToken) {
       const id = this.tokens.get(hashToken(existingSeatToken));
       if (id?.role === "guest" && id.roomCode === room.code && id.seatId && room.guests.has(id.seatId)) {
+        const known = room.guests.get(id.seatId)!;
+        const cleaned = cleanBuildId(build);
+        if (cleaned) known.build = cleaned;
         return { seatToken: existingSeatToken, seatId: id.seatId };
       }
       throw new HubError(401, "Invalid seat token");
@@ -124,7 +131,7 @@ export class MultiplayerHub {
     const seatId = `guest-${room.nextSlot++}`;
     const seatToken = newToken();
     const tokenHash = hashToken(seatToken);
-    room.guests.set(seatId, { seatId, displayName, tokenHash, sinks: new Set(), intentTimes: [], announced: false });
+    room.guests.set(seatId, { seatId, displayName, build: cleanBuildId(build), tokenHash, sinks: new Set(), intentTimes: [], announced: false });
     this.tokens.set(tokenHash, { role: "guest", roomCode: room.code, seatId });
     // guest_joined is sent to the host when the guest's stream connects (subscribe).
     return { seatToken, seatId };
@@ -270,7 +277,7 @@ export class MultiplayerHub {
     const connected = this.isConnected(g);
     if (connected && !g.announced) {
       g.announced = true;
-      this.emitToHost(room, { type: "guest_joined", seatId: g.seatId, displayName: g.displayName });
+      this.emitToHost(room, { type: "guest_joined", seatId: g.seatId, displayName: g.displayName, ...(g.build ? { build: g.build } : {}) });
     } else if (!connected && g.announced) {
       g.announced = false;
       this.emitToHost(room, { type: "guest_left", seatId: g.seatId });
@@ -323,7 +330,8 @@ export class MultiplayerHub {
     return [...room.guests.values()].map((g) => ({
       seatId: g.seatId,
       displayName: g.displayName,
-      connected: this.isConnected(g)
+      connected: this.isConnected(g),
+      ...(g.build ? { build: g.build } : {})
     }));
   }
 }

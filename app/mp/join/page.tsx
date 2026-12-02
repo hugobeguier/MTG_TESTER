@@ -5,6 +5,8 @@ import type { GuestDiagnostics } from "@/lib/multiplayer/guestTransport";
 import { LobbyScreen } from "@/components/LobbyScreen";
 import { RemoteTable } from "@/components/RemoteTable";
 import { RemoteKernelTable } from "@/components/RemoteKernelTable";
+import { BuildStamp, VersionMismatchBanner } from "@/components/BuildStamp";
+import { BUILD_ID, guestVersionWarning } from "@/lib/buildInfo";
 import { useMpGuest } from "@/components/hooks/useMpGuest";
 
 // Friend's page: enter the room code + a name, then watch the host's table live (read-only spectator in M3).
@@ -18,12 +20,14 @@ export default function MpJoinPage() {
     if (fromUrl) setCode(fromUrl.toUpperCase());
   }, []);
 
+  const versionWarning = guestVersionWarning(BUILD_ID, guest.kernel?.hostBuild ?? guest.lobby?.hostBuild);
   const joined = guest.status !== "idle" && guest.status !== "error" && guest.status !== "closed" && guest.status !== "joining";
 
   if (guest.kernel && guest.status !== "closed" && guest.status !== "error") {
     return (
       <>
         {guest.status === "reconnecting" ? <Banner>Connection lost - reconnecting...</Banner> : null}
+        <VersionMismatchBanner message={versionWarning} />
         <RemoteKernelTable snapshot={guest.kernel} send={(name, args) => guest.sendIntent(name, args)} lastSeq={guest.lastIntentSeq} onLeave={guest.leave} />
       </>
     );
@@ -33,6 +37,8 @@ export default function MpJoinPage() {
     return (
       <>
         {guest.status === "reconnecting" ? <Banner>Connection lost - reconnecting...</Banner> : null}
+        <VersionMismatchBanner message={versionWarning} />
+        <BuildStamp />
         <RemoteTable snapshot={guest.snapshot} send={(name, args) => {
           void guest.sendIntent(name, args);
           return guest.lastIntentSeq();
@@ -42,12 +48,20 @@ export default function MpJoinPage() {
   }
 
   if (guest.lobby && joined && guest.status !== "reconnecting") {
-    return <LobbyScreen lobby={guest.lobby} roomCode={guest.roomCode} sendIntent={guest.sendIntent} onLeave={guest.leave} />;
+    return (
+      <>
+        <VersionMismatchBanner message={versionWarning} />
+        <LobbyScreen lobby={guest.lobby} roomCode={guest.roomCode} sendIntent={guest.sendIntent} onLeave={guest.leave} />
+        <BuildStamp />
+      </>
+    );
   }
 
   const box: React.CSSProperties = { maxWidth: 420, margin: "10vh auto", padding: 20, fontFamily: "system-ui, sans-serif", color: "#eee" };
   return (
     <main style={box}>
+      <VersionMismatchBanner message={versionWarning} />
+      <BuildStamp />
       <h1>Join a game</h1>
       {guest.status === "closed" ? <p>The room was closed by the host.</p> : null}
       {guest.status === "error" ? <p style={{ color: "#f88" }}>{guest.error}</p> : null}

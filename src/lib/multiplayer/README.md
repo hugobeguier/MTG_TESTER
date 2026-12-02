@@ -133,3 +133,11 @@ background); big host `build`/`stringify` = snapshot cost (see `bytes`); big `re
   waits out the rest of that window). Other guests and unrelated churn (AI turns, timers) keep the 40 ms lead / 120 ms min interval.
 * Guest intents stay strictly sequential (`createIntentSender` in `guestTransport.ts`): the host runs only intents with a newer `clientSeq`, so overtaking POSTs would lose clicks. The next POST
   starts as soon as the relay answered the previous one, not when the host's snapshot returns.
+
+## Friend not seeing new features? (build stamp)
+
+Every page shows a small grey `build abc1234 - MM-DD HH:MMZ` label (bottom-right; setup screen: under the title). The id is the git short hash (`+dirty` with uncommitted
+changes) fixed by `next.config.mjs` when the server / build starts (`NEXT_PUBLIC_BUILD_ID`), so it only changes after the HOST restarts `npm run dev` / rebuilds.
+A friend's page does not hot-reload through Hamachi: tell them to hard refresh (Ctrl+Shift+R). The friend's page compares its id with `hostBuild` (lobby message and
+kernel snapshot) and shows an orange banner with a Reload button when they differ; the guest sends its own id in the join body, and the host panel lists each friend's
+build (orange: "Sam: old version abc123 - ask them to reload"). If the host itself still shows an old id, restart the server (and rebuild with `npm run build` if using `npm start`).

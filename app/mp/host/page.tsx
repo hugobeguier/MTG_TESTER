@@ -1,6 +1,7 @@
 import { getOrCreateSession } from "@/lib/sessionStore";
 import { checkOllama } from "@/lib/ollama";
 import { AppFlow } from "@/components/AppFlow";
+import { BuildStamp } from "@/components/BuildStamp";
 import { MpHostPanel } from "@/components/MpHostPanel";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export default async function MpHostPage() {
     <>
       <AppFlow initialSession={session} ollama={ollama} multiplayerHost />
       <MpHostPanel />
+      <BuildStamp />
     </>
   );
 }

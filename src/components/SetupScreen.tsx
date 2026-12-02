@@ -8,6 +8,7 @@ import type { GameSession } from "@/lib/types";
 import type { SavedGameSummary } from "@/lib/saveGame";
 import { SAVE_FORMAT_VERSION } from "@/lib/saveGame";
 import { Status, Topbar, type SavedDeck, type SeatConfig } from "@/components/DeckSetup";
+import { BuildStamp } from "@/components/BuildStamp";
 import { HostDeckBoard } from "@/components/setup/HostDeckBoard";
 
 export interface SetupScreenProps {
@@ -35,6 +36,7 @@ export function SetupScreen({ setupSummary, ollama, xmage, setupMessage, playBlo
   return (
     <main className="app-shell">
       <Topbar setupSummary={setupSummary} />
+      <BuildStamp inline />
       <section className="status-grid" aria-label="Runtime status">
         <Status label="Ollama" value={ollama.ok ? "Ready" : "Offline"} detail={ollama.message} />
         <Status label="XMage" value={xmage.status.replace("_", " ")} detail={xmage.message} />

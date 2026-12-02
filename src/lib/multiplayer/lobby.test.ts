@@ -172,3 +172,13 @@ describe("deck view in the lobby message (read-only deck window for friends)", (
     expect(big?.cards).toHaveLength(LOBBY_MAX_VIEW_CARDS);
   });
 });
+
+describe("lobby host build id", () => {
+  const input = { configs: [cfg("a", { kind: "human" })], guests: [], slot: "guest-1", hostName: "H", hostDecks: [], rev: 1 };
+  it("carries the host build, clamped", () => {
+    expect(buildLobbyMessage({ ...input, hostBuild: "def456" }).hostBuild).toBe("def456");
+    expect(buildLobbyMessage({ ...input, hostBuild: "x".repeat(99) }).hostBuild?.length).toBe(40);
+    expect(typeof buildLobbyMessage(input).hostBuild).toBe("string"); // defaults to this page's own id
+    expect(isLobbyMessage(buildLobbyMessage(input))).toBe(true);
+  });
+});

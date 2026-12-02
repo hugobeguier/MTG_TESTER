@@ -5,6 +5,7 @@ import { latencyProbe } from "@/lib/multiplayer/latencyProbe";
 import { guestReducer, initialGuestState, reconnectDelayMs, type GuestState } from "@/lib/multiplayer/connectionState";
 import { POLL_INTERVAL_MS, STREAM_OPEN_TIMEOUT_MS, chooseTransport, createIntentSender, diagnosticsReducer, forcePollRequested, initialDiagnostics, type GuestDiagnostics } from "@/lib/multiplayer/guestTransport";
 import type { GuestEvent } from "@/lib/multiplayer/protocol";
+import { BUILD_ID } from "@/lib/buildInfo";
 import { isLobbyMessage } from "@/lib/multiplayer/lobby";
 import { isMpSnapshot } from "@/lib/multiplayer/snapshot";
 import { isKernelSnapshot } from "@/lib/multiplayer/kernelSnapshot";
@@ -200,7 +201,7 @@ export function useMpGuest(): MpGuestApi {
         const res = await fetch(`/api/mp/rooms/${encodeURIComponent(code)}/join`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ displayName: displayName.trim() || "Guest", seatToken: readToken(code) })
+          body: JSON.stringify({ displayName: displayName.trim() || "Guest", seatToken: readToken(code), build: BUILD_ID })
         });
         const body = (await res.json().catch(() => null)) as { seatToken?: string; seatId?: string; error?: string } | null;
         if (!res.ok || !body?.seatToken) {

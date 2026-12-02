@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hostGameStore, hostStatusStore } from "@/lib/multiplayer/hostStatusStore";
 import { PANEL_SHORTCUT_HINT, collapsedAfterModeChange, mpPanelStore, panelNeedsAttention } from "@/lib/multiplayer/panelPrefs";
+import { BUILD_ID, hostFriendWarning } from "@/lib/buildInfo";
 import type { HostStatus } from "@/lib/multiplayer/connectionState";
 
 const STATUS_TEXT: Record<HostStatus, string> = {
@@ -90,6 +91,25 @@ export function MpHostPanel() {
       <div>
         Guests: {state.guests.length === 0 ? "none yet" : state.guests.map((g) => `${g.displayName}${g.connected ? "" : " (disconnected)"}`).join(", ")}
       </div>
+      <HostGuestBuilds guests={state.guests} hostBuild={BUILD_ID} />
+    </div>
+  );
+}
+
+/** One line per friend with the build their page runs; orange when it differs from the host's (they need a hard refresh). */
+export function HostGuestBuilds({ guests, hostBuild }: { guests: { seatId: string; displayName: string; build?: string }[]; hostBuild: string }) {
+  if (guests.length === 0) return null;
+  return (
+    <div data-testid="guest-builds" style={{ fontSize: 12 }}>
+      {guests.map((g) => {
+        const warning = hostFriendWarning(g.displayName, g.build, hostBuild);
+        return warning ? (
+          <div key={g.seatId} style={{ color: "#ffa94d" }}>{warning}</div>
+        ) : (
+          <div key={g.seatId} style={{ opacity: 0.6 }}>{g.displayName}: {g.build ? `build ${g.build}` : "build unknown (older page)"}</div>
+        );
+      })}
+      <div style={{ opacity: 0.6 }}>Host build: {hostBuild}</div>
     </div>
   );
 }

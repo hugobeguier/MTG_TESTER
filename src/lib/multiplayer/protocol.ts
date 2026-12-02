@@ -27,7 +27,7 @@ export type GuestCommand = { type: "intent"; name: string; args: unknown[]; clie
 // relay -> host stream
 export type HostEvent =
   | { type: "host_ready"; roomCode: string; guests: GuestInfo[] }
-  | { type: "guest_joined"; seatId: SlotId; displayName: string }
+  | { type: "guest_joined"; seatId: SlotId; displayName: string; build?: string }
   | { type: "guest_left"; seatId: SlotId }
   | { type: "intent"; fromSeatId: SlotId; name: string; args: unknown[]; clientSeq: number };
 
@@ -45,6 +45,8 @@ export interface GuestInfo {
   seatId: SlotId;
   displayName: string;
   connected: boolean;
+  /** Build id of the page this friend runs (src/lib/buildInfo.ts); absent from an older page. */
+  build?: string;
 }
 
 export interface RoomInfo {

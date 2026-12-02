@@ -199,3 +199,18 @@ describe("MultiplayerHub polling fallback", () => {
     expect(hub.poll(b, 0)).toMatchObject({ closed: true, reason: "room_closed" });
   });
 });
+
+describe("guest build id", () => {
+  it("is clamped, kept on reconnect and reported to the host", () => {
+    const { hub, room } = setup();
+    const host = collect();
+    hub.subscribe(room.hostToken, host.sink);
+    const a = hub.join(room.roomCode, "Sam", undefined, "abc123+dirty<script>");
+    hub.subscribe(a.seatToken, collect().sink);
+    expect(host.msgs.find((m) => m.type === "guest_joined")).toMatchObject({ displayName: "Sam", build: "abc123+dirtyscript" });
+    hub.join(room.roomCode, "Sam", a.seatToken, "def456");
+    expect(hub.roomInfo(room.roomCode)?.guests[0].build).toBe("def456");
+    const b = hub.join(room.roomCode, "Old");
+    expect(hub.roomInfo(room.roomCode)?.guests.find((g) => g.seatId === b.seatId)?.build).toBeUndefined();
+  });
+});

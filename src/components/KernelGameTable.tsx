@@ -19,6 +19,7 @@ import { KernelDecisionDialog } from "./KernelDecisionDialog";
 import { KernelStackLog } from "./KernelStackLog";
 import { KernelDebugPanel, KernelDebugToggle } from "./KernelDebugPanel";
 import { RefusalToast } from "./RefusalToast";
+import { BuildStamp } from "./BuildStamp";
 
 /** Enter confirms a click-on-the-board pick while its banner shows (the dialog handles its own Enter). Cancel is the banner's button, never a key. */
 function useDecisionKeys(pick: KernelBoardPick | undefined, hidden: boolean): void {
@@ -142,6 +143,7 @@ export function KernelGameTable({ controller, onBack, onPlayAgain, setupMessage,
           Game over - show result
         </button>
       ) : null}
+      <BuildStamp />
       <button className="game-back-button" type="button" onClick={onBack} aria-label="Back to setup">×</button>
       <ThreeGameTable
         kernelSeatClock={timer?.board}
