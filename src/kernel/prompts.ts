@@ -546,6 +546,14 @@ export function promptForCopyChoice(what: ObjectFilter): string {
 export function promptForOptionalAbility(name: string, text: string | undefined): Prompt {
   const m = /\byou may (.+)$/is.exec((text ?? "").replace(/\s+/g, " ").trim());
   if (!m) return promptForMay(name, "use this ability");
+  // "you may choose two. Each mode must target a different player. • Target player ..." -> ask about the choice, not the whole modal text
+  const modal = /^choose (one or both|one or more|up to \w+|\w+)(?: modes?)?\s*\.\s*(Each mode must target a different (?:player|opponent|object|creature)\.)?/i.exec(m[1]);
+  if (modal && /[••]/.test(m[1])) {
+    const n = modal[1].toLowerCase();
+    const what = /^(one or both|one or more)$/.test(n) ? `${n} of the modes` : /^up to /.test(n) ? `${n} modes` : `${n} ${n === "one" ? "mode" : "modes"}`;
+    const distinct = modal[2] ? ` (${modal[2].replace(/^Each mode must target a different (\w+)\.$/i, "each mode picks a different $1")})` : "";
+    return { title: `${name}: optional`, instruction: `Do you want to choose ${what}?${distinct}` };
+  }
   const [first, ...rest] = m[1].split(/\.\s+(?=If you do\b)/i);
   const tail = rest.join(" ").replace(/^If you do,?\s*/i, "").replace(/\.$/, "");
   const doing = first.replace(/\.$/, "");
