@@ -36,8 +36,8 @@ interface BuildResult {
   deck?: CommanderDeck;
 }
 
-async function postBuild(body: unknown): Promise<BuildResult> {
-  const response = await fetch("/api/decks/build", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+async function postBuild(body: unknown, signal?: AbortSignal): Promise<BuildResult> {
+  const response = await fetch("/api/decks/build", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
   const result = (await response.json().catch(() => ({}))) as Partial<BuildResult>;
   return { source: result.source ?? "error", message: result.message ?? `HTTP ${response.status}`, deck: result.deck };
 }
@@ -58,10 +58,24 @@ export async function validateDraft(commander: string, deckList: string): Promis
 }
 
 /** Ask the AI to build a deck for a commander (the old "Build AI Deck" button). Returns the list text so the draft can show and edit it. */
-export async function buildAiDraft(builderName: string, commander: string): Promise<{ deckList?: string; validation?: DraftValidation; message: string }> {
-  const result = await postBuild({ agentName: builderName, commander, colors: inferColors(commander) });
-  if (!result.deck) return { message: result.message };
-  return { deckList: formatDeckList(result.deck), validation: validationOf(result.deck), message: result.deck.validation.legal ? "The AI built a legal deck." : result.deck.validation.errors[0] ?? result.message };
+export interface AiDraftResult {
+  deckList?: string;
+  validation?: DraftValidation;
+  message: string;
+  /** Set when the deck did not come from the AI (the server's no-AI fallback): shown as a note, not an error. */
+  note?: string;
+  source: string;
+}
+
+export async function buildAiDraft(builderName: string, commander: string, signal?: AbortSignal): Promise<AiDraftResult> {
+  const result = await postBuild({ agentName: builderName, commander, colors: inferColors(commander) }, signal);
+  if (!result.deck) return { source: result.source, message: result.message };
+  const legal = result.deck.validation.legal;
+  const errorText = result.deck.validation.errors[0] ?? result.message;
+  const base = { source: result.source, deckList: formatDeckList(result.deck), validation: validationOf(result.deck) };
+  if (result.source === "fallback") return { ...base, note: result.message, message: legal ? "Built without AI. The deck is legal." : errorText };
+  if (result.source === "ollama-invalid") return { ...base, message: `The AI's deck needed fixes (${errorText}). It is in the list below so you can edit it.` };
+  return { ...base, message: legal ? "The AI built a legal deck." : errorText };
 }
 
 export async function saveDeck(input: { id?: string; name: string; deckList: string }): Promise<{ id?: string; error?: string }> {

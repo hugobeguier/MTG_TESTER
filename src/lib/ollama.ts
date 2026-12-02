@@ -8,7 +8,9 @@ import type { AgentAction, DeckCard } from "./types";
 // skips the finally block that clears the "decision in flight" guard, permanently locking that
 // phase — no error is ever thrown, so nothing else can recover it).
 export const OLLAMA_TIMEOUT_MS = Number(process.env.OLLAMA_TIMEOUT_MS ?? 40000);
-const OLLAMA_DECK_TIMEOUT_MS = Number(process.env.OLLAMA_DECK_TIMEOUT_MS ?? 60000);
+// Drafting a 100-card JSON deck on a local 7B model (prompt processing of the synergy list + knowledge pack, then ~1000 output
+// tokens at 10-30 tok/s) routinely takes 1-2 minutes; the old 60 s default timed out on healthy-but-slow machines.
+export const OLLAMA_DECK_TIMEOUT_MS = Number(process.env.OLLAMA_DECK_TIMEOUT_MS ?? 240000);
 const OLLAMA_PING_TIMEOUT_MS = Number(process.env.OLLAMA_PING_TIMEOUT_MS ?? 5000);
 // Whole-card parsing (cardParser.ts) asks the model to enumerate every ability on a card and emit
 // a full step array per ability, not just resolve one already-scoped clause — meaningfully more
@@ -26,7 +28,9 @@ export const OLLAMA_CARD_PARSE_TIMEOUT_MS = Number(process.env.OLLAMA_CARD_PARSE
 // already handles a failed Ollama request (HTTP error, network error, invalid JSON, ...) rather
 // than needing new handling of its own.
 export function ollamaFetch(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
-  return fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  const timeout = AbortSignal.timeout(timeoutMs);
+  // A caller-supplied signal (e.g. the deck builder's Cancel button) aborts the request too, in addition to the timeout.
+  return fetch(url, { ...init, signal: init.signal ? AbortSignal.any([timeout, init.signal]) : timeout });
 }
 
 // Each agent seat plays under its own Ollama model, named after the agent (see agentModelName below).
@@ -49,12 +53,13 @@ export function agentModelName(agentName: string) {
 // today without this, so errors are swallowed rather than surfaced.
 const OLLAMA_WARMUP_TIMEOUT_MS = Number(process.env.OLLAMA_WARMUP_TIMEOUT_MS ?? 120000);
 
-export async function warmUpOllamaModel(model: string, baseUrl = process.env.OLLAMA_BASE_URL ?? "http://localhost:11434"): Promise<void> {
+export async function warmUpOllamaModel(model: string, baseUrl = process.env.OLLAMA_BASE_URL ?? "http://localhost:11434", signal?: AbortSignal): Promise<void> {
   try {
     await ollamaFetch(
       `${baseUrl}/api/generate`,
       {
         method: "POST",
+        signal,
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ model, prompt: "", stream: false, keep_alive: OLLAMA_KEEP_ALIVE, options: { num_ctx: OLLAMA_NUM_CTX } })
       },
@@ -226,11 +231,14 @@ export async function requestCommanderDeck(input: {
    *  message ahead of the hard, validation-critical requirements below. Optional so callers/tests that
    *  don't have a knowledge pack loaded (or the doc files) still get a fully-specified prompt. */
   knowledge?: string;
+  /** Aborts the request (the deck window's Cancel button, via the build route's request signal). */
+  signal?: AbortSignal;
 }): Promise<{ commander: string; colors: string[]; cards: DeckCard[]; notes?: string }> {
   const baseUrl = input.baseUrl ?? process.env.OLLAMA_BASE_URL ?? "http://localhost:11434";
   const model = input.model ?? process.env.OLLAMA_MODEL ?? "qwen2.5:7b-instruct-q5_K_M";
   const response = await ollamaFetch(`${baseUrl}/api/chat`, {
     method: "POST",
+    signal: input.signal,
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       model,

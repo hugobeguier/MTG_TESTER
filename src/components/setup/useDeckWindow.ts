@@ -18,6 +18,9 @@ export function useDeckWindow(args: { library: LibraryDeck[]; kernelReady: (deck
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<{ name: string; typeLine: string; manaCost?: string }[]>([]);
   const searchSeq = useRef(0);
+  const buildAbort = useRef<AbortController | undefined>(undefined);
+  const [buildElapsed, setBuildElapsed] = useState<number | undefined>();
+  const [buildNote, setBuildNote] = useState<string | undefined>();
 
   const selected = library.find((deck) => deck.id === state.selectedId);
   const view = state.selectedId ? cache.current.get(state.selectedId) : undefined;
@@ -62,6 +65,8 @@ export function useDeckWindow(args: { library: LibraryDeck[]; kernelReady: (deck
   }, [query]);
 
   const resetDraftExtras = () => {
+    buildAbort.current?.abort();
+    setBuildNote(undefined);
     setValidation(undefined);
     setQuery("");
     setHits([]);
@@ -132,16 +137,26 @@ export function useDeckWindow(args: { library: LibraryDeck[]; kernelReady: (deck
     const draft = state.draft;
     const commander = draft ? draftCommander(draft).trim() : "";
     if (!draft || !commander) return setMessage("Type a commander first, then the AI can build the deck around it.");
+    const controller = new AbortController();
+    buildAbort.current = controller;
     setBusy(true);
-    setMessage("Asking Ollama to build this deck...");
+    setBuildNote(undefined);
+    setBuildElapsed(0);
+    setMessage(undefined);
+    const startedAt = Date.now();
+    const timer = setInterval(() => setBuildElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
     try {
-      const result = await buildAiDraft(builderName, commander);
+      const result = await buildAiDraft(builderName, commander, controller.signal);
       if (result.deckList) dispatch({ type: "change", patch: { text: result.deckList } });
       setValidation(result.validation);
+      setBuildNote(result.note);
       setMessage(result.message);
     } catch (error) {
-      setMessage(`The AI could not build the deck: ${error instanceof Error ? error.message : "unknown error"}`);
+      setMessage(controller.signal.aborted ? "Build cancelled." : `The AI could not build the deck: ${error instanceof Error ? error.message : "unknown error"}`);
     } finally {
+      clearInterval(timer);
+      buildAbort.current = undefined;
+      setBuildElapsed(undefined);
       setBusy(false);
     }
   }
@@ -181,6 +196,9 @@ export function useDeckWindow(args: { library: LibraryDeck[]; kernelReady: (deck
       draft: state.draft,
       busy,
       validation,
+      buildElapsedSeconds: buildElapsed,
+      buildNote,
+      onCancelBuild: () => buildAbort.current?.abort(),
       query,
       hits,
       onName: (name: string) => dispatch({ type: "change", patch: { name } }),

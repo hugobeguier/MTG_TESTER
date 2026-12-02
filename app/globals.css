@@ -3080,6 +3080,8 @@ ol {
 .deck-draft-text { min-height: 320px; }
 .deck-draft-search ul { border: 1px solid var(--line); border-radius: 6px; list-style: none; margin: 0; max-height: 220px; overflow-y: auto; padding: 0; }
 .deck-draft-search li button { background: var(--panel-2); border: 0; border-bottom: 1px solid var(--line); color: var(--text); font-weight: 400; text-align: left; width: 100%; }
+.deck-draft-building { margin: 6px 0; font-style: italic; }
+.deck-draft-note { margin: 6px 0; padding: 6px 8px; border-left: 3px solid var(--green); }
 .deck-draft-validation.ok { color: var(--green); }
 .deck-draft-validation.bad { color: var(--red); }
 .deck-draft-warnings { color: #f0b26b; margin: 0; padding-left: 1.1rem; }

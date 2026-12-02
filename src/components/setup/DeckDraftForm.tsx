@@ -19,6 +19,15 @@ export interface DeckDraftFormProps {
   onValidate: () => void;
   onBuildAi: () => void;
   onCancel: () => void;
+  /** Set while "Build AI deck" is running (seconds since it started). */
+  buildElapsedSeconds?: number;
+  /** Informational note about the built deck, e.g. the no-AI fallback explanation (not an error). */
+  buildNote?: string;
+  onCancelBuild?: () => void;
+}
+
+export function buildingText(elapsedSeconds: number): string {
+  return `Building with the AI... this can take a few minutes. ${elapsedSeconds}s elapsed.`;
 }
 
 export function DeckDraftForm(props: DeckDraftFormProps) {
@@ -58,12 +67,27 @@ export function DeckDraftForm(props: DeckDraftFormProps) {
           Validate
         </button>
         <button type="button" disabled={props.busy} onClick={props.onBuildAi}>
-          Build AI deck
+          {props.buildElapsedSeconds !== undefined ? "Building..." : "Build AI deck"}
         </button>
+        {props.buildElapsedSeconds !== undefined ? (
+          <button type="button" onClick={props.onCancelBuild}>
+            Cancel build
+          </button>
+        ) : null}
         <button type="button" onClick={props.onCancel}>
           Cancel
         </button>
       </div>
+      {props.buildElapsedSeconds !== undefined ? (
+        <p className="deck-draft-building" role="status">
+          {buildingText(props.buildElapsedSeconds)}
+        </p>
+      ) : null}
+      {props.buildNote ? (
+        <p className="deck-draft-note" role="note">
+          {props.buildNote}
+        </p>
+      ) : null}
       {validation ? (
         <div className={`deck-draft-validation ${validation.legal ? "ok" : "bad"}`} aria-label="Deck validation">
           <p>
