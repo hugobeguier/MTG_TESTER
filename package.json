@@ -5,6 +5,9 @@
   "scripts": {
     "predev": "vite-node -c vitest.config.ts scripts/kernel-bundle-drafts.ts -- --stale-only",
     "dev": "next dev --turbo",
+    "predev:host": "vite-node -c vitest.config.ts scripts/kernel-bundle-drafts.ts -- --stale-only",
+    "dev:host": "next dev --turbo --hostname 0.0.0.0 --port 3001",
+    "stop:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop-dev.ps1",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
