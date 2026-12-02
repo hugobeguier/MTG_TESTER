@@ -1,6 +1,7 @@
 // View model of the turn / phase / priority indicator on the table. Pure: inputs are ids and counts from either engine (legacy GameSession + props, or the
 // kernel TableState), output is exactly what TurnIndicator renders, so the rules about "who is waiting for whom" are testable without React.
 import { TURN_PHASES } from "@/lib/priorityStops";
+import { passHintFor } from "./forwardButton";
 
 export interface IndicatorSeat { id: string; name: string; kind?: string; hasLost?: boolean; life?: number }
 export interface IndicatorInput {
@@ -21,6 +22,8 @@ export interface IndicatorInput {
   gameOver?: boolean;
   /** kernel only: why the human's window stopped and what they can respond with (priorityExplain.explainLine) */
   explainLine?: string;
+  /** kernel only: label of the forward button (forwardButton.ts); makes the hint name it instead of "Pass priority" when the stack is empty */
+  forwardLabel?: string;
 }
 
 export type SeatMarker = "active" | "priority" | "both" | "none";
@@ -103,7 +106,7 @@ export function buildIndicatorView(i: IndicatorInput): IndicatorView {
     : undefined;
   return {
     banner, ...(i.globalTurn !== undefined ? { bannerTitle: `Round ${i.turnNumber}; ${i.globalTurn} player turn${i.globalTurn === 1 ? "" : "s"} played so far (every player's turn counts once)` } : {}), bannerSeatId:i.activeSeatId, seats, phases: phaseTrack(i.phase), phaseLabel, status, stackLine, humanPriority,
-    ...(humanPriority && i.explainLine ? { explainLine: i.explainLine, passHint: "Nothing to do? Press Space or click Pass priority." } : {}),
+    ...(humanPriority && i.explainLine ? { explainLine: i.explainLine, passHint: i.forwardLabel ? passHintFor(i.stackSize, i.forwardLabel) : "Nothing to do? Press Space or click Pass priority." } : {}),
     announcement: i.gameOver ? "Game over" : `${banner}. ${phaseLabel}. ${status}.${stackLine ? ` ${stackLine}.` : ""}`
   };
 }

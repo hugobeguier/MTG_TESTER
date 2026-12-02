@@ -3,6 +3,8 @@
 import { BatchMarkerControl } from "./game/BatchMarkerControl";
 import { LoopShortcutControl } from "./game/LoopShortcutControl";
 import { explainLine, type PriorityExplain } from "./game/priorityExplain";
+import { forwardButton, shouldSpacePass, type ForwardButton } from "./game/forwardButton";
+import { ForwardStepButton } from "./game/ForwardStepButton";
 import {
   Component,
   useCallback,
@@ -359,6 +361,11 @@ interface StackDockProps {
   canRespondSelected: boolean;
   onPass?: () => void;
   passLabel?: string;
+  /** kernel only: with an empty stack the forward button (names where it leads) replaces "Pass priority" */
+  forward?: ForwardButton;
+  onForward?: () => void;
+  /** transient "use the button" hint after Space on an empty stack */
+  spaceHint?: string;
   /** kernel: the stop reason + responses (printed under "You have priority.") */
   explain?: PriorityExplain;
   onRespond?: () => void;
@@ -373,7 +380,7 @@ interface StackDockProps {
 // The ONE stack display (Arena-style): the stack as a column of cards on the right, top of stack first, the item that is resolving
 // highlighted, what each item did right under it once it has resolved, who still has to pass, and the stack's own buttons. A fast
 // auto-resolve (nothing to respond to) still shows here as "Resolving…" instead of flashing past.
-function StackDock(props: StackDockProps) {
+export function StackDock(props: StackDockProps) {
   const [now, setNow] = useState(() => Date.now());
   const hasResolved = props.feed.some((entry) => entry.status === "resolved");
   useEffect(() => {
@@ -469,9 +476,15 @@ function StackDock(props: StackDockProps) {
           </span>
           {props.humanHasPriority && props.explain ? <span className="stack-dock-explain" data-testid="stack-dock-explain">{explainLine(props.explain)}</span> : null}
           <div className="stack-dock-buttons">
-            <button type="button" className="stack-dock-pass" title={props.passLabel ? "Pass priority (Space): passes once; the game moves on only when every player passes in turn" : "Pass priority (Space)"} disabled={!props.humanHasPriority} onClick={props.onPass}>{props.passLabel ?? "Pass Priority"}</button>
+            {props.forward && props.forward.mode !== "pass" ? (
+              <button type="button" className={`stack-dock-pass stack-dock-forward${props.forward.mode === "endTurn" ? " is-end-turn" : ""}`} data-testid="stack-dock-forward" data-mode={props.forward.mode} title={props.forward.title} disabled={!props.humanHasPriority} onClick={props.onForward}
+                style={props.forward.mode === "endTurn" ? { background: "#9c3b2e", borderColor: "#d96d5f", color: "#fff" } : undefined}>{props.forward.label}</button>
+            ) : (
+              <button type="button" className="stack-dock-pass" title={props.passLabel ? "Pass priority (Space): passes once; the game moves on only when every player passes in turn" : "Pass priority (Space)"} disabled={!props.humanHasPriority} onClick={props.onPass}>{props.passLabel ?? "Pass Priority"}</button>
+            )}
             <button type="button" disabled={!props.humanHasPriority || !props.canRespondSelected} onClick={props.onRespondSelected}>Respond Selected</button>
-            <button type="button" disabled={!props.humanHasPriority} onClick={props.onRespond}>Review Response</button>
+            {props.forward && props.forward.mode !== "pass" ? null : <button type="button" disabled={!props.humanHasPriority} onClick={props.onRespond}>Review Response</button>}
+            {props.spaceHint ? <span className="stack-dock-explain" role="status" data-testid="space-hint">{props.spaceHint}</span> : null}
             {props.pendingType === "trigger" ? (
               <button type="button" disabled={!props.humanHasPriority} onClick={props.onResolveTrigger}>Resolve Trigger</button>
             ) : null}
@@ -1059,6 +1072,13 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
   const kernelStackWindowOpen = Boolean(props.pendingAction) && !(props.kernelTurnNumber !== undefined && props.pendingAction?.type === "phase");
   // Space = pass priority, Shift+Space = yield until end of turn (never while typing, on a button, or with a prompt/modal open; see lib/yieldShortcuts.ts).
   const shortcutPromptOpen = Boolean(props.ruleChoice || props.blockChoice || props.manaChoice || props.libraryLook || props.myriadTapChoice || props.basicLandFetchSearch || props.inspectedCard || priorityStopsOpen);
+  // Kernel mode: "Pass priority" (button + Space) exists only while something is on the stack; with an empty stack the forward button names where it leads (game/forwardButton.ts).
+  const isKernelTable = props.kernelTurnNumber !== undefined;
+  const kernelStackLen = (props.pendingAction && props.pendingAction.type !== "phase" ? 1 : 0) + (props.stackActions?.length ?? 0);
+  const forward = isKernelTable ? forwardButton({ stackLen: kernelStackLen, phase: props.kernelStepId ?? props.session.phase, activeSeatId: props.session.activePlayerId, viewerSeatId: human.id }) : undefined;
+  const [spaceHint, setSpaceHint] = useState<string | undefined>(undefined);
+  const spaceHintAt = useRef(0);
+  const runForward = () => { if (forward?.mode === "endTurn") props.onEndTurn?.(); else if (forward?.mode === "pass") props.onPassPriority?.(); else props.onAdvanceTurn?.(); };
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const action = priorityShortcut(describeKeyEvent(event), {
@@ -1067,9 +1087,20 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
         promptOpen: shortcutPromptOpen || Boolean(document.querySelector('[role="dialog"], dialog[open]'))
       });
       if (!action) return;
+      if (action === "pass") {
+        const gate = shouldSpacePass({ kernel: isKernelTable, stackLen: kernelStackLen, holdsPriority: true });
+        event.preventDefault();
+        if (gate === "pass") props.onPassPriority?.();
+        else if (gate === "hint" && forward && Date.now() - spaceHintAt.current > 4000) {
+          // empty stack: Space must not end a step by accident, so it only points at the real button (rate limited)
+          spaceHintAt.current = Date.now();
+          setSpaceHint(`Use "${forward.label}" to move on`);
+          window.setTimeout(() => setSpaceHint(undefined), 3500);
+        }
+        return;
+      }
       event.preventDefault();
-      if (action === "pass") props.onPassPriority?.();
-      else props.onToggleYield?.();
+      props.onToggleYield?.();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -2009,6 +2040,7 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
           pendingKind={props.kernelWaiting?.kind}
           gameOver={props.session.status === "complete"}
           explainLine={props.kernelPriorityExplain ? explainLine(props.kernelPriorityExplain) : undefined}
+          forwardLabel={forward?.label}
         />
         {props.kernelHudExtras}
       </div>
@@ -2269,10 +2301,11 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
               <>
                 {/* kernel mode: three separate controls. Pass priority (Space, the dock) passes once; "Pass to next step" passes once and opens the very next window;
                     "End turn" hurries through the rest of YOUR turn. They stay usable at the empty-stack window the kernel opens at a stop. */}
-                <button type="button" title="Pass priority once and stop at the very next window (the next step, or the next player's window). While you declare attackers it sends the attackers picked so far (none = no attack) and goes on to the next step." disabled={!(humanHasPriority || (props.kernelWaiting?.kind === "attackers" && props.kernelWaiting.seatId === human.id)) || (Boolean(props.pendingAction) && props.pendingAction?.type !== "phase")} onClick={props.onAdvanceTurn}>
-                  Pass to next step
-                </button>
-                <button type="button" title="Hurry to the end of your turn (stops at a question or a declaration; opponents' windows follow the usual stops)." disabled={!humanIsActive || (Boolean(props.pendingAction) && props.pendingAction?.type !== "phase")} onClick={props.onEndTurn}>End turn</button>
+                {/* the label comes from forwardButton (same as the dock): with an empty stack it names the destination; with a non-empty stack this is "pass once, stop next" */}
+                <ForwardStepButton forward={forward} onStep={props.onAdvanceTurn} onEndTurn={props.onEndTurn}
+                  passTitle="Pass priority once and stop at the very next window (the next step, or the next player's window). While you declare attackers it sends the attackers picked so far (none = no attack) and goes on to the next step."
+                  disabled={!(humanHasPriority || (props.kernelWaiting?.kind === "attackers" && props.kernelWaiting.seatId === human.id)) || (Boolean(props.pendingAction) && props.pendingAction?.type !== "phase")} />
+                {forward?.mode === "endTurn" ? null : <button type="button" title="Hurry to the end of your turn (stops at a question or a declaration; opponents' windows follow the usual stops)." disabled={!humanIsActive || (Boolean(props.pendingAction) && props.pendingAction?.type !== "phase")} onClick={props.onEndTurn}>End turn</button>}
               </>
             ) : (
               <>
@@ -2301,6 +2334,9 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
         canRespondSelected={Boolean(props.selectedCardCanRespond)}
         onPass={props.onPassPriority}
         passLabel={props.kernelTurnNumber !== undefined ? "Pass priority (Space)" : undefined}
+        forward={forward}
+        onForward={runForward}
+        spaceHint={spaceHint}
         explain={props.kernelPriorityExplain}
         onRespond={props.onRespond}
         onRespondSelected={props.onRespondWithSelectedCard}
