@@ -88,9 +88,9 @@ Same lobby, relay and room as above; only the game engine behind the table chang
   the guest toasts when refused. Older/duplicate `clientSeq`s are dropped.
 * **Guest**: `useMpGuest` keeps `kernel` next to `snapshot`; `/mp/join` renders `RemoteKernelTable` -> the host's `KernelGameTable` fed by a
   `RemoteKernelSource` (same interface as the controller, `KernelTableSource`): no driver, no debug panel, no stack log.
-* **Decision timer** (`decisionTimer.ts`, pure + tested): a friend the game waits for (decision, declaration, priority stop) gets 3:00; 30 s left = burning
+* **Decision timer** (`decisionTimer.ts`, pure + tested): a human seat the game waits for, the host's included (decision, declaration, priority stop) gets 3:00; 30 s left = burning
   rope for everyone; at 0 the seat's default move is made (`timeoutChoice`: cancel / "no" / smallest legal selection / no declaration / pass priority) and
-  a fresh 3:00 starts; every item that lands on the stack during the wait adds 15 s (capped at 5:00 total). AI seats and the host's own seat have no timer.
+  a fresh 3:00 starts; every item that lands on the stack during the wait adds 15 s (capped at 5:00 total). AI seats have no timer, and neither does a solo game (no friend seat). A seat whose controller is about to auto-pass / is pacing / has a yield is not "thinking": no stop, no clock.
 * **Disconnect**: the relay replays the last snapshot to a reconnecting guest, `guest_joined` forces a fresh publish; while a friend's slot is disconnected
   their seat is paused (no automatic passes) and everyone sees "waiting for X"; the timer still runs, so the game moves on.
 

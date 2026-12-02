@@ -41,12 +41,16 @@ describe("decision timer on the wire", () => {
     expect(JSON.parse(JSON.stringify(friend)).timer.seat).toBe("p2"); // survives the JSON relay
   });
 
-  it("no clock while the game waits on the host's own seat or an AI seat", () => {
-    for (const who of ["p1", "p3"] as const) {
-      const { group } = setup(who);
-      group.tick();
-      expect(group.snapshotFor("guest-1").timer).toBeUndefined();
-      expect(group.snapshotFor("guest-9").timer).toBeUndefined();
-    }
+  it("friends and spectators receive the clock with the host's seat name while the game waits on the host", () => {
+    const { group } = setup("p1");
+    group.tick();
+    for (const slot of ["guest-1", "guest-9"]) expect(group.snapshotFor(slot).timer).toMatchObject({ seat: "p1", warning: false });
+  });
+
+  it("no clock while the game waits on an AI seat", () => {
+    const { group } = setup("p3");
+    group.tick();
+    expect(group.snapshotFor("guest-1").timer).toBeUndefined();
+    expect(group.snapshotFor("guest-9").timer).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 // The multiplayer decision timer (user's design, memory "multiplayer design decisions"): a friend who sits on a decision gets 3:00; at 2:30 (30 s left) a
 // final countdown shows to everyone; at 0 the game moves on by itself (the seat's default: pass priority / decline / the smallest legal answer) and the next
-// wait starts a fresh 3:00. Casting a spell or activating an ability while the seat waits adds 15 s. AI seats and the host's own seat have no timer.
+// wait starts a fresh 3:00. Casting a spell or activating an ability while the seat waits adds 15 s. AI seats have no timer (the host's seat does, in a multiplayer game).
 // Pure and clock-driven: the host's KernelSeatGroup feeds it "who is the game waiting for right now" and the clock; this file never touches a timer or React.
 import type { DecisionView } from "@/kernel/integration/tableState";
 import type { Choice } from "@/kernel/engine/types";

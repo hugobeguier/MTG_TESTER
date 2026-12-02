@@ -129,8 +129,36 @@ describe("decision timer", () => {
     expect(ks.actor === "p2" && ks.state.priority === "p2" && ks.state.stack.length === 0 && ks.state.turn.phase === "precombat_main").toBe(false);
   });
 
-  it("has no timer for the host's seat or AI seats", () => {
+  it("runs for the host's own seat too (own main phase stop) and expires into the host's default move", () => {
+    const { group, ks, advance } = game({ active: "p1" });
+    expect(group.host.needsStep()).toBe(false);
+    group.tick(advance(0));
+    expect(group.timerWire()?.seat).toBe("p1");
+    expect(group.timerWire()?.remainingMs).toBe(TIMER_TOTAL_MS);
+    const before = ks.version;
+    expect(group.tick(advance(TIMER_TOTAL_MS))).toBe(true); // the host's default move was made (stack extension is covered by decisionTimer.test.ts)
+    expect(ks.version).not.toBe(before);
+  });
+
+  it("has no timer for AI seats", () => {
+    const { group, advance } = game({ active: "p3" });
+    group.tick(advance(0));
+    expect(group.timerWire()).toBeUndefined();
+  });
+
+  it("has no timer in a solo game (no friend seat), even when the human is stopped", () => {
+    const t = mini(["p1", "p3"], { phase: "precombat_main" });
+    for (const p of ["p1", "p3"]) for (let i = 0; i < 4; i++) t.give(p, "Swamp", "library");
+    t.give("p1", "Swamp", "battlefield");
+    const ks = KernelSession.fromState(t.state, { ctx, seats: { p1: { kind: "human" as const }, p3: { kind: "agent" as const } } });
+    const group = new KernelSeatGroup(ks, { hostSeat: "p1", remote: [], base: { pace: () => 0 }, now: () => 1_000_000 });
+    group.tick(1_000_000);
+    expect(group.timerWire()).toBeUndefined();
+  });
+
+  it("no clock for the host while its controller is about to auto-pass (yield / no stop)", () => {
     const { group, advance } = game({ active: "p1" });
+    (group.host as any).humanAutoAction = () => ({ type: "passPriority", player: "p1" });
     group.tick(advance(0));
     expect(group.timerWire()).toBeUndefined();
   });

@@ -152,8 +152,9 @@ export class KernelSeatGroup {
   private waitInfo(): WaitInfo | undefined {
     const s = this.ks.state;
     const actor = s.gameOver ? undefined : this.ks.actor;
-    const c = actor ? this.seats.get(actor) : undefined; // AI seats and the host's own seat have no timer
-    if (!actor || !c || c.needsStep()) return undefined; // a friend whose controller is about to auto-pass is not "thinking"
+    // every human seat of a multiplayer game has a timer, the host's included (a group always has a friend seat); AI seats have none
+    const c = actor ? this.controllerOfSeat(actor) : undefined;
+    if (!actor || !c || this.seats.size === 0 || c.needsStep()) return undefined; // a seat whose controller is about to auto-pass (or is pacing) is not "thinking"
     if (s.pending) return { seat: actor, kind: "decision", id: c.table().decision?.id ?? `pending-${this.ks.version}`, stackSize: s.stack.length };
     if (s.combat?.expect) return { seat: actor, kind: "declaration", id: `${s.turn.number}:${String(s.turn.phase)}:${s.combat.expect.kind}`, stackSize: s.stack.length };
     return { seat: actor, kind: "priority", id: `${s.turn.number}:${String(s.turn.phase)}:${s.stack.length ? "stack" : "empty"}`, stackSize: s.stack.length };
@@ -165,7 +166,7 @@ export class KernelSeatGroup {
     let model = stepTimer(this.timer, this.waitInfo(), now);
     let moved = false;
     if (model && timerExpired(model, now)) {
-      moved = this.seats.get(model.wait.seat)?.autoAdvance() ?? false;
+      moved = this.controllerOfSeat(model.wait.seat)?.autoAdvance() ?? false;
       model = stepTimer(undefined, this.waitInfo(), now); // the next wait (even if the move was refused) starts a fresh clock
     }
     this.timer = model;
