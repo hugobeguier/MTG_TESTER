@@ -44,7 +44,7 @@ describe("Yield to End of Turn (kernel)", () => {
   it("pressed in the end step it still holds until the turn is over (the end step no longer cancels it)", () => {
     const { ks, c } = game({ humanHand: ["Go for the Throat"], aiBoard: ["Undead Augur"] });
     let n = 0;
-    while (n++ < 100 && String(ks.state.turn.phase) !== "end_step") { if (c.needsStep()) c.step(); else c.advanceTurn(); }
+    while (n++ < 100 && String(ks.state.turn.phase) !== "end_step") { if (c.needsStep()) c.step(); else if (ks.state.turn.active === "p1") c.endTurn(); else c.passPriority(); }
     expect(String(ks.state.turn.phase)).toBe("end_step");
     c.toggleYieldIntent();
     expect(c.isYielding()).toBe(true);
@@ -117,5 +117,90 @@ describe("Yield to End of Turn (kernel)", () => {
     }
     if (ks.state.turn.number === 1) expect(friend.isYielding()).toBe(true);
     else expect(friend.isYielding()).toBe(false);
+  });
+});
+
+// a yield is bound to the turn it was pressed in (turn number + active seat), whatever step it was pressed in; the user's own next turn must honour the ticked stops
+describe("Yield leak across turns (4 players)", () => {
+  const IDS: PlayerId[] = ["p1", "p2", "p3", "p4"];
+  function four(startActive: PlayerId, phase: string) {
+    const t = mini(IDS, { phase: "precombat_main" });
+    for (const id of IDS) { for (let i = 0; i < 12; i++) t.give(id, "Swamp", "library"); for (let i = 0; i < 3; i++) t.give(id, "Swamp", "battlefield"); }
+    t.give("p1", "Go for the Throat", "hand");
+    const idx = IDS.indexOf(startActive);
+    t.state = { ...t.state, turn: { ...t.state.turn, active: startActive, number: idx + 1, phase: phase as never }, priority: startActive, passes: [] };
+    const seats: Record<string, { kind: "human" | "agent" }> = { p1: { kind: "human" }, p2: { kind: "agent" }, p3: { kind: "agent" }, p4: { kind: "agent" } };
+    const ks = KernelSession.fromState(t.state, { ctx, seats });
+    const c = new KernelGameController(ks, { human: "p1", pace: () => 0, stops: DEFAULT_STOP_SETTINGS });
+    return { ks, c };
+  }
+  const phasesOnOwn = (ks: KernelSession, c: KernelGameController): string[] => {
+    const stopped: string[] = [];
+    for (let i = 0; i < 1500; i++) {
+      if (ks.state.turn.active === "p1" && ks.state.turn.number > 1) { stopped.push(String(ks.state.turn.phase)); return stopped; }
+      if (c.needsStep()) c.step(); else c.passPriority();
+    }
+    return stopped;
+  };
+  for (const phase of ["upkeep", "precombat_main", "beginning_of_combat", "postcombat_main", "end_step", "cleanup"]) {
+    it(`pressed during p4's turn at ${phase}: p1's next turn is not yielding and stops at main 1`, () => {
+      const { ks, c } = four("p4", phase);
+      c.toggleYieldIntent();
+      expect(c.isYielding()).toBe(true);
+      const first = phasesOnOwn(ks, c);
+      expect(ks.state.turn.active).toBe("p1");
+      expect(c.isYielding()).toBe(false);
+      expect(first.length).toBe(1);
+      // the human is asked at their first stop of their own turn (main 1), not carried past it
+      for (let i = 0; i < 50 && c.needsStep(); i++) c.step();
+      expect(String(ks.state.turn.phase)).toBe("precombat_main");
+      expect(ks.state.turn.active).toBe("p1");
+      expect(c.isYielding()).toBe(false);
+    });
+  }
+  it("pressed on p1's own turn: the next turn (p2's) and p1's following turn are clean", () => {
+    const { ks, c } = four("p1", "precombat_main");
+    c.toggleYieldIntent();
+    for (let i = 0; i < 1500 && !(ks.state.turn.active === "p1" && ks.state.turn.number > 4); i++) { if (c.needsStep()) c.step(); else if (ks.state.turn.active === "p1") c.endTurn(); else c.passPriority(); }
+    expect(c.isYielding()).toBe(false);
+    for (let i = 0; i < 50 && c.needsStep(); i++) c.step();
+    expect(String(ks.state.turn.phase)).toBe("precombat_main");
+  });
+});
+
+describe("Yield leak: pressed at every step of an opponent's turn, driven by the real driver loop", () => {
+  const IDS: PlayerId[] = ["p1", "p2", "p3", "p4"];
+  for (let pressAt = 0; pressAt < 14; pressAt++) {
+    it(`press after ${pressAt} automatic steps of p4's turn`, () => {
+      const t = mini(IDS, { phase: "precombat_main" });
+      for (const id of IDS) { for (let i = 0; i < 12; i++) t.give(id, "Swamp", "library"); for (let i = 0; i < 3; i++) t.give(id, "Swamp", "battlefield"); }
+      t.give("p1", "Go for the Throat", "hand");
+      t.give("p4", "Undead Augur", "battlefield", { fresh: false });
+      t.state = { ...t.state, turn: { ...t.state.turn, active: "p4", number: 4, phase: "untap" as never }, priority: "p4", passes: [] };
+      const ks = KernelSession.fromState(t.state, { ctx, seats: { p1: { kind: "human" }, p2: { kind: "agent" }, p3: { kind: "agent" }, p4: { kind: "agent" } } });
+      const c = new KernelGameController(ks, { human: "p1", pace: () => 0, stops: DEFAULT_STOP_SETTINGS });
+      let steps = 0;
+      while (steps < pressAt && ks.state.turn.active === "p4") { if (c.needsStep()) c.step(); else c.passPriority(); steps++; }
+      c.toggleYieldIntent();
+      const pressedTurn = ks.state.turn.number;
+      for (let i = 0; i < 2000 && !(ks.state.turn.active === "p1" && ks.state.turn.number > pressedTurn); i++) { if (c.needsStep()) c.step(); else if (ks.state.turn.active !== "p1") c.passPriority(); else break; }
+      expect(ks.state.turn.active).toBe("p1");
+      expect(c.isYielding()).toBe(false);
+      for (let i = 0; i < 50 && c.needsStep(); i++) c.step();
+      expect(String(ks.state.turn.phase)).toBe("precombat_main");
+    });
+  }
+});
+
+describe("Yield: a stale yield never survives into the next press", () => {
+  it("a press after the turn changed starts a fresh yield for the new turn (does not toggle the old one off)", () => {
+    const { ks, c } = game({ active: "p2", aiBoard: ["Undead Augur"] });
+    c.toggleYieldIntent();
+    // advance the engine directly (no controller call in between: nothing has had a chance to expire the yield)
+    for (let i = 0; i < 200 && ks.state.turn.number === 2; i++) ks.dispatch(ks.actor!, ks.state.stack.length || ks.actor !== ks.state.turn.active ? { type: "passPriority", player: ks.actor! } : { type: "advancePhase", player: ks.actor! });
+    expect(ks.state.turn.number).toBeGreaterThan(2);
+    c.toggleYieldIntent();
+    expect(c.isYielding()).toBe(true);
+    expect(ks.state.turn.number).toBeGreaterThan(2);
   });
 });

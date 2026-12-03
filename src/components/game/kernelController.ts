@@ -1080,6 +1080,7 @@ export class KernelGameController {
   /** "Yield to end of turn": every priority window of this turn is passed (responses, the opponent's spells, the end step included); decisions (blocks, targets ...) are still asked and the yield resumes after them. Ends with the turn, Full Control, Stop Next or a second press. */
   toggleYieldIntent = (): void => {
     const s = this.ks.state;
+    this.expireYield(true); // a yield left over from an earlier turn must not be "cancelled" by this press (the press starts a fresh one for THIS turn)
     const next = toggleYield(this.yielding ? { [this.human]: this.yielding } : {}, this.human, s.turn.number, s.turn.active)[this.human];
     this.yielding = next;
     if (next) this.pacing?.skip();
