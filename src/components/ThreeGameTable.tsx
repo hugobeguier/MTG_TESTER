@@ -48,6 +48,7 @@ import type { StackItemDescription } from "@/lib/stackDescription";
 import { LibraryTopControl, libraryTopModel } from "@/components/game/LibraryTopControl";
 import { parseCycling } from "@/lib/cycling";
 import { parseGraveyardReturnAbility } from "@/lib/graveyardAbilities";
+import { zoneLabelPosition, zoneStripPosition, zoneStripRotation, type ZoneSlot } from "./zonePlateLayout";
 import { parseManlandAnimation } from "@/lib/activatedAbilities";
 import { abilityOracleText } from "@/lib/typeGrants";
 import { scriptedAbilitiesFor } from "@/engine/cardAbilities";
@@ -5083,12 +5084,9 @@ function rebuildDynamicScene(
     const area = PLAYER_AREAS[index] ?? PLAYER_AREAS[0];
     addBattlefieldArea(group, area, seat.kind === "human");
     const commanderSlot = zoneStripPosition(area, 0);
-    const librarySlot = zoneStripPosition(area, 1);
-    const graveyardSlot = zoneStripPosition(area, 2);
-    const exileSlot = zoneStripPosition(area, 3);
-    addZonePile(group, "Deck", seat.zones.library, librarySlot.x, librarySlot.z, area.rot);
-    addZonePile(group, "Grave", seat.zones.graveyard, graveyardSlot.x, graveyardSlot.z, area.rot, cardMeshesRef, seat.id, "graveyard");
-    addZonePile(group, "Exile", seat.zones.exile, exileSlot.x, exileSlot.z, area.rot, cardMeshesRef, seat.id, "exile");
+    addZonePile(group, "Deck", seat.zones.library, area, 1);
+    addZonePile(group, "Grave", seat.zones.graveyard, area, 2, cardMeshesRef, seat.id, "graveyard");
+    addZonePile(group, "Exile", seat.zones.exile, area, 3, cardMeshesRef, seat.id, "exile");
 
     if (seat.board.commander) {
       addCard(group, seat.board.commander, seat.id, "command", commanderSlot.x, commanderSlot.z, area.rot, selectedCardId, cardMeshesRef);
@@ -5266,20 +5264,7 @@ function defaultBattlefieldPosition(area: (typeof PLAYER_AREAS)[number], card: V
 // Just past the outer (away-from-center) edge of this player's battlefield rectangle — left of
 // minX for a left-side player, right of maxX for a right-side player — so the non-battlefield
 // zones (see zoneStripPosition) never sit on top of, or compete for space with, actual permanents.
-function zoneStripX(area: (typeof PLAYER_AREAS)[number]) {
-  return area.x < 0 ? area.minX - 1.3 : area.maxX + 1.3;
-}
-
-// Stacks the four non-battlefield zones (commander, library, graveyard, exile — slots 0-3) along
-// this player's own near/far axis, at a single x just outside their battlefield rectangle. Order is
-// arbitrary (any consistent order works) but keeps command zone nearest the table's center and
-// exile nearest the player, roughly mirroring where they used to sit before both were moved out of
-// the battlefield rectangle itself.
-function zoneStripPosition(area: (typeof PLAYER_AREAS)[number], slot: 0 | 1 | 2 | 3) {
-  const depth = area.maxZ - area.minZ;
-  return { x: zoneStripX(area), z: area.minZ + depth * ((slot + 0.5) / 4) };
-}
-
+// The strip layout lives in zonePlateLayout.ts (one local-frame definition for all seats).
 function zonePilePosition(area: (typeof PLAYER_AREAS)[number], zone: TableZone) {
   return zoneStripPosition(area, zone === "graveyard" ? 2 : 3);
 }
@@ -5828,13 +5813,14 @@ function addZonePile(
   group: THREE.Group,
   label: string,
   count: number,
-  x: number,
-  z: number,
-  rot: number,
+  area: (typeof PLAYER_AREAS)[number],
+  slot: ZoneSlot,
   interactionMeshesRef?: MutableRefObject<THREE.Object3D[]>,
   seatId?: string,
   zone?: TableZone
 ) {
+  const { x, z } = zoneStripPosition(area, slot);
+  const rot = zoneStripRotation(area);
   const pile = new THREE.Group();
   const hitbox = new THREE.Mesh(
     new THREE.BoxGeometry(0.95, 0.08, 1.2),
@@ -5861,7 +5847,8 @@ function addZonePile(
   pile.position.set(x, 0.05, z);
   pile.rotation.y = rot;
   group.add(pile);
-  addTextPlane(group, `${label} ${count}`, x, z + 0.75, rot, 0.42);
+  const labelAt = zoneLabelPosition(area, slot);
+  addTextPlane(group, `${label} ${count}`, labelAt.x, labelAt.z, zoneStripRotation(area), 0.42);
 }
 
 // A flat arrow lying above the table from one position to another (x/z only), stopping short of the target so the head does not sink into the
