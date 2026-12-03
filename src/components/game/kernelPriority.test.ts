@@ -140,15 +140,7 @@ describe("yield, full control, stop next, settings", () => {
     expect(ks.degraded).toBeUndefined();
   });
 
-  it("a spell that targets the human cancels a yield", () => {
-    const { ks, c } = game({ active: "p2", aiHand: ["Go for the Throat"], aiBoard: ["Undead Augur"], humanBoard: ["Gravecrawler"], humanHand: ["Go for the Throat"] }); // an instant to answer with: otherwise the window is passed for them
-    c.toggleYieldIntent();
-    let n = 0;
-    while (n++ < 60 && c.needsStep()) c.step();
-    expect(ks.state.stack).toHaveLength(1);
-    expect(c.stopReason()).toBe("targeted_me");
-    expect(c.isYielding()).toBe(false);
-  });
+  // (a spell that targets the human no longer cancels a yield: see kernelYield.test.ts)
 
   it("Full Control on the human's own turn opens every step; off, the upkeep is skipped", () => {
     const off = game({ phase: "upkeep" });

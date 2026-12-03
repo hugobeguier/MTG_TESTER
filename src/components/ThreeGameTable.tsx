@@ -1083,6 +1083,11 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
   const runForward = () => { if (forward?.mode === "endTurn") props.onEndTurn?.(); else if (forward?.mode === "pass") props.onPassPriority?.(); else props.onAdvanceTurn?.(); };
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // Escape cancels a running yield (unless it is closing a dialog / prompt or the user is typing)
+      if (event.key === "Escape" && props.yielding && !props.spectator && props.onToggleYield && !shortcutPromptOpen && !document.querySelector('[role="dialog"], dialog[open]')) {
+        const tag = (event.target instanceof HTMLElement ? event.target.tagName : "").toUpperCase();
+        if (!(event.target instanceof HTMLElement && event.target.isContentEditable) && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") { event.preventDefault(); props.onToggleYield(); return; }
+      }
       const action = priorityShortcut(describeKeyEvent(event), {
         active: !props.spectator && (props.gameStage ?? "playing") === "playing",
         canPass: Boolean(props.pendingAction) && humanHasPriority && Boolean(props.onPassPriority),
@@ -2274,10 +2279,10 @@ function ThreeGameTableInner(props: ThreeGameTableProps) {
                 type="button"
                 className={props.yielding ? "is-active" : undefined}
                 aria-pressed={Boolean(props.yielding)}
-                title="Yield until end of turn (Shift+Space): you are not asked to pass priority again this turn, unless an opponent targets you or attacks you. Click again to cancel."
+                title={props.yielding ? "Yielding to end of turn: every priority window is passed for you, even with responses available. Decisions (blocks, targets, choices) still ask you. Click again, Shift+Space or Escape to cancel." : "Yield until end of turn (Shift+Space): every priority window this turn is passed for you, even with responses available. Decisions (declare blockers, targets, choices) still ask you."}
                 onClick={props.onToggleYield}
               >
-                Yield to End of Turn{props.yielding ? <span style={{ marginLeft: 6, padding: "0 6px", borderRadius: 8, background: "rgba(255,255,255,0.22)", fontSize: "0.8em" }}>Yielding</span> : null}
+                {props.yielding ? "Yielding to end of turn" : "Yield to End of Turn"}{props.yielding ? <span style={{ marginLeft: 6, padding: "0 6px", borderRadius: 8, background: "rgba(255,255,255,0.22)", fontSize: "0.8em" }}>Esc cancels</span> : null}
               </button>
             ) : null}
             {props.kernelTurnNumber !== undefined ? (

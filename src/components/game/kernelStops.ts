@@ -74,7 +74,10 @@ export function evaluateWindow(i: WindowInput): WindowVerdict {
   };
   let yieldEnded: string | undefined;
   if (i.yielding) {
-    yieldEnded = yieldCancelReason(i.yielding, moment);
+    // Kernel yield = "pass everything until the turn ends": the end step, an attack, an opponent's spell aimed at the player (or anything on the stack) do NOT end it. A real
+    // decision (declare blockers, targets, modes ...) is never a priority window, so it is asked regardless and the yield simply carries on afterwards. Only the turn
+    // changing, Full Control and Stop Next (both explicit player requests) end it.
+    yieldEnded = yieldCancelReason(i.yielding, { ...moment, phase: "", beingAttacked: false, pending: undefined });
     if (!yieldEnded) return { stop: false };
   }
   const ended = yieldEnded ? { yieldEnded } : {};

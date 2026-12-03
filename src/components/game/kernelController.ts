@@ -995,7 +995,18 @@ export class KernelGameController {
 
   private verdictCache?: { ver: number; key: string; v: WindowVerdict };
   /** stop or pass for the human's current window; clears a yield that no longer holds (with a log note). Cached per game version + settings. */
+  /** a yield belongs to the turn it was pressed in: once another turn is running it is gone (also keeps the button honest while the AI plays) */
+  private expireYield(quiet = false): void {
+    const y = this.yielding;
+    if (!y) return;
+    const t = this.ks.state.turn;
+    if (y.turn !== t.number || (y.activeSeatId !== undefined && y.activeSeatId !== t.active)) {
+      this.yielding = undefined;
+      if (!quiet) this.note("Yield ended: the turn ended.", "Priority"); // no log / re-render from a render-time getter
+    }
+  }
   private windowVerdict(): WindowVerdict {
+    this.expireYield();
     const key = JSON.stringify([this.stopSettings, this.yielding, this.holdActive()]);
     if (this.verdictCache?.ver === this.ks.version && this.verdictCache.key === key) return this.verdictCache.v;
     const v = evaluateWindow({ state: this.ks.state, human: this.human, legal: this.legalNow(), settings: this.stopSettings, yielding: this.yielding, holdOnce: this.holdActive() });
@@ -1010,6 +1021,7 @@ export class KernelGameController {
    * (a ticked stop with a response, Full Control, Stop Next), the AI passes priority instead so the human gets the window.
    */
   private humanWindowAhead(): boolean {
+    this.expireYield();
     const key = JSON.stringify([this.stopSettings, this.yielding, this.holdActive()]);
     if (this.aheadCache?.ver === this.ks.version && this.aheadCache.key === key) return this.aheadCache.stop;
     const s = this.ks.state;
@@ -1040,7 +1052,7 @@ export class KernelGameController {
   }
 
   stops(): PriorityStopSettings { return this.stopSettings; }
-  isYielding(): boolean { return this.yielding !== undefined; }
+  isYielding(): boolean { this.expireYield(true); return this.yielding !== undefined; }
   isHoldArmed(): boolean { return this.holdArmedAt !== undefined; }
   private setStops(next: PriorityStopSettings): void {
     this.stopSettings = next;
@@ -1065,7 +1077,7 @@ export class KernelGameController {
     this.stopSettings = { ...this.stopSettings, fullControl };
     this.note(fullControl ? "Full Control on: every priority window opens." : "Full Control off.", "Priority");
   };
-  /** "Yield to end of turn": no stops until the end step of this turn, except being targeted / attacked / full control / stop next */
+  /** "Yield to end of turn": every priority window of this turn is passed (responses, the opponent's spells, the end step included); decisions (blocks, targets ...) are still asked and the yield resumes after them. Ends with the turn, Full Control, Stop Next or a second press. */
   toggleYieldIntent = (): void => {
     const s = this.ks.state;
     const next = toggleYield(this.yielding ? { [this.human]: this.yielding } : {}, this.human, s.turn.number, s.turn.active)[this.human];
